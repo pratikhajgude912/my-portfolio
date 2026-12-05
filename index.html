@@ -146,12 +146,12 @@
   /* the designation is a small spiral-bound calendar card under the signature. The card is as wide as the signature (and as the longest title), so the titles can change without anything moving. The whole page flips about its top edge, where the rings are; the rings and the sheets underneath stay put (script at the end of the page). All seven pages share one grid cell, so the card is always as big as the biggest one. */
   .role { position: relative; height: calc(1.3 * max(13px, calc(17.5 * var(--s)))); min-width: calc(16.74 * max(13px, calc(17.5 * var(--s)))); } /* keeps the same height and width the old text line had, so the signature does not move */
   .cal {
-    --cw: max(164px, calc(242 * var(--s))); /* slightly narrower than the signature above */
-    --px: max(9px, calc(13 * var(--s))); /* padding left and right */
-    --cf: calc((var(--cw) - 2 * var(--px)) / 12.6); /* title size: the longest title fills the card */
+    --cw: max(184px, calc(262 * var(--s))); /* slightly narrower than the signature above */
+    --px: max(10px, calc(13 * var(--s))); /* padding left and right */
+    --cf: max(10.2px, calc(12 * var(--s)));
     --paper: #fbf3df; --paper-2: #f4e8cd; --ink: #2b1710; --edge: rgba(122, 88, 46, 0.22);
     position: absolute; left: 0; top: calc(7 * var(--s)); width: var(--cw);
-    font-size: var(--cf); color: var(--ink); text-shadow: none; white-space: nowrap; letter-spacing: 0;
+    font-size: var(--cf); color: var(--ink); text-shadow: none; white-space: normal; letter-spacing: 0;
   }
   .cal-base { /* the sheets under the page: a plain sheet, two thinner ones below it, and the soft shadow */
     position: absolute; inset: 0; border-radius: max(6px, calc(9 * var(--s))); background: linear-gradient(180deg, #fffaf0, var(--paper-2));
@@ -161,10 +161,13 @@
   .rt {
     grid-area: 1 / 1; visibility: hidden; transform-origin: 50% 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
     position: relative; display: flex; align-items: center; box-sizing: border-box; min-width: 0;
-    padding: max(11px, calc(17 * var(--s))) var(--px) max(9px, calc(13 * var(--s)));
+    padding: max(11px, calc(15 * var(--s))) var(--px) max(8px, calc(11 * var(--s)));
     border-radius: max(6px, calc(9 * var(--s))); background: linear-gradient(180deg, #fffaf0, var(--paper)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(122, 88, 46, 0.12);
   }
-  .rt-t { font-weight: 500; font-size: 1em; line-height: 1.15; letter-spacing: -0.005em; font-family: var(--font); }
+  .rt-t { font-weight: 500; font-size: 1em; line-height: 1.32; letter-spacing: -0.005em; font-family: var(--font); text-wrap: pretty; }
+  .rt-t strong { font-weight: 650; }
+  .rt-sep { color: var(--orange); font-weight: 600; margin: 0 0.08em; }
+  .rt-disc { font-weight: 450; color: rgba(43, 23, 16, 0.84); }
   .rt-n { position: absolute; right: max(7px, calc(9 * var(--s))); bottom: max(4px, calc(5 * var(--s))); font-size: max(7px, calc(8.5 * var(--s))); line-height: 1; letter-spacing: 0.08em; font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(43, 23, 16, 0.42); }
   .rt.is-on, .rt.out, .rt.in { visibility: visible; }
   .rt.out { animation: rtOut 0.3s cubic-bezier(0.5, 0, 0.9, 0.55) both; will-change: transform, opacity; }
@@ -722,12 +725,13 @@
     .cta { margin-top: 20px; gap: 10px; }
     .btn { height: 44px; padding: 0 22px; font-size: 16px; }
     /* phones: your signature and designation sit at the bottom-right of the video band, level with the front foot and clear of the chair, left-aligned. The block's width (and so the type) scales with the screen so it always fits the free space beside the foot; it slides away with the band (script: band) */
-    .name { position: fixed; z-index: 2; left: auto; bottom: auto; right: 14px; top: calc(var(--stage-h) - 78px); width: clamp(92px, 28vw, 120px); margin: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+    .name { position: fixed; z-index: 2; left: auto; bottom: auto; right: 14px; top: calc(var(--stage-h) - 92px); width: clamp(102px, 30vw, 128px); margin: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
     .name .sig { width: 100%; min-width: 0; }
     .role { margin-top: 5px; max-width: none; white-space: normal; text-wrap: balance; text-align: left; font-size: clamp(10px, 3vw, 12px); line-height: 1.25; }
-    .role { height: auto; min-width: 0; align-self: stretch; margin-top: 7px; }
-    .cal { --px: 7px; --cwm: clamp(82px, 24.5vw, 104px); --cf: calc((var(--cwm) - 2 * var(--px)) / 8.2); /* the longest line ('Motion Graphics') just fits the card */ position: relative; top: 0; width: var(--cwm); white-space: normal; text-wrap: balance; }
-    .rt { padding: 12px var(--px) 9px; border-radius: 7px; }
+    .role { height: auto; min-width: 0; align-self: stretch; margin-top: 6px; }
+    .cal { --px: 6px; --cwm: clamp(98px, 28.5vw, 122px); --cf: clamp(6.6px, 1.85vw, 7.8px); position: relative; top: 0; width: var(--cwm); white-space: normal; text-wrap: pretty; }
+    .rt { padding: 9px var(--px) 6px; border-radius: 7px; }
+    .rt-t { line-height: 1.24; }
     .cal-base { border-radius: 7px; }
     .rt-n { font-size: 6.8px; right: 6px; bottom: 3.5px; }
     .cal-rings { padding: 0 10px; }
@@ -751,7 +755,7 @@
     .a-stats { gap: 8px; margin-top: 20px; }
     .a-stat { padding: 14px 8px; border-radius: 12px; }
     .a-stat-n { font-size: clamp(1.25rem, 5.5vw, 1.6rem); }
-    .a-stat-l { margin-top: 5px; font-size: 12px; }
+    .a-stat-l { margin-top: 5px; font-size: clamp(10.5px, 3vw, 12px); }
     .a-close { font-size: clamp(1.2rem, 5.4vw, 1.5rem); white-space: normal; text-wrap: balance; margin-top: 26px; padding-top: 20px; } /* too long for one line on a phone, so it wraps in balance */
     .exp { min-height: 0; padding: 56px 20px 56px 20px; }
     .brands { position: static; margin: calc(-32px + (var(--bh) - var(--bh2)) / 2) 0 calc(28px + (var(--bh) - var(--bh2)) / 2); }
@@ -1044,7 +1048,7 @@
           <a class="btn line" href="#contact">Let's Create</a>
         </div>
       </div>
-      <h1 class="name"><span class="sr">Pratik Hajgude</span><svg class="sig" aria-hidden="true" viewBox="0 0 446.5 94"><use href="#sig"/></svg><span class="role"><span class="sr">, UI/UX Designer, Brand Identity Designer, Communication Designer, Marketing Designer, Multimedia Designer, Product Designer, Motion Graphics Designer</span><span class="cal" aria-hidden="true"><span class="cal-base"></span><span class="role-stack"><span class="rt is-on"><span class="rt-t">UI/UX Designer</span><span class="rt-n">01 / 07</span></span><span class="rt"><span class="rt-t">Brand Identity Designer</span><span class="rt-n">02 / 07</span></span><span class="rt"><span class="rt-t">Communication Designer</span><span class="rt-n">03 / 07</span></span><span class="rt"><span class="rt-t">Marketing Designer</span><span class="rt-n">04 / 07</span></span><span class="rt"><span class="rt-t">Multimedia Designer</span><span class="rt-n">05 / 07</span></span><span class="rt"><span class="rt-t">Product Designer</span><span class="rt-n">06 / 07</span></span><span class="rt"><span class="rt-t">Motion Graphics Designer</span><span class="rt-n">07 / 07</span></span></span><span class="cal-rings"><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i></span></span></span></h1>
+      <h1 class="name"><span class="sr">Pratik Hajgude</span><svg class="sig" aria-hidden="true" viewBox="0 0 446.5 94"><use href="#sig"/></svg><span class="role"><span class="sr">, Multidisciplinary Designer | UI/UX, Brand Identity &amp; Visual Communication</span><span class="cal" aria-hidden="true"><span class="cal-base"></span><span class="role-stack"><span class="rt is-on"><span class="rt-t"><strong>Multidisciplinary Designer</strong> <span class="rt-sep" aria-hidden="true">|</span> <span class="rt-disc">UI/UX, Brand Identity &amp; Visual Communication</span></span></span></span><span class="cal-rings"><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i></span></span></span></h1>
       <!-- right rail: resume (opens the resume popup), LinkedIn, Behance and Hire me. LinkedIn and Behance are linked. -->
       <aside class="rail" aria-label="Links">
         <a class="rb" href="#resume" data-resume aria-haspopup="dialog" aria-label="Resume"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.4 2.5h11.2A2.4 2.4 0 0 1 20 4.900v14.200a2.400 2.400 0 0 1-2.400 2.400H6.400A2.400 2.400 0 0 1 4 19.100V4.900a2.400 2.400 0 0 1 2.400-2.400Z"/><g fill="#fff"><circle cx="9.600" cy="9" r="2.300"/><path d="M5.900 16.600c.4-2.200 1.900-3.400 3.700-3.400s3.300 1.200 3.700 3.400Z"/><rect x="14.500" y="7.300" width="3.600" height="1.600" rx=".8"/><rect x="14.500" y="10.700" width="3.600" height="1.600" rx=".8"/><rect x="14.500" y="14.100" width="3.600" height="1.600" rx=".8"/></g></svg></i></a>
@@ -1068,17 +1072,17 @@
         <div class="a-stats rv" style="--d:.32s" aria-label="Career highlights">
           <div class="a-stat" data-fx="tools">
             <span class="a-stat-n">8+</span>
-            <span class="a-stat-l">Years of Experience</span>
+            <span class="a-stat-l">Years in Design</span>
             <span class="a-fx" aria-hidden="true"></span>
           </div>
           <div class="a-stat" data-fx="arrows">
-            <span class="a-stat-n">1200+</span>
-            <span class="a-stat-l">Projects Delivered</span>
+            <span class="a-stat-n">1,000+</span>
+            <span class="a-stat-l">Creative Projects</span>
             <span class="a-fx" aria-hidden="true"></span>
           </div>
           <div class="a-stat" data-fx="smiles">
-            <span class="a-stat-n">100+</span>
-            <span class="a-stat-l">Happy Clients</span>
+            <span class="a-stat-n">50+</span>
+            <span class="a-stat-l">Clients &amp; Collaborations</span>
             <span class="a-fx" aria-hidden="true"></span>
           </div>
         </div>
