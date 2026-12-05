@@ -135,66 +135,23 @@
   .btn.solid { background: #fff; color: #8f1004; }
   .btn.line { color: #fff; border: 1.4px solid rgba(255, 150, 105, 0.85); }
   .btn:active { transform: scale(0.98); }
-  .name { position: fixed; right: max(16px, calc((100vw - 1280px) / 2)); bottom: 12svh; margin: 0; color: #fff; } /* frozen in place: it stays put while the page scrolls to About */
-  .name .sig { width: calc(288 * var(--s)); min-width: 190px; filter: drop-shadow(0 2px 14px rgba(28, 5, 2, 0.45)); }
-  /* designation: Inter, lighter than the signature */
+  .name {
+    position: fixed; right: max(48px, calc((100vw - 1280px) / 2 + 52 * var(--s))); bottom: 12svh; margin: 0;
+    display: flex; flex-direction: column; align-items: flex-start; text-align: left; color: var(--white);
+  } /* frozen in place: it stays put while the page scrolls to About */
+  .name-t {
+    display: block; font-family: var(--display); font-weight: 400; font-synthesis: none;
+    font-size: max(1.35rem, calc(28 * var(--s))); line-height: 1; letter-spacing: -0.01em; word-spacing: -0.08em; white-space: nowrap;
+    text-shadow: 0 3px 24px rgba(28, 5, 2, 0.65), 0 1px 6px rgba(28, 5, 2, 0.45);
+  }
+  /* designation: two clean lines directly beneath the name with no background card */
   .role {
-    display: block; margin-top: calc(12 * var(--s)); white-space: nowrap;
-    font-family: var(--font); font-weight: 400; font-style: normal; font-synthesis: none;
-    font-size: max(13px, calc(17.5 * var(--s))); line-height: 1.3; letter-spacing: 0.01em; color: rgba(255, 255, 255, 0.94); text-shadow: 0 1px 12px rgba(28, 5, 2, 0.6);
+    display: flex; flex-direction: column; align-items: flex-start; gap: calc(2 * var(--s)); margin-top: calc(6 * var(--s));
+    font-family: var(--font); font-style: normal; font-synthesis: none; letter-spacing: 0.01em;
+    text-shadow: 0 2px 16px rgba(28, 5, 2, 0.78), 0 1px 4px rgba(28, 5, 2, 0.6);
   }
-  /* the designation is a small spiral-bound calendar card under the signature. The card is as wide as the signature (and as the longest title), so the titles can change without anything moving. The whole page flips about its top edge, where the rings are; the rings and the sheets underneath stay put (script at the end of the page). All seven pages share one grid cell, so the card is always as big as the biggest one. */
-  .role { position: relative; height: calc(1.3 * max(13px, calc(17.5 * var(--s)))); min-width: calc(16.74 * max(13px, calc(17.5 * var(--s)))); } /* keeps the same height and width the old text line had, so the signature does not move */
-  .cal {
-    --cw: max(184px, calc(262 * var(--s))); /* slightly narrower than the signature above */
-    --px: max(10px, calc(13 * var(--s))); /* padding left and right */
-    --cf: max(10.2px, calc(12 * var(--s)));
-    --paper: #fbf3df; --paper-2: #f4e8cd; --ink: #2b1710; --edge: rgba(122, 88, 46, 0.22);
-    position: absolute; left: 0; top: calc(7 * var(--s)); width: var(--cw);
-    font-size: var(--cf); color: var(--ink); text-shadow: none; white-space: normal; letter-spacing: 0;
-  }
-  .cal-base { /* the sheets under the page: a plain sheet, two thinner ones below it, and the soft shadow */
-    position: absolute; inset: 0; border-radius: max(6px, calc(9 * var(--s))); background: linear-gradient(180deg, #fffaf0, var(--paper-2));
-    box-shadow: 0 1px 0 var(--edge), 0 3px 0 -1px #f3e8cf, 0 4px 0 -1px var(--edge), 0 6px 0 -2px #eee0c3, 0 7px 0 -2px var(--edge), 0 14px 20px -9px rgba(40, 10, 0, 0.58), 0 4px 10px rgba(40, 10, 0, 0.26);
-  }
-  .role-stack { position: relative; display: grid; perspective: max(300px, calc(440 * var(--s))); perspective-origin: 50% 50%; }
-  .rt {
-    grid-area: 1 / 1; visibility: hidden; transform-origin: 50% 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    position: relative; display: flex; align-items: center; box-sizing: border-box; min-width: 0;
-    padding: max(11px, calc(15 * var(--s))) var(--px) max(8px, calc(11 * var(--s)));
-    border-radius: max(6px, calc(9 * var(--s))); background: linear-gradient(180deg, #fffaf0, var(--paper)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(122, 88, 46, 0.12);
-  }
-  .rt-t { font-weight: 500; font-size: 1em; line-height: 1.32; letter-spacing: -0.005em; font-family: var(--font); text-wrap: pretty; }
-  .rt-t strong { font-weight: 650; }
-  .rt-sep { color: var(--orange); font-weight: 600; margin: 0 0.08em; }
-  .rt-disc { font-weight: 450; color: rgba(43, 23, 16, 0.84); }
-  .rt-n { position: absolute; right: max(7px, calc(9 * var(--s))); bottom: max(4px, calc(5 * var(--s))); font-size: max(7px, calc(8.5 * var(--s))); line-height: 1; letter-spacing: 0.08em; font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(43, 23, 16, 0.42); }
-  .rt.is-on, .rt.out, .rt.in { visibility: visible; }
-  .rt.out { animation: rtOut 0.3s cubic-bezier(0.5, 0, 0.9, 0.55) both; will-change: transform, opacity; }
-  .rt.in { animation: rtIn 0.46s linear both; will-change: transform, opacity; }
-  @keyframes rtOut { from { transform: rotateX(0deg); opacity: 1; } 88% { opacity: 1; } to { transform: rotateX(90deg); opacity: 0; } }
-  @keyframes rtIn {
-    0% { transform: rotateX(-90deg); opacity: 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
-    8% { opacity: 1; }
-    62% { transform: rotateX(5deg); opacity: 1; animation-timing-function: ease-in-out; }
-    100% { transform: rotateX(0deg); opacity: 1; }
-  }
-  @keyframes rtFadeOut { from { opacity: 1; } to { opacity: 0; } }
-  @keyframes rtFadeIn { from { opacity: 0; } to { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .rt.out { animation: rtFadeOut 0.25s linear both; } .rt.in { animation: rtFadeIn 0.25s linear both; } }
-  /* the metal spiral: nine rings along the top edge. They never move. */
-  .cal-rings { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; justify-content: space-between; padding: 0 max(11px, calc(17 * var(--s))); pointer-events: none; }
-  .cal-ring { position: relative; isolation: isolate; display: block; width: max(5px, calc(7 * var(--s))); height: max(13px, calc(18 * var(--s))); margin-top: calc(max(13px, calc(18 * var(--s))) / -2.5); }
-  .cal-ring::before { /* the wire: a hollow loop of brushed metal */
-    content: ""; position: absolute; inset: 0; border-radius: 999px; padding: max(1.2px, calc(1.6 * var(--s)));
-    background: linear-gradient(90deg, #3e434a 0%, #c3c8ce 22%, #ffffff 40%, #959ba3 64%, #343940 100%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    filter: drop-shadow(0 1.5px 1.2px rgba(30, 10, 0, 0.5));
-  }
-  .cal-ring::after { /* the punched hole the ring goes through */
-    content: ""; position: absolute; z-index: -1; left: 50%; top: 56%; width: 150%; height: 34%; transform: translateX(-50%); border-radius: 50%;
-    background: radial-gradient(ellipse at 50% 40%, #1d110a 0%, #3a2616 62%, rgba(58, 38, 22, 0) 100%);
-  }
+  .role-main { font-weight: 500; font-size: max(11px, calc(12.5 * var(--s))); line-height: 1.25; color: #fff; }
+  .role-sub { font-weight: 400; font-size: max(9.5px, calc(10.5 * var(--s))); line-height: 1.32; color: rgba(255, 255, 255, 0.92); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* right rail: a thin line from the header, resume / LinkedIn / Behance circles, and a vertical Hire me */
@@ -222,7 +179,8 @@
   }
   .hv span { writing-mode: vertical-rl; transform: rotate(180deg); }
 
-  body.work-on .hero, body.work-on .about { opacity: 0; pointer-events: none; }
+  body.work-on .hero, body.work-on .about, body.work-on .recent { opacity: 0; pointer-events: none; }
+  html.proj-open { overflow: hidden; }
   .about { transition: opacity 0.3s; }
 
   /* motion for the left-hand content: About lines fade up one after another as they scroll into view, and the hero text drifts away in stages (script) */
@@ -272,26 +230,70 @@
   }
   .a-close { margin: calc(26 * var(--s)) 0 0; padding-top: calc(22 * var(--s)); border-top: 1px solid rgba(255, 255, 255, 0.3); font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: max(14px, calc(23.5 * var(--s))); line-height: 1.3; word-spacing: -0.08em; white-space: nowrap; color: var(--amber-soft); } /* the three phrases sit on one line */
 
-  /* experience: a dark sheet that slides up over the video after About. The person scrolls away with it, the name fades out, and the right-hand links stay frozen on top (script: band) */
-  html, body { overflow-x: clip; } /* the sheet is drawn full-bleed (100vw), so never let it add a sideways scrollbar */
-  .exp {
-    --xtop: max(calc(var(--hdr, 116px) + 24px), min(calc(var(--hdr, 116px) + 150 * var(--s)), calc(100svh - 480px))); /* the heading is taller now, so on short windows it freezes higher up to stay fully in view */ /* where the left content freezes: 150px below the header */
+  /* recent projects: leads the dark rising sheet cleanly with the client logo strip above it */
+  .recent {
     --xr: max(24px, calc(48 * var(--s)));
-    position: relative; z-index: 0; min-height: 100svh; padding: var(--xtop) max(64px, calc(120 * var(--s))) calc(96 * var(--s)) 0; /* right padding keeps the text clear of the frozen link rail */ transition: opacity 0.3s;
+    position: relative; z-index: 0; padding: max(36px, calc(48 * var(--s))) max(64px, calc(120 * var(--s))) max(64px, calc(84 * var(--s))) 0; color: #fff; transition: opacity 0.3s;
   }
-  .exp::before {
-    content: ""; position: absolute; z-index: -1; top: 0; bottom: -20px; left: calc(50% - 50vw); width: 100vw; /* bottom -20px covers the body's bottom padding */
-    border-radius: calc(var(--xr) * var(--xk, 1)) calc(var(--xr) * var(--xk, 1)) 0 0; /* the corners straighten as the sheet reaches the top (script) */
+  .recent::before {
+    content: ""; position: absolute; z-index: -1; top: 0; bottom: -2px; left: calc(50% - 50vw); width: 100vw;
+    border-radius: calc(var(--xr) * var(--xk, 1)) calc(var(--xr) * var(--xk, 1)) 0 0;
     background: #090605;
     box-shadow: 0 -24px 60px rgba(6, 5, 5, 0.35);
   }
-  /* the same background as the Hire me popup: an orange glow at the top right over a dark red-brown that fades to near-black. It is frozen to the screen (sticky) so it stays put while the cards scroll, instead of scrolling away with the sheet */
-  .exp-bg { position: absolute; z-index: -1; top: 0; bottom: -20px; left: calc(50% - 50vw); width: 100vw; border-radius: calc(var(--xr) * var(--xk, 1)) calc(var(--xr) * var(--xk, 1)) 0 0; overflow: clip; pointer-events: none; }
-  .exp-glow { position: sticky; top: 0; height: 100svh; min-height: 560px; background: radial-gradient(ellipse 70% 460px at 92% 0%, rgba(226, 74, 26, 0.26), rgba(226, 74, 26, 0) 70%), linear-gradient(180deg, #1f0b07, #090605 min(1000px, 100svh)); }
+  .recent-bg { position: absolute; z-index: -1; top: 0; bottom: -2px; left: calc(50% - 50vw); width: 100vw; border-radius: calc(var(--xr) * var(--xk, 1)) calc(var(--xr) * var(--xk, 1)) 0 0; overflow: clip; pointer-events: none; }
+  .recent-glow { height: 100%; min-height: 460px; background: radial-gradient(ellipse 68% 340px at 92% 0%, rgba(226, 74, 26, 0.24), rgba(226, 74, 26, 0) 70%), linear-gradient(180deg, #1f0b07, #090605 420px); }
+  .rc-in { width: 100%; }
+  .rc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: max(16px, calc(20 * var(--s))); border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+  .rc-h { margin: 0; font-family: var(--font); font-weight: 700; font-size: max(1.15rem, calc(22 * var(--s))); line-height: 1.15; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; }
+  .rc-all {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 0;
+    font-family: var(--font); font-weight: 500; font-size: max(11.5px, calc(12.5 * var(--s))); letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; flex: none;
+    color: rgba(255, 255, 255, 0.78); text-decoration: none; transition: color 0.2s;
+  }
+  .rc-all svg { width: 16px; height: 16px; color: var(--orange); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+  .rc-all:hover, .rc-all:focus-visible { color: var(--amber-soft); }
+  .rc-all:hover svg, .rc-all:focus-visible svg { transform: translateX(4px); }
+  .rc-all:focus-visible, .rc-card:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 6px; }
+  .rc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: max(18px, calc(26 * var(--s))); margin-top: max(22px, calc(28 * var(--s))); }
+  .rc-card { display: flex; flex-direction: column; text-decoration: none; color: inherit; cursor: pointer; }
+  .rc-shot {
+    position: relative; aspect-ratio: 16 / 10; border-radius: max(10px, calc(14 * var(--s))); overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14); background: #140d0b;
+    transition: border-color 0.25s, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .rc-shot.is-light { background: #fff; }
+  .rc-shot img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1); }
+  .rc-card:hover .rc-shot, .rc-card:focus-visible .rc-shot { border-color: rgba(226, 74, 26, 0.65); }
+  .rc-card:hover .rc-shot img, .rc-card:focus-visible .rc-shot img { transform: scale(1.035); }
+  .rc-meta { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; gap: max(12px, calc(15 * var(--s))); padding-top: max(13px, calc(16 * var(--s))); }
+  .rc-n { display: flex; align-items: center; font-family: var(--font); font-weight: 500; font-variant-numeric: tabular-nums; font-size: max(30px, calc(39 * var(--s))); line-height: 0.82; letter-spacing: -0.03em; color: #fff; }
+  .rc-info { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .rc-name { margin: 0; font-family: var(--font); font-weight: 600; font-size: max(13.5px, calc(15 * var(--s))); line-height: 1.15; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 0.2s; }
+  .rc-cat { margin: 4px 0 0; font-family: var(--font); font-weight: 400; font-size: max(11px, calc(12 * var(--s))); line-height: 1.2; letter-spacing: 0.07em; text-transform: uppercase; color: rgba(255, 255, 255, 0.58); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rc-go { display: grid; place-items: center; align-self: center; color: rgba(255, 255, 255, 0.72); transition: color 0.2s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+  .rc-go svg { width: 17px; height: 17px; }
+  .rc-card:hover .rc-name, .rc-card:focus-visible .rc-name { color: var(--amber-soft); }
+  .rc-card:hover .rc-go, .rc-card:focus-visible .rc-go { color: var(--amber-soft); transform: translateX(4px); }
+  @media (prefers-reduced-motion: reduce) { .rc-shot img, .rc-all svg, .rc-go { transition: none; } .rc-card:hover .rc-shot img { transform: none; } }
+
+  /* experience: continues seamlessly below Recently Projects on the dark sheet */
+  html, body { overflow-x: clip; } /* the sheet is drawn full-bleed (100vw), so never let it add a sideways scrollbar */
+  .exp {
+    --xtop: max(calc(var(--hdr, 116px) + 24px), min(calc(var(--hdr, 116px) + 150 * var(--s)), calc(100svh - 480px))); /* where the left content freezes: 150px below the header */
+    --xr: max(24px, calc(48 * var(--s)));
+    position: relative; z-index: 0; min-height: 100svh; padding: max(76px, calc(112 * var(--s))) max(64px, calc(120 * var(--s))) calc(96 * var(--s)) 0; /* right padding keeps the text clear of the frozen link rail */ transition: opacity 0.3s;
+  }
+  .exp::before {
+    content: ""; position: absolute; z-index: -1; top: 0; bottom: -20px; left: calc(50% - 50vw); width: 100vw; /* bottom -20px covers the body's bottom padding */
+    background: #090605;
+  }
+  .exp-bg { position: absolute; z-index: -1; top: 0; bottom: -20px; left: calc(50% - 50vw); width: 100vw; overflow: clip; pointer-events: none; }
+  .exp-glow { position: sticky; top: 0; height: 100svh; min-height: 560px; background: #090605; }
   .exp-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 calc(80 * var(--s)); align-items: start; color: #fff; }
-  /* brands I have worked with: a slow strip of gray, transparent logos along the top edge of the Experience sheet, in the empty space above the heading. It rises with the sheet and slides up under the header as you scroll on, while the heading stays. The row is a little taller than the old text row, so it is nudged up by half the difference to keep the same centre line. */
+  /* brands I have worked with: a slow strip of gray, transparent logos along the top edge of the dark sheet before Recently Projects. */
   .brands { --bh: max(34px, calc(40 * var(--s))); --bh2: max(calc(22px * 2.1), calc(28 * 2.1 * var(--s))); /* old row height / new row height (the tallest logo is 2 x the base size) */
-    position: absolute; z-index: 1; left: 0; right: max(64px, calc(120 * var(--s))); top: max(32px, calc(var(--xr) - 8px)); margin-top: calc((var(--bh) - var(--bh2)) / 2); }
+    position: relative; z-index: 1; margin: 0 0 max(72px, calc(116 * var(--s))); }
   .b-row { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
   .b-track { display: flex; width: max-content; animation: bslide var(--bdur, 94s) linear infinite; } /* --bdur keeps the pace the same as the old strip (about 39px a second on a desktop) */
   .b-row:hover .b-track { animation-play-state: paused; }
@@ -499,9 +501,14 @@
   .pj-back { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 calc(30 * var(--s)); font: 500 14px/1 var(--font); padding: 10px 18px 10px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.3); background: transparent; color: #fff; cursor: pointer; transition: border-color 0.25s, background 0.25s; }
   .pj-back svg { width: 16px; height: 16px; }
   .pj-back:focus-visible, .pj-open:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-  .pj-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: max(14px, calc(26 * var(--s))); margin-top: calc(36 * var(--s)); }
-  /* The way back and the project's title and details stay in view while the pages scroll under them. At rest nothing moves: the block starts where it always did. */
-  .pj-top { position: sticky; top: calc(var(--hdr, 116px) - 14px); z-index: 6; isolation: isolate; margin: -34px -16px 0; padding: 34px 16px 0; }
+  .pj-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: max(14px, calc(26 * var(--s))); margin-top: calc(22 * var(--s)); }
+  /* The way back and the project's title and details stay in view while the pages scroll under them. */
+  .pj-top { position: sticky; top: calc(var(--hdr, 116px) - 14px); z-index: 6; isolation: isolate; margin: -20px -16px 0; padding: 20px 16px 0; }
+  .pj-top .pj-back { margin: 0 0 max(12px, calc(14 * var(--s))); padding: 8px 16px 8px 12px; font-size: 13px; }
+  .pj-top .p-kicker { margin: 0 0 max(6px, calc(8 * var(--s))); }
+  .pj-top .p-title { font-size: max(1.85rem, calc(42 * var(--s))); line-height: 1.05; }
+  .pj-top .p-lede { width: 100%; max-width: none; text-wrap: wrap; margin: max(8px, calc(10 * var(--s))) 0 max(14px, calc(16 * var(--s))); font-size: max(14px, calc(15.5 * var(--s))); line-height: 1.48; }
+  .pj-top + .tp-grid { margin-top: calc(22 * var(--s)); }
   .pj-top::before { content: ""; position: absolute; inset: calc(-1 * var(--hdr, 116px)) 0 0; z-index: -1; border-radius: 0 0 22px 22px; background: rgba(13, 6, 4, 0.975); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07), 0 26px 40px -24px rgba(0, 0, 0, 0.85); opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
   .page.is-stuck .pj-top::before { opacity: 1; } /* the backdrop reaches up to the top edge of the screen, so nothing shows above the header while the pages scroll */
   .pj-lid { position: sticky; top: 0; z-index: 6; height: calc(var(--hdr, 116px) - 4px); margin: calc(-1 * (var(--hdr, 116px) + 20px)) -16px 34px; border-radius: 0 0 22px 22px; background: rgba(13, 6, 4, 0.975); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07), 0 26px 40px -24px rgba(0, 0, 0, 0.85); opacity: 0; transition: opacity 0.25s ease; pointer-events: none; } /* a project page without a frozen title block (Fresh Farm): the same plate, so nothing shows above the header either */
@@ -612,7 +619,7 @@
   .tp-cap b { font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: var(--orange); }
   /* TrioXeon Logistics: the same page viewer as Trendcast, in two groups, the nine web pages and the nine phone screens */
   .tp-sub { display: flex; align-items: center; gap: 16px; margin: calc(64 * var(--s)) 0 0; }
-  .pj-top + .tp-sub { margin-top: calc(34 * var(--s)); }
+  .pj-top + .tp-sub { margin-top: calc(20 * var(--s)); }
   .tp-sub h3 { margin: 0; font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: max(1.7rem, calc(34 * var(--s))); line-height: 1; color: #fff; }
   .tp-sub span { font-size: 12px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--orange); white-space: nowrap; }
   .tp-sub::after { content: ""; flex: 1; min-width: 20px; height: 1px; background: rgba(255, 255, 255, 0.16); }
@@ -724,19 +731,12 @@
     .sub br { display: none; }
     .cta { margin-top: 20px; gap: 10px; }
     .btn { height: 44px; padding: 0 22px; font-size: 16px; }
-    /* phones: your signature and designation sit at the bottom-right of the video band, level with the front foot and clear of the chair, left-aligned. The block's width (and so the type) scales with the screen so it always fits the free space beside the foot; it slides away with the band (script: band) */
-    .name { position: fixed; z-index: 2; left: auto; bottom: auto; right: 14px; top: calc(var(--stage-h) - 92px); width: clamp(102px, 30vw, 128px); margin: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
-    .name .sig { width: 100%; min-width: 0; }
-    .role { margin-top: 5px; max-width: none; white-space: normal; text-wrap: balance; text-align: left; font-size: clamp(10px, 3vw, 12px); line-height: 1.25; }
-    .role { height: auto; min-width: 0; align-self: stretch; margin-top: 6px; }
-    .cal { --px: 6px; --cwm: clamp(98px, 28.5vw, 122px); --cf: clamp(6.6px, 1.85vw, 7.8px); position: relative; top: 0; width: var(--cwm); white-space: normal; text-wrap: pretty; }
-    .rt { padding: 9px var(--px) 6px; border-radius: 7px; }
-    .rt-t { line-height: 1.24; }
-    .cal-base { border-radius: 7px; }
-    .rt-n { font-size: 6.8px; right: 6px; bottom: 3.5px; }
-    .cal-rings { padding: 0 10px; }
-    .cal-ring { width: 5px; height: 13px; margin-top: -5px; }
-    .cal-ring:nth-child(2n) { display: none; }
+    /* phones: your name and designation sit at the bottom-right of the video band, level with the front foot and clear of the chair, left-aligned. */
+    .name { position: fixed; z-index: 2; left: auto; bottom: auto; right: 22px; top: calc(var(--stage-h) - 68px); width: clamp(92px, 27vw, 114px); margin: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+    .name-t { font-size: clamp(0.88rem, 3.6vw, 1.1rem); word-spacing: -0.15em; white-space: nowrap; }
+    .role { margin-top: 3px; gap: 1.5px; align-self: stretch; }
+    .role-main { font-size: clamp(7.6px, 2vw, 9px); line-height: 1.2; white-space: nowrap; }
+    .role-sub { font-size: clamp(6.8px, 1.8vw, 8.2px); line-height: 1.25; }
     .rail { display: none; }
     body.band-gone .site-bar { background: var(--bg); }
     /* once the Experience sheet reaches the top, the header strip paints that same background (lined up with the frozen glow by --xoff / --xbx from the script), so it still hides text scrolling up behind it but does not show as a darker box */
@@ -757,9 +757,17 @@
     .a-stat-n { font-size: clamp(1.25rem, 5.5vw, 1.6rem); }
     .a-stat-l { margin-top: 5px; font-size: clamp(10.5px, 3vw, 12px); }
     .a-close { font-size: clamp(1.2rem, 5.4vw, 1.5rem); white-space: normal; text-wrap: balance; margin-top: 26px; padding-top: 20px; } /* too long for one line on a phone, so it wraps in balance */
+    .recent { padding: 28px 20px 44px; }
+    .recent::before, .recent-bg { border-radius: 24px 24px 0 0; }
+    .rc-head { padding-bottom: 14px; }
+    .rc-h { font-size: 1.05rem; }
+    .rc-all { font-size: 11px; min-height: 44px; }
+    .rc-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 20px; }
+    .rc-n { font-size: 30px; }
+    .rc-name { font-size: 14px; }
+    .rc-cat { font-size: 11px; }
     .exp { min-height: 0; padding: 56px 20px 56px 20px; }
-    .brands { position: static; margin: calc(-32px + (var(--bh) - var(--bh2)) / 2) 0 calc(28px + (var(--bh) - var(--bh2)) / 2); }
-    .exp::before { border-radius: 24px 24px 0 0; }
+    .brands { position: static; margin: 0 0 60px; }
     .exp-in { display: block; }
     .exp-head { position: static; }
     .x-list { padding-bottom: 0; }
@@ -779,7 +787,11 @@
     .search { grid-column: auto; grid-row: auto; }
     .tabs { grid-column: auto; grid-row: auto; }
     .page-in { padding: calc(var(--hdr, 86px) + 20px) 12px 32px; }
-    .pj-top { top: calc(var(--hdr, 86px) - 14px); margin-inline: -12px; padding-inline: 12px; }
+    .pj-top { top: calc(var(--hdr, 86px) - 14px); margin-inline: -12px; padding: 18px 12px 0; }
+    .pj-top .pj-back { margin-bottom: 12px; padding: 7px 14px 7px 11px; font-size: 13px; }
+    .pj-top .p-kicker { margin-bottom: 6px; }
+    .pj-top .p-title { font-size: clamp(1.75rem, 8.2vw, 2.35rem); }
+    .pj-top .p-lede { font-size: 14.5px; line-height: 1.48; margin: 8px 0 12px; }
     .pj-lid { margin-inline: -12px; }
     .lb { grid-template-columns: minmax(0, 1fr); padding: 12px; align-content: center; }
     .lb-fig { grid-column: 1; }
@@ -1048,7 +1060,7 @@
           <a class="btn line" href="#contact">Let's Create</a>
         </div>
       </div>
-      <h1 class="name"><span class="sr">Pratik Hajgude</span><svg class="sig" aria-hidden="true" viewBox="0 0 446.5 94"><use href="#sig"/></svg><span class="role"><span class="sr">, Multidisciplinary Designer | UI/UX, Brand Identity &amp; Visual Communication</span><span class="cal" aria-hidden="true"><span class="cal-base"></span><span class="role-stack"><span class="rt is-on"><span class="rt-t"><strong>Multidisciplinary Designer</strong> <span class="rt-sep" aria-hidden="true">|</span> <span class="rt-disc">UI/UX, Brand Identity &amp; Visual Communication</span></span></span></span><span class="cal-rings"><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i><i class="cal-ring"></i></span></span></span></h1>
+      <h1 class="name"><span class="name-t">Pratik Hajgude</span><span class="role"><span class="role-main">Multidisciplinary Designer</span><span class="role-sub">UI/UX, Brand Identity &amp; Visual Communication</span></span></h1>
       <!-- right rail: resume (opens the resume popup), LinkedIn, Behance and Hire me. LinkedIn and Behance are linked. -->
       <aside class="rail" aria-label="Links">
         <a class="rb" href="#resume" data-resume aria-haspopup="dialog" aria-label="Resume"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.4 2.5h11.2A2.4 2.4 0 0 1 20 4.900v14.200a2.400 2.400 0 0 1-2.400 2.400H6.400A2.400 2.400 0 0 1 4 19.100V4.900a2.400 2.400 0 0 1 2.400-2.400Z"/><g fill="#fff"><circle cx="9.600" cy="9" r="2.300"/><path d="M5.900 16.600c.4-2.200 1.900-3.400 3.700-3.400s3.300 1.200 3.700 3.400Z"/><rect x="14.500" y="7.300" width="3.600" height="1.600" rx=".8"/><rect x="14.500" y="10.700" width="3.600" height="1.600" rx=".8"/><rect x="14.500" y="14.100" width="3.600" height="1.600" rx=".8"/></g></svg></i></a>
@@ -1090,9 +1102,9 @@
       </div>
     </section>
 
-    <!-- EXPERIENCE: a dark sheet that rises over the video after About. The seven cards are your roles from the resume, newest first. -->
-    <section class="exp" id="experience" aria-labelledby="exp-h">
-        <div class="exp-bg" aria-hidden="true"><div class="exp-glow"></div></div>
+    <!-- RECENTLY PROJECTS: client logo marquee + 3-card showcase leading into the dark sheet right before Work Experience -->
+    <section class="recent" id="recent" aria-labelledby="recent-h">
+      <div class="recent-bg" aria-hidden="true"><div class="recent-glow"></div></div>
       <!-- brands I have worked with: gray logos with transparent backgrounds (files in logos/). To change one, edit its <img> inside the <li>; --k is its size (1 = standard). The second list is the same logos again, only so the strip can loop without a gap. -->
       <div class="brands rv" style="--d:0s" role="group" aria-label="Brands I have worked with">
         <div class="b-row"><div class="b-track">
@@ -1100,6 +1112,52 @@
           <ul class="b-set" role="list" aria-hidden="true"><li class="b-logo"><img src="logos/ashra.png" alt="" width="205" height="96" style="--k:1.9" decoding="async"></li><li class="b-logo"><img src="logos/quince.png" alt="" width="432" height="112" style="--k:1.4" decoding="async"></li><li class="b-logo"><img src="logos/persistent.png" alt="" width="560" height="126" style="--k:1.1" decoding="async"></li><li class="b-logo"><img src="logos/skyquest.svg" alt="" width="216" height="31" style="--k:0.78" decoding="async"></li><li class="b-logo"><img src="logos/aakar.png" alt="" width="480" height="480" style="--k:1.9" decoding="async"></li><li class="b-logo"><img src="logos/gates-foundation.png" alt="" width="840" height="170" style="--k:1.3" decoding="async"></li><li class="b-logo"><img src="logos/tau-power-electronics.png" alt="" width="560" height="75" style="--k:1.0" decoding="async"></li><li class="b-logo"><img src="logos/chittlesoft.svg" alt="" width="192" height="52" style="--k:1.4" decoding="async"></li><li class="b-logo"><img src="logos/winnebago.png" alt="" width="760" height="111" style="--k:0.8" decoding="async"></li><li class="b-logo"><img src="logos/wise-guy-reports.png" alt="" width="612" height="195" style="--k:1.4" decoding="async"></li><li class="b-logo"><img src="logos/market-research-future.svg" alt="" width="285" height="47" style="--k:1.2" decoding="async"></li><li class="b-logo"><img src="logos/maven-market-research.png" alt="" width="469" height="235" style="--k:2.0" decoding="async"></li><li class="b-logo"><img src="logos/sustech-bank.png" alt="" width="720" height="83" style="--k:0.7" decoding="async"></li><li class="b-logo"><img src="logos/data-bridge.svg" alt="" width="1524" height="444" style="--k:1.55" decoding="async"></li><li class="b-logo"><img src="logos/allied-market-research.svg" alt="" width="130" height="75" style="--k:1.8" decoding="async"></li></ul>
         </div></div>
       </div>
+      <div class="rc-in">
+        <div class="rc-head rv" style="--d:0s">
+          <h2 class="rc-h" id="recent-h">Recently Projects</h2>
+          <a class="rc-all" href="#work" data-work><span>View All Projects</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+        <div class="rc-grid">
+          <a class="rc-card rv" style="--d:.08s" href="https://ashra-filter.com/" target="_blank" rel="noopener noreferrer">
+            <div class="rc-shot"><img src="ashra-home.webp" alt="Ashra Filter corporate website design" width="900" height="900" style="object-position:50% 0%" loading="lazy" decoding="async"></div>
+            <div class="rc-meta">
+              <span class="rc-n" aria-hidden="true">01</span>
+              <div class="rc-info">
+                <h3 class="rc-name">Ashra Filter</h3>
+                <p class="rc-cat">UI/UX · Corporate Website</p>
+              </div>
+              <span class="rc-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </div>
+          </a>
+          <a class="rc-card rv" style="--d:.16s" href="#trendproj" data-project="trend">
+            <div class="rc-shot is-light"><img src="trendcast.webp" alt="Trendcast market research website mockup" width="1920" height="1080" loading="lazy" decoding="async"></div>
+            <div class="rc-meta">
+              <span class="rc-n" aria-hidden="true">02</span>
+              <div class="rc-info">
+                <h3 class="rc-name">Trendcast</h3>
+                <p class="rc-cat">UI/UX · Market Research Website</p>
+              </div>
+              <span class="rc-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </div>
+          </a>
+          <a class="rc-card rv" style="--d:.24s" href="#trioproj" data-project="trio">
+            <div class="rc-shot"><img src="trio-cover.webp" alt="TrioXeon Logistics web and mobile UI design" width="1600" height="1000" style="object-position:50% 0%" loading="lazy" decoding="async"></div>
+            <div class="rc-meta">
+              <span class="rc-n" aria-hidden="true">03</span>
+              <div class="rc-info">
+                <h3 class="rc-name">TrioXeon Logistics</h3>
+                <p class="rc-cat">UI/UX · Web &amp; Mobile App</p>
+              </div>
+              <span class="rc-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXPERIENCE: continues on the dark sheet after Recently Projects. The seven cards are your roles from the resume, newest first. -->
+    <section class="exp" id="experience" aria-labelledby="exp-h">
+        <div class="exp-bg" aria-hidden="true"><div class="exp-glow"></div></div>
       <div class="exp-in">
         <div class="exp-head">
           <p class="a-kick rv" style="--d:0s">Work Experience</p>
@@ -1976,8 +2034,10 @@
       var el = document.getElementById(((from && from.getAttribute("data-project")) || "deck") + "proj"); if (!el) return;
       var kb = false; try { kb = !!(from && from.matches && from.matches(":focus-visible")); } catch (e) {} /* opened with the keyboard? */
       projOpener = from || null; projEl = el;
+      document.documentElement.classList.add("proj-open");
       el.classList.add("open"); el.setAttribute("aria-hidden", "false"); el.scrollTop = 0; pageEl.inert = true;
       var back = el.querySelector(".pj-back");
+      if (back && back.lastChild && back.lastChild.nodeType === 3) back.lastChild.nodeValue = mode === "work" ? "Back to work" : "Back";
       if (kb && back) back.focus({ preventScroll: true }); /* a keyboard user lands on Back to work */
       else { el.tabIndex = -1; el.focus({ preventScroll: true }); } /* a mouse or touch user: focus rests on the page itself, so Back to work does not light up with a focus ring that looks like a second button */
     }
@@ -1985,8 +2045,9 @@
       if (!projEl || !projEl.classList.contains("open")) return false;
       closeLightbox();
       projEl.classList.remove("open"); projEl.setAttribute("aria-hidden", "true"); pageEl.inert = false;
-      if (projOpener && mode === "work") projOpener.focus({ preventScroll: true });
-      projOpener = null; projEl = null; w3Wake(); return true;
+      document.documentElement.classList.remove("proj-open");
+      if (projOpener) projOpener.focus({ preventScroll: true });
+      projOpener = null; projEl = null; if (mode === "work") w3Wake(); return true;
     }
     function lbShow(i) {
       lbI = (i + lbItems.length) % lbItems.length;
@@ -2121,6 +2182,7 @@
       return true;
     }
     function goTab(el, targetT, resetTop) {
+      closeProject();
       function scrollTarget() {
         var y = el ? el.getBoundingClientRect().top + window.scrollY : 0;
         window.scrollTo({ top: y, behavior: reduce ? "auto" : "smooth" });
@@ -2374,7 +2436,7 @@
     });
 
     /* scrolling the page scrubs the video from second 1 (top of the page) to second 3 (bottom); the cursor no longer does anything */
-    var track = document.querySelector(".track"), heroEl = document.querySelector(".hero"), aboutEl = document.getElementById("about"), expEl = document.getElementById("experience"), glowEl = document.querySelector(".exp-glow"), nameEl = document.querySelector(".name");
+    var track = document.querySelector(".track"), heroEl = document.querySelector(".hero"), aboutEl = document.getElementById("about"), recentEl = document.getElementById("recent"), expEl = document.getElementById("experience"), sheetEl = recentEl || expEl, glowEl = document.querySelector(".recent-glow") || document.querySelector(".exp-glow"), nameEl = document.querySelector(".name");
     function follow() {
       /* the video plays seconds 1 to 3 while the hero stays pinned; after that it holds at second 3 and the page scrolls on to About */
       if (window.scrollY > 4) warmVideo();
@@ -2390,22 +2452,22 @@
         stage.style.transform = off ? "translateY(" + (-off) + "px)" : "";
         if (nameEl) { nameEl.style.opacity = ""; nameEl.style.transform = off ? "translateY(" + (-off) + "px)" : ""; } /* the name rides on the band */
         bodyEl.classList.toggle("band-gone", off > stage.offsetHeight - 100); /* header gets a solid backdrop so text scrolling up behind it does not show */
-        var onExp = !!expEl && expEl.getBoundingClientRect().top < 2;
+        var onExp = !!sheetEl && sheetEl.getBoundingClientRect().top < 2;
         bodyEl.classList.toggle("on-exp", onExp);
         if (onExp && site) { /* line the header strip's copy of the sheet background up with the sheet itself */
-          var xr = expEl.getBoundingClientRect(), sr = site.getBoundingClientRect();
+          var xr = sheetEl.getBoundingClientRect(), sr = site.getBoundingClientRect();
           var gr = glowEl ? glowEl.getBoundingClientRect() : xr;
           bodyEl.style.setProperty("--xoff", (sr.top - gr.top).toFixed(1) + "px"); /* the strip copies the frozen glow, wherever it is now (it scrolls away with the end of the sheet) */
           bodyEl.style.setProperty("--xbx", sr.left.toFixed(1) + "px");
         }
         return;
       }
-      /* desktop: once About has been scrolled through, the Experience sheet rises; the person (the video) scrolls up with it and your name fades to nothing, while the right-hand links stay frozen */
+      /* desktop: once About has been scrolled through, the dark sheet rises; the person (the video) scrolls up with it and your name fades to nothing, while the right-hand links stay frozen */
       var p = 0;
-      if (mode === "idle" && expEl) p = Math.min(1, Math.max(0, (window.innerHeight - expEl.getBoundingClientRect().top) / window.innerHeight));
+      if (mode === "idle" && sheetEl) p = Math.min(1, Math.max(0, (window.innerHeight - sheetEl.getBoundingClientRect().top) / window.innerHeight));
       stage.style.transform = p ? "translateY(" + (-p * window.innerHeight * 0.7).toFixed(1) + "px)" : "";
       if (nameEl) { nameEl.style.opacity = p ? Math.max(0, 1 - smooth(p / 0.3)).toFixed(3) : ""; nameEl.style.transform = ""; }
-      if (expEl) expEl.style.setProperty("--xk", (1 - smooth((p - 0.82) / 0.18)).toFixed(3));
+      if (sheetEl) sheetEl.style.setProperty("--xk", (1 - smooth((p - 0.82) / 0.18)).toFixed(3));
       bodyEl.classList.remove("band-gone", "on-exp");
     }
     /* About lines appear as they come up the screen (and play again if you scroll back up) */
@@ -2457,8 +2519,7 @@
       }
     }
     function hdr() { if (site) document.documentElement.style.setProperty("--hdr", site.offsetHeight + "px"); }
-    var workBtn = document.querySelector("[data-work]");
-    if (workBtn) workBtn.addEventListener("click", function (e) { e.preventDefault(); openWork(); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-work]"), function (b) { b.addEventListener("click", function (e) { e.preventDefault(); openWork(); }); });
     /* placeholder links ("#") do nothing until you add real addresses */
     Array.prototype.forEach.call(document.querySelectorAll('a[href="#"]'), function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
 
