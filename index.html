@@ -223,13 +223,19 @@
   .sub { animation-delay: 0.12s; } .cta { animation-delay: 0.24s; }
   @media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; filter: none; transition: none; } .headline, .sub, .cta { animation: none; } }
 
-  /* about me: sits directly on the left of the video, just like the headline on Home */
-  .about { min-height: 82svh; display: flex; align-items: center; padding: 22svh 0 max(84px, calc(116 * var(--s))); }
-  .about-in { width: min(40vw, 560px); color: #fff; text-shadow: 0 2px 18px rgba(28, 5, 2, 0.55); }
-  .a-kick { margin: 0 0 calc(18 * var(--s)); font-size: max(12px, calc(14 * var(--s))); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber-soft); }
+  /* about me: sits cleanly on the #090605 dark folio sheet below Services */
+  .about { position: relative; z-index: 0; padding: max(48px, calc(64 * var(--s))) max(64px, calc(120 * var(--s))) max(48px, calc(64 * var(--s))) 0; color: #fff; }
+  .about::before {
+    content: ""; position: absolute; z-index: -1; top: 0; bottom: -2px; left: calc(50% - 50vw); width: 100vw;
+    background: #090605;
+  }
+  .about-in { width: 100%; display: grid; grid-template-columns: minmax(0, 5.4fr) minmax(0, 6.6fr); gap: max(24px, calc(36 * var(--s))) calc(64 * var(--s)); align-items: start; color: #fff; }
+  .about-head { min-width: 0; }
+  .a-kick { margin: 0 0 calc(14 * var(--s)); font-size: max(12px, calc(14 * var(--s))); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber-soft); }
   .a-title { margin: 0; font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: max(2rem, calc(54 * var(--s))); line-height: 1.04; letter-spacing: -0.01em; word-spacing: -0.08em; text-wrap: balance; }
-  .a-body { margin-top: calc(26 * var(--s)); }
-  .a-body p { margin: 0 0 1.05em; max-width: 34em; font-weight: 300; font-size: max(15px, calc(17 * var(--s))); line-height: 1.62; color: rgba(255, 255, 255, 0.92); }
+  .a-body { margin-top: 0; }
+  .a-body p { margin: 0 0 1.05em; max-width: 40em; font-weight: 300; font-size: max(15px, calc(17 * var(--s))); line-height: 1.62; color: rgba(255, 255, 255, 0.86); }
+  .a-body p:last-child { margin-bottom: 0; }
   .a-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: max(10px, calc(14 * var(--s))); margin-top: max(22px, calc(28 * var(--s))); text-shadow: none; }
   .a-stat {
     position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
@@ -262,11 +268,11 @@
   }
   .a-close { margin: calc(26 * var(--s)) 0 0; padding-top: calc(22 * var(--s)); border-top: 1px solid rgba(255, 255, 255, 0.3); font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: max(14px, calc(23.5 * var(--s))); line-height: 1.3; word-spacing: -0.08em; white-space: nowrap; color: var(--amber-soft); } /* the three phrases sit on one line */
 
-  /* services: opens the dark #090605 folio sheet cleanly below About using existing PRARTS sheet, card, typography, and button tokens */
+  /* services: compact overview opening the dark #090605 folio sheet immediately after the Hero */
   .services {
     --xr: max(24px, calc(48 * var(--s)));
     position: relative; z-index: 0;
-    padding: max(68px, calc(96 * var(--s))) max(64px, calc(120 * var(--s))) max(56px, calc(84 * var(--s))) 0;
+    padding: max(48px, calc(66 * var(--s))) max(64px, calc(120 * var(--s))) max(40px, calc(54 * var(--s))) 0;
     color: #fff;
   }
   .services::before {
@@ -285,26 +291,19 @@
   }
   .srv-in { width: 100%; }
   .srv-head {
-    display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: max(20px, calc(32 * var(--s))) calc(56 * var(--s));
+    display: grid; grid-template-columns: minmax(0, 6.2fr) minmax(0, 5.8fr); gap: max(16px, calc(24 * var(--s))) calc(48 * var(--s));
     align-items: end;
   }
-  .srv-intro { margin: 0; max-width: 38em; font-weight: 300; font-size: max(15px, calc(17 * var(--s))); line-height: 1.62; color: rgba(255, 255, 255, 0.72); }
-  .srv-bar {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px;
-    margin-top: max(28px, calc(36 * var(--s))); padding: 14px 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.14); border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-    font-size: max(12px, calc(13 * var(--s))); font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #bdb9b6;
-  }
-  .srv-bar-strong { color: var(--amber-soft); font-weight: 500; }
-  .srv-bar-dot { color: var(--orange); margin: 0 8px; }
+  .srv-head .a-title { font-size: max(1.85rem, calc(44 * var(--s))); }
+  .srv-intro { margin: 0; max-width: 40em; font-weight: 300; font-size: max(14.5px, calc(16 * var(--s))); line-height: 1.56; color: rgba(255, 255, 255, 0.74); }
   .srv-grid {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: max(16px, calc(22 * var(--s))); margin-top: max(28px, calc(36 * var(--s)));
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: max(12px, calc(16 * var(--s))); margin-top: max(20px, calc(26 * var(--s)));
   }
   .srv-card {
     display: flex; flex-direction: column; justify-content: space-between;
-    padding: calc(26 * var(--s)) calc(30 * var(--s)) calc(24 * var(--s));
-    border-radius: max(18px, calc(26 * var(--s)));
+    padding: calc(18 * var(--s)) calc(20 * var(--s)) calc(16 * var(--s));
+    border-radius: max(16px, calc(22 * var(--s)));
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03)), #140d0b;
     transition: opacity 0.85s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.85s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.85s, border-color 0.25s, background 0.25s;
@@ -315,82 +314,73 @@
     background: linear-gradient(180deg, rgba(226, 74, 26, 0.14), rgba(255, 255, 255, 0.03)), #140d0b;
   }
   .srv-top {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 14px;
-    padding-bottom: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   }
   .srv-n {
     font-family: var(--display); font-weight: 400; font-synthesis: none;
-    font-size: max(1.4rem, calc(32 * var(--s))); line-height: 1; color: rgba(255, 255, 255, 0.28);
+    font-size: max(1.15rem, calc(24 * var(--s))); line-height: 1; color: rgba(255, 255, 255, 0.28);
     transition: color 0.25s;
   }
   .srv-card:hover .srv-n, .srv-card:focus-within .srv-n { color: var(--amber-soft); }
   .srv-tag {
-    font-size: max(11.5px, calc(13 * var(--s))); font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #bdb9b6;
+    font-size: max(10.5px, calc(11.5 * var(--s))); font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #bdb9b6;
   }
   .srv-name {
-    margin: max(16px, calc(20 * var(--s))) 0 0; font-family: var(--display); font-weight: 400; font-synthesis: none;
-    font-size: max(1.45rem, calc(30 * var(--s))); line-height: 1.1; letter-spacing: -0.005em; word-spacing: -0.06em; color: #fff;
+    margin: max(12px, calc(14 * var(--s))) 0 0; font-family: var(--display); font-weight: 400; font-synthesis: none;
+    font-size: max(1.25rem, calc(23 * var(--s))); line-height: 1.12; letter-spacing: -0.005em; word-spacing: -0.06em; color: #fff;
   }
   .srv-desc {
-    margin: max(10px, calc(12 * var(--s))) 0 0; font-weight: 300; font-size: max(14.5px, calc(16 * var(--s))); line-height: 1.62; color: rgba(255, 255, 255, 0.78);
+    margin: max(7px, calc(8 * var(--s))) 0 0; font-weight: 300; font-size: max(13.5px, calc(14.5 * var(--s))); line-height: 1.48; color: rgba(255, 255, 255, 0.76);
   }
   .srv-subs {
-    list-style: none; margin: max(16px, calc(20 * var(--s))) 0 0; padding: max(14px, calc(16 * var(--s))) 0 0;
+    list-style: none; margin: max(10px, calc(12 * var(--s))) 0 0; padding: max(10px, calc(11 * var(--s))) 0 0;
     border-top: 1px solid rgba(255, 255, 255, 0.1);
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 18px;
+    display: flex; flex-wrap: wrap; gap: 4px 12px;
   }
   .srv-subs li {
-    position: relative; padding-left: 14px; font-size: max(13px, calc(14 * var(--s))); line-height: 1.45; font-weight: 400; color: rgba(255, 255, 255, 0.86);
+    position: relative; padding-left: 11px; font-size: max(12px, calc(12.5 * var(--s))); line-height: 1.4; font-weight: 400; color: rgba(255, 255, 255, 0.82);
   }
   .srv-subs li::before {
-    content: ""; position: absolute; left: 0; top: 0.58em; width: 6px; height: 1.5px; background: var(--orange);
+    content: ""; position: absolute; left: 0; top: 0.62em; width: 5px; height: 1.5px; background: var(--orange);
   }
   .srv-foot {
-    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-    margin-top: max(18px, calc(22 * var(--s))); padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-top: max(12px, calc(14 * var(--s))); padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1);
   }
-  .srv-proof { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .srv-thumb {
-    flex: none; width: 56px; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.14); background: #140d0b; display: block;
-    transition: border-color 0.25s;
-  }
-  .srv-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
-  .srv-card:hover .srv-thumb { border-color: rgba(226, 74, 26, 0.65); }
-  .srv-card:hover .srv-thumb img { transform: scale(1.06); }
   .srv-go {
-    display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 2px 0;
-    font-size: 12px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 0;
+    font-size: 11.5px; font-weight: 500; letter-spacing: 0.13em; text-transform: uppercase;
     color: rgba(255, 255, 255, 0.78); text-decoration: none; transition: color 0.2s;
   }
-  .srv-go svg { width: 15px; height: 15px; color: var(--orange); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+  .srv-go svg { width: 14px; height: 14px; color: var(--orange); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
   .srv-go:hover, .srv-go:focus-visible { color: var(--amber-soft); }
   .srv-go:hover svg, .srv-go:focus-visible svg { transform: translateX(3px); }
   .srv-inq {
-    flex: none; padding: 6px 0; border: 0; background: none; cursor: pointer;
-    font: 500 12px/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase;
+    flex: none; padding: 4px 0; border: 0; background: none; cursor: pointer;
+    font: 500 11.5px/1 var(--font); letter-spacing: 0.13em; text-transform: uppercase;
     color: rgba(255, 255, 255, 0.72); border-bottom: 1px solid rgba(255, 255, 255, 0.24); transition: color 0.2s, border-color 0.2s;
   }
   .srv-inq:hover, .srv-inq:focus-visible { color: var(--amber-soft); border-bottom-color: var(--orange); }
   .srv-cta {
-    display: flex; align-items: center; justify-content: space-between; gap: 24px 36px; flex-wrap: wrap;
-    margin-top: max(20px, calc(28 * var(--s))); padding: calc(28 * var(--s)) calc(34 * var(--s));
-    border-radius: max(18px, calc(26 * var(--s))); border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px 28px; flex-wrap: wrap;
+    margin-top: max(14px, calc(18 * var(--s))); padding: calc(16 * var(--s)) calc(24 * var(--s));
+    border-radius: max(16px, calc(22 * var(--s))); border: 1px solid rgba(255, 255, 255, 0.14);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03)), #140d0b;
   }
-  .srv-cta-copy { min-width: 0; flex: 1 1 360px; }
-  .srv-cta-k { margin: 0 0 8px; font-size: max(12px, calc(13.5 * var(--s))); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber-soft); }
+  .srv-cta-copy { min-width: 0; flex: 1 1 320px; }
   .srv-cta-h {
     margin: 0; font-family: var(--display); font-weight: 400; font-synthesis: none;
-    font-size: max(1.55rem, calc(32 * var(--s))); line-height: 1.12; word-spacing: -0.06em; color: #fff;
+    font-size: max(1.2rem, calc(23 * var(--s))); line-height: 1.15; word-spacing: -0.06em; color: #fff;
   }
-  .srv-cta-p { margin: 8px 0 0; font-weight: 300; font-size: max(15px, calc(16.5 * var(--s))); line-height: 1.62; color: rgba(255, 255, 255, 0.78); max-width: 54ch; }
-  .srv-cta-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; flex: none; }
-  .srv-cta-acts .btn { border: 0; cursor: pointer; }
+  .srv-cta-p { margin: 4px 0 0; font-weight: 300; font-size: max(13.5px, calc(14.5 * var(--s))); line-height: 1.5; color: rgba(255, 255, 255, 0.74); }
+  .srv-cta-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; flex: none; }
+  .srv-cta-acts .btn { border: 0; cursor: pointer; height: max(38px, calc(42 * var(--s))); padding: 0 max(18px, calc(24 * var(--s))); font-size: max(14px, calc(15.5 * var(--s))); }
   .srv-cta-acts .btn.line { background: transparent; border: 1.4px solid rgba(255, 150, 105, 0.85); }
   .services a:focus-visible, .services button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
   .srv-cta-acts .btn:focus-visible { border-radius: 999px; }
-  @media (prefers-reduced-motion: reduce) { .srv-card, .srv-thumb img, .srv-go svg { transition: none; } .srv-card:hover .srv-thumb img { transform: none; } }
+  @media (max-width: 1120px) { .srv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .srv-card, .srv-go svg { transition: none; } }
 
   /* recent projects: continues seamlessly on the dark sheet below Services, with the client logo strip above it */
   .recent {
@@ -1091,7 +1081,7 @@
     }
     .track { min-height: 0; }
     .about { display: block; min-height: 0; padding: 36px 20px 44px; }
-    .about-in { width: auto; max-width: 34em; }
+    .about-in { width: auto; grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .a-title { font-size: clamp(2rem, 9.5vw, 3rem); word-spacing: -0.15em; }
     .a-body p { font-size: 16px; }
     .a-stats { gap: 8px; }
@@ -1099,17 +1089,15 @@
     .a-stat-n { font-size: clamp(1.25rem, 5.5vw, 1.6rem); }
     .a-stat-l { margin-top: 5px; font-size: clamp(10.5px, 3vw, 12px); }
     .a-close { font-size: clamp(1.2rem, 5.4vw, 1.5rem); white-space: normal; text-wrap: balance; margin-top: 26px; padding-top: 20px; } /* too long for one line on a phone, so it wraps in balance */
-    .services { padding: 48px 20px 36px; }
+    .services { padding: 36px 20px 28px; }
     .services::before, .services-bg { border-radius: 24px 24px 0 0; }
     .srv-head { display: block; }
-    .srv-intro { margin-top: 16px; font-size: 16px; }
-    .srv-bar { margin-top: 22px; font-size: 11px; gap: 6px 12px; }
-    .srv-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 22px; }
-    .srv-card { padding: 20px 20px 22px; }
-    .srv-name { font-size: 1.5rem; }
-    .srv-subs { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-    .srv-cta { padding: 22px 20px; }
-    .srv-cta-h { font-size: 1.55rem; }
+    .srv-intro { margin-top: 12px; font-size: 15.5px; }
+    .srv-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px; }
+    .srv-card { padding: 18px 18px 16px; }
+    .srv-name { font-size: 1.4rem; }
+    .srv-cta { padding: 18px 18px; }
+    .srv-cta-h { font-size: 1.35rem; }
     .srv-cta-acts { width: 100%; }
     .srv-cta-acts .btn { width: 100%; justify-content: center; }
     .recent { padding: 28px 20px 44px; }
@@ -1405,8 +1393,8 @@
       <a class="logo" href="#home" aria-label="Prarts by Pratik Hajgude, home"><img class="mark" src="prarts-logo.webp" alt="" width="854" height="363" decoding="async"></a>
       <nav class="tabs" id="nav" aria-label="Sections">
         <a href="#home" class="on" aria-current="page"><span class="tx"><span>Home</span><span aria-hidden="true">Home</span></span></a>
-        <a href="#about"><span class="tx"><span>About</span><span aria-hidden="true">About</span></span></a>
         <a href="#services"><span class="tx"><span>Services</span><span aria-hidden="true">Services</span></span></a>
+        <a href="#about"><span class="tx"><span>About</span><span aria-hidden="true">About</span></span></a>
         <a href="#work"><span class="tx"><span>Work</span><span aria-hidden="true">Work</span></span></a>
         <a href="#experience"><span class="tx"><span>Experience</span><span aria-hidden="true">Experience</span></span></a>
         <a href="#contact"><span class="tx"><span>Contact</span><span aria-hidden="true">Contact</span></span></a>
@@ -1440,60 +1428,24 @@
     </section>
     </div>
 
-    <!-- ABOUT ME: sits on the left while the designer remains on the right, using the exact same space as Home -->
-    <section class="about" id="about" aria-labelledby="about-h">
-      <div class="about-in">
-        <p class="a-kick rv" style="--d:0s">About me</p>
-        <h2 class="a-title rv" style="--d:.08s" id="about-h">Good design starts with a different point of view.</h2>
-        <div class="a-body">
-          <p class="rv" style="--d:.16s">I’m a multidisciplinary designer who turns ideas into meaningful visual experiences. From UI/UX and brand identities to packaging and print, I bring strategy, creativity, and attention to detail together to create work that stands out.</p>
-          <p class="rv" style="--d:.24s">With 8 years of design experience, I create intuitive, user-focused digital experiences that balance functionality with visual appeal. I also combine creative thinking with AI-powered workflows to develop compelling visuals, explore fresh concepts, and create engaging design solutions.</p>
-          <p class="rv" style="--d:.32s">I believe technology can expand creativity, but it’s the thinking behind the design that makes it meaningful. My approach is simple: challenge the obvious, explore the unexpected, and turn ideas into work that connects with people.</p>
-        </div>
-        <div class="a-stats rv" style="--d:.36s" aria-label="Career highlights">
-          <div class="a-stat" data-fx="tools">
-            <span class="a-stat-n">8+</span>
-            <span class="a-stat-l">Years in Design</span>
-            <span class="a-fx" aria-hidden="true"></span>
-          </div>
-          <div class="a-stat" data-fx="arrows">
-            <span class="a-stat-n">1,000+</span>
-            <span class="a-stat-l">Creative Projects</span>
-            <span class="a-fx" aria-hidden="true"></span>
-          </div>
-          <div class="a-stat" data-fx="smiles">
-            <span class="a-stat-n">50+</span>
-            <span class="a-stat-l">Clients &amp; Collaborations</span>
-            <span class="a-fx" aria-hidden="true"></span>
-          </div>
-        </div>
-        <p class="a-close rv" style="--d:.42s"><span>Different thinking.</span> <span>Smarter creation.</span> <span>Meaningful impact.</span></p>
-      </div>
-    </section>
-
-    <!-- SERVICES: opens the dark folio sheet cleanly using the existing PRARTS palette, cards, typography, and buttons -->
+    <!-- SERVICES: compact overview immediately after the Hero, opening the #090605 sheet -->
     <section class="services" id="services" aria-labelledby="services-h">
       <div class="services-bg" aria-hidden="true"><div class="services-glow"></div></div>
       <div class="srv-in">
         <div class="srv-head">
           <div>
             <p class="a-kick rv" style="--d:0s">Services</p>
-            <h2 class="a-title rv" style="--d:.08s" id="services-h">Design capabilities built for clarity, brand strength, and digital impact.</h2>
+            <h2 class="a-title rv" style="--d:.08s" id="services-h">Multidisciplinary design services.</h2>
           </div>
-          <p class="srv-intro rv" style="--d:.14s">With 8+ years across UI/UX, branding, presentations, packaging, and visual communication, I partner with startups, B2B teams, and agencies to translate complex requirements into structured, compelling design systems.</p>
-        </div>
-
-        <div class="srv-bar rv" style="--d:.18s">
-          <span class="srv-bar-strong">Multidisciplinary Design Practice</span>
-          <span>8+ Years Experience<span class="srv-bar-dot">&middot;</span>6 Core Disciplines<span class="srv-bar-dot">&middot;</span>End-to-End Execution</span>
+          <p class="srv-intro rv" style="--d:.12s">Six core disciplines across digital products, branding, presentations, packaging, and campaign design—supported by 8+ years of studio and consulting delivery.</p>
         </div>
 
         <div class="srv-grid">
-          <article class="srv-card rv" style="--d:.05s">
+          <article class="srv-card rv" style="--d:.04s">
             <div>
               <div class="srv-top"><span class="srv-n">01</span><span class="srv-tag">Digital Products</span></div>
               <h3 class="srv-name">UI/UX &amp; Digital Design</h3>
-              <p class="srv-desc">User-centered interfaces, structured design workflows, and responsive digital experiences built for usability and visual consistency.</p>
+              <p class="srv-desc">Responsive web platforms, mobile apps, and intuitive digital interfaces built for usability.</p>
               <ul class="srv-subs">
                 <li>Website Design</li>
                 <li>User Interface Design</li>
@@ -1503,19 +1455,16 @@
               </ul>
             </div>
             <div class="srv-foot">
-              <div class="srv-proof">
-                <a class="srv-thumb" href="#trioproj" data-project="trio" aria-label="Open TrioXeon Logistics UI/UX project"><img src="trio-cover.webp" alt="TrioXeon Logistics responsive UI/UX preview" width="1600" height="1000" loading="lazy" decoding="async"></a>
-                <a class="srv-go" href="#work" data-work-filter="uiux"><span>View UI/UX Work</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-              </div>
+              <a class="srv-go" href="#work" data-work-filter="uiux"><span>View UI/UX Work</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
               <button class="srv-inq" type="button" data-hire data-service="UI/UX design">Inquire</button>
             </div>
           </article>
 
-          <article class="srv-card rv" style="--d:.1s">
+          <article class="srv-card rv" style="--d:.08s">
             <div>
               <div class="srv-top"><span class="srv-n">02</span><span class="srv-tag">Identity Systems</span></div>
               <h3 class="srv-name">Brand Identity &amp; Branding</h3>
-              <p class="srv-desc">Distinctive logo marks, coherent visual systems, and practical brand guidelines designed to hold recognition across digital and physical spaces.</p>
+              <p class="srv-desc">Logo marks, cohesive visual identity systems, and brand guidelines for print and digital.</p>
               <ul class="srv-subs">
                 <li>Logo Design</li>
                 <li>Brand Identity Development</li>
@@ -1525,19 +1474,16 @@
               </ul>
             </div>
             <div class="srv-foot">
-              <div class="srv-proof">
-                <a class="srv-thumb" href="#aakarproj" data-project="aakar" aria-label="Open Aakar Brand Identity case study"><img src="aakar-cover.webp" alt="Aakar Brand Identity system preview" width="1786" height="2526" loading="lazy" decoding="async"></a>
-                <a class="srv-go" href="#aakarproj" data-project="aakar"><span>View Brand Identity</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-              </div>
+              <a class="srv-go" href="#aakarproj" data-project="aakar"><span>View Brand Work</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
               <button class="srv-inq" type="button" data-hire data-service="Brand identity">Inquire</button>
             </div>
           </article>
 
-          <article class="srv-card rv" style="--d:.14s">
+          <article class="srv-card rv" style="--d:.12s">
             <div>
-              <div class="srv-top"><span class="srv-n">03</span><span class="srv-tag">Visual Storytelling</span></div>
+              <div class="srv-top"><span class="srv-n">03</span><span class="srv-tag">Visual Communication</span></div>
               <h3 class="srv-name">Graphic &amp; Visual Communication</h3>
-              <p class="srv-desc">High-clarity infographics, marketing creatives, and structured communication materials that distill technical or research content into clear visuals.</p>
+              <p class="srv-desc">Clear infographics, marketing creatives, and visual assets that turn complex data into clarity.</p>
               <ul class="srv-subs">
                 <li>Marketing Collateral</li>
                 <li>Corporate Communication</li>
@@ -1547,19 +1493,16 @@
               </ul>
             </div>
             <div class="srv-foot">
-              <div class="srv-proof">
-                <a class="srv-thumb" href="#ngoproj" data-project="ngo" aria-label="Open visual storytelling project"><img src="animalngo-01.webp" alt="Visual storytelling and infographic presentation cover" width="1920" height="1080" loading="lazy" decoding="async"></a>
-                <a class="srv-go" href="#work" data-work><span>Explore Visual Work</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-              </div>
-              <button class="srv-inq" type="button" data-hire data-service="Brand identity">Inquire</button>
+              <a class="srv-go" href="#work" data-work><span>Explore Visual Work</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <button class="srv-inq" type="button" data-hire data-service="Graphic Design">Inquire</button>
             </div>
           </article>
 
-          <article class="srv-card rv" style="--d:.18s">
+          <article class="srv-card rv" style="--d:.16s">
             <div>
               <div class="srv-top"><span class="srv-n">04</span><span class="srv-tag">Executive Decks</span></div>
               <h3 class="srv-name">Presentation &amp; PowerPoint Design</h3>
-              <p class="srv-desc">Investor decks, corporate narratives, and reusable slide systems engineered for executive scanning, clean chart framing, and narrative pacing.</p>
+              <p class="srv-desc">Investor pitch decks, corporate narratives, and reusable slide systems structured for fast scanning.</p>
               <ul class="srv-subs">
                 <li>Corporate Presentations</li>
                 <li>Business Presentations</li>
@@ -1570,19 +1513,16 @@
               </ul>
             </div>
             <div class="srv-foot">
-              <div class="srv-proof">
-                <a class="srv-thumb" href="#deckproj" data-project="deck" aria-label="Open ICR presentation deck project"><img src="deck-01.webp" alt="ICR Strategic Communications presentation deck preview" width="1600" height="900" loading="lazy" decoding="async"></a>
-                <a class="srv-go" href="#work" data-work-filter="deck"><span>View Presentation Decks</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-              </div>
-              <button class="srv-inq" type="button" data-hire data-service="Something else">Inquire</button>
+              <a class="srv-go" href="#work" data-work-filter="deck"><span>View Deck Work</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <button class="srv-inq" type="button" data-hire data-service="Presentation & PowerPoint Design">Inquire</button>
             </div>
           </article>
 
-          <article class="srv-card rv" style="--d:.22s">
+          <article class="srv-card rv" style="--d:.2s">
             <div>
               <div class="srv-top"><span class="srv-n">05</span><span class="srv-tag">Physical &amp; Print</span></div>
               <h3 class="srv-name">Packaging &amp; Print Design</h3>
-              <p class="srv-desc">Tactile retail packaging, clean label architecture, and print collateral structured with typographic precision and production readiness.</p>
+              <p class="srv-desc">Retail packaging, labels, brochures, and print collateral prepared with production precision.</p>
               <ul class="srv-subs">
                 <li>Product Packaging</li>
                 <li>Label Design</li>
@@ -1593,19 +1533,16 @@
               </ul>
             </div>
             <div class="srv-foot">
-              <div class="srv-proof">
-                <a class="srv-thumb" href="#tarribajproj" data-project="tarribaj" aria-label="Open Tarri Baj packaging project"><img src="tarribaj-05.webp" alt="Tarri Baj branded kraft packaging preview" width="1500" height="1200" loading="lazy" decoding="async"></a>
-                <a class="srv-go" href="#work" data-work-filter="print"><span>View Packaging &amp; Print</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-              </div>
+              <a class="srv-go" href="#work" data-work-filter="print"><span>View Print Work</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
               <button class="srv-inq" type="button" data-hire data-service="Packaging & print">Inquire</button>
             </div>
           </article>
 
-          <article class="srv-card rv" style="--d:.26s">
+          <article class="srv-card rv" style="--d:.24s">
             <div>
               <div class="srv-top"><span class="srv-n">06</span><span class="srv-tag">Campaigns &amp; Ads</span></div>
-              <h3 class="srv-name">Social Media &amp; Digital Marketing Design</h3>
-              <p class="srv-desc">Cohesive campaign creatives, promotional layouts, and digital advertising visuals tailored to communicate clearly across modern social feeds.</p>
+              <h3 class="srv-name">Social Media &amp; Digital Marketing</h3>
+              <p class="srv-desc">Cohesive social creatives, digital ads, and promotional graphics built for modern feeds.</p>
               <ul class="srv-subs">
                 <li>Social Media Creatives</li>
                 <li>Campaign Visuals</li>
@@ -1615,25 +1552,54 @@
               </ul>
             </div>
             <div class="srv-foot">
-              <div class="srv-proof">
-                <a class="srv-thumb" href="#olympproj" data-project="olymp" aria-label="Open Social Media strategy presentation"><img src="olympic-01.webp" alt="Social Media strategy deck preview" width="1920" height="1080" loading="lazy" decoding="async"></a>
-                <a class="srv-go" href="https://www.behance.net/gallery/219175665/social-media-design" target="_blank" rel="noopener noreferrer"><span>View Social Campaigns</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a>
-              </div>
-              <button class="srv-inq" type="button" data-hire data-service="Something else">Inquire</button>
+              <a class="srv-go" href="https://www.behance.net/gallery/219175665/social-media-design" target="_blank" rel="noopener noreferrer"><span>View Social Work</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a>
+              <button class="srv-inq" type="button" data-hire data-service="Social Media Design">Inquire</button>
             </div>
           </article>
         </div>
 
-        <div class="srv-cta rv" style="--d:.16s">
+        <div class="srv-cta rv" style="--d:.12s">
           <div class="srv-cta-copy">
-            <p class="srv-cta-k">Start a Collaboration</p>
-            <h3 class="srv-cta-h">Have a project in mind? Let&rsquo;s create something meaningful.</h3>
-            <p class="srv-cta-p">Available for product UI/UX, brand identity systems, executive pitch decks, packaging, and ongoing creative direction.</p>
+            <h3 class="srv-cta-h">Have a project in mind?</h3>
+            <p class="srv-cta-p">Available for product UI/UX, brand systems, executive pitch decks, packaging, and campaign design.</p>
           </div>
           <div class="srv-cta-acts">
-            <button class="btn solid" type="button" data-hire>Let&rsquo;s Talk About Your Project <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
+            <button class="btn solid" type="button" data-hire>Start a Project <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
             <a class="btn line" href="#work" data-work>Explore All Projects</a>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABOUT ME: continues seamlessly on the #090605 sheet below Services -->
+    <section class="about" id="about" aria-labelledby="about-h">
+      <div class="about-in">
+        <div class="about-head">
+          <p class="a-kick rv" style="--d:0s">About me</p>
+          <h2 class="a-title rv" style="--d:.08s" id="about-h">Good design starts with a different point of view.</h2>
+          <div class="a-stats rv" style="--d:.16s" aria-label="Career highlights">
+            <div class="a-stat" data-fx="tools">
+              <span class="a-stat-n">8+</span>
+              <span class="a-stat-l">Years in Design</span>
+              <span class="a-fx" aria-hidden="true"></span>
+            </div>
+            <div class="a-stat" data-fx="arrows">
+              <span class="a-stat-n">1,000+</span>
+              <span class="a-stat-l">Creative Projects</span>
+              <span class="a-fx" aria-hidden="true"></span>
+            </div>
+            <div class="a-stat" data-fx="smiles">
+              <span class="a-stat-n">50+</span>
+              <span class="a-stat-l">Clients &amp; Collaborations</span>
+              <span class="a-fx" aria-hidden="true"></span>
+            </div>
+          </div>
+          <p class="a-close rv" style="--d:.22s"><span>Different thinking.</span> <span>Smarter creation.</span> <span>Meaningful impact.</span></p>
+        </div>
+        <div class="a-body">
+          <p class="rv" style="--d:.12s">I’m a multidisciplinary designer who turns ideas into meaningful visual experiences. From UI/UX and brand identities to packaging and print, I bring strategy, creativity, and attention to detail together to create work that stands out.</p>
+          <p class="rv" style="--d:.2s">With 8 years of design experience, I create intuitive, user-focused digital experiences that balance functionality with visual appeal. I also combine creative thinking with AI-powered workflows to develop compelling visuals, explore fresh concepts, and create engaging design solutions.</p>
+          <p class="rv" style="--d:.28s">I believe technology can expand creativity, but it’s the thinking behind the design that makes it meaningful. My approach is simple: challenge the obvious, explore the unexpected, and turn ideas into work that connects with people.</p>
         </div>
       </div>
     </section>
@@ -1698,36 +1664,36 @@
         <div class="exp-head">
           <p class="a-kick rv" style="--d:0s">Work Experience</p>
           <h2 class="a-title rv" style="--d:.08s" id="exp-h">Where the thinking turned into work.</h2>
-          <p class="x-lede rv" style="--d:.14s">A look at the roles and teams that shaped the way I design. From data visualization, reports and infographics to presentations and <span style="white-space:nowrap">UI / UX</span>, I've worked closely with researchers, analysts and marketing teams to turn complex information into clear, engaging visuals. Today, <span style="white-space:nowrap">AI-powered</span> tools are part of that workflow too, helping me move faster while the quality and creative direction stay mine.</p>
+          <p class="x-lede rv" style="--d:.14s">Roles and teams that shaped how I work across research consulting and digital products—pairing structured visual storytelling and <span style="white-space:nowrap">UI / UX</span> with <span style="white-space:nowrap">AI-assisted</span> workflows to keep quality high under fast deadlines.</p>
         </div>
         <div class="x-list">
           <article class="x-item rv" style="--d:.1s">
             <div class="x-top"><p class="x-when">Mar 2025 — Present</p><span class="x-n" aria-hidden="true">01</span></div>
-            <h3 class="x-role">Creative Designer</h3><p class="x-co">Chittlesoft Solutions, Pune</p><p class="x-desc">Data visualization, reports, infographics and presentations, plus <span style="white-space:nowrap">UI / UX</span>, all within brand guidelines. I turn complex information into clear, engaging visuals for client meetings and internal use, and design clean, user-friendly interfaces that stay true to the company's brand. Integrating <span style="white-space:nowrap">AI-powered</span> tools into creative workflows to speed up ideation, visual concepts and design assets while keeping quality and creative direction.</p>
+            <h3 class="x-role">Creative Designer</h3><p class="x-co">Chittlesoft Solutions, Pune</p><p class="x-desc">Deliver executive decks, analytical reports, and brand-aligned <span style="white-space:nowrap">UI / UX</span> interfaces for client and internal teams. Integrate <span style="white-space:nowrap">AI-powered</span> tools into daily production to speed concept exploration while upholding visual craft.</p>
           </article>
           <article class="x-item rv" style="--d:.18s">
             <div class="x-top"><p class="x-when">Aug 2024 — Feb 2025</p><span class="x-n" aria-hidden="true">02</span></div>
-            <h3 class="x-role">Graphics Team Lead</h3><p class="x-co">SkyQuest, Ahmedabad</p><p class="x-desc">Turned complex data into engaging visuals and designed user-friendly <span style="white-space:nowrap">UI / UX</span> interfaces, keeping every deliverable consistent with the company's branding guidelines and client requirements. Summarized dense research into infographics that were easy to digest, and presented the findings in clean report and slide layouts with a steady focus on aesthetics and readability.</p>
+            <h3 class="x-role">Graphics Team Lead</h3><p class="x-co">SkyQuest, Ahmedabad</p><p class="x-desc">Directed visual quality and brand consistency across syndicated research reports, client presentations, infographics, and digital <span style="white-space:nowrap">UI / UX</span> deliverables.</p>
           </article>
           <article class="x-item rv" style="--d:.26s">
             <div class="x-top"><p class="x-when">Aug 2021 — Jul 2024</p><span class="x-n" aria-hidden="true">03</span></div>
-            <h3 class="x-role">Graphics Team Lead</h3><p class="x-co">Quince Market Insights, Pune</p><p class="x-desc">Designed comprehensive reports with attention to aesthetics and readability, and built compelling slide decks for client meetings and internal use, backed by clear data visualizations and infographics. Also created high-quality graphics, illustrations and layouts for print and digital media that met company standards and client requirements, and designed user-friendly interfaces within the brand guidelines.</p>
+            <h3 class="x-role">Graphics Team Lead</h3><p class="x-co">Quince Market Insights, Pune</p><p class="x-desc">Standardized multi-format report templates, executive slide systems, custom illustrations, and brand-aligned interfaces across a three-year leadership tenure.</p>
           </article>
           <article class="x-item rv" style="--d:0s">
             <div class="x-top"><p class="x-when">Feb 2021 — Jul 2021</p><span class="x-n" aria-hidden="true">04</span></div>
-            <h3 class="x-role">Senior Graphics Designer</h3><p class="x-co">Market Research Future, Pune</p><p class="x-desc">Worked closely with researchers, analysts and marketing teams to understand project requirements, then delivered data visualizations, infographics and presentations that communicated insights clearly. Designed readable reports and compelling slide decks for clients, turning each brief into high-quality visuals that were consistent, polished and ready to present.</p>
+            <h3 class="x-role">Senior Graphics Designer</h3><p class="x-co">Market Research Future, Pune</p><p class="x-desc">Partnered directly with researchers and marketing teams to turn analyst briefs into cohesive data charts, sales decks, and publication-ready client reports.</p>
           </article>
           <article class="x-item rv" style="--d:0s">
             <div class="x-top"><p class="x-when">Jan 2020 — Dec 2020</p><span class="x-n" aria-hidden="true">05</span></div>
-            <h3 class="x-role">Senior Graphics Designer</h3><p class="x-co">Contrive Datum Insights, Pune</p><p class="x-desc">Focused on turning complex information into easily digestible infographics and clear data visualizations, alongside readable report layouts and presentation decks. Built compelling slide decks and presentations for client meetings and internal use, with careful attention to layout and clarity so the key points could be understood at a glance.</p>
+            <h3 class="x-role">Senior Graphics Designer</h3><p class="x-co">Contrive Datum Insights, Pune</p><p class="x-desc">Built modular PowerPoint templates, B2B infographics, and structured report layouts engineered so key data takeaways read clearly at a glance.</p>
           </article>
           <article class="x-item rv" style="--d:0s">
             <div class="x-top"><p class="x-when">Mar 2018 — Dec 2019</p><span class="x-n" aria-hidden="true">06</span></div>
-            <h3 class="x-role">Senior Graphics Designer</h3><p class="x-co">Databridge Market Research, Pune</p><p class="x-desc">Created high-quality graphics, illustrations and layouts for print and digital media that met company standards and client requirements, working closely with researchers, analysts and marketing teams. Alongside this, produced data visualizations, infographics, reports and presentations that turned complex research into clear, engaging visuals and communicated insights effectively.</p>
+            <h3 class="x-role">Senior Graphics Designer</h3><p class="x-co">Databridge Market Research, Pune</p><p class="x-desc">Created bespoke editorial illustrations alongside print collateral, digital campaign graphics, and research presentations tailored to brand standards.</p>
           </article>
           <article class="x-item rv" style="--d:0s">
             <div class="x-top"><p class="x-when">Oct 2016 — Feb 2018</p><span class="x-n" aria-hidden="true">07</span></div>
-            <h3 class="x-role">Graphics Designer</h3><p class="x-co">Allied Analytics LLP, Pune</p><p class="x-desc">Graphics designer role covering data visualizations, report layouts, infographics and presentation slides, turning requirements from researchers, analysts and marketing teams into polished visuals. Core work included creating clear, engaging visual representations of data, summarizing complex information in easily digestible infographics, and preparing compelling presentations for client meetings and internal use.</p>
+            <h3 class="x-role">Graphics Designer</h3><p class="x-co">Allied Analytics LLP, Pune</p><p class="x-desc">Executed analytical charting, structured report formatting, and client slide decks supporting research and marketing teams.</p>
           </article>
         </div>
       </div>
@@ -1875,9 +1841,9 @@
             </div>
           </article>
           <article class="pj-blk">
-            <h4 class="pj-blk-h"><span>04</span>Deliverables &amp; Status</h4>
+            <h4 class="pj-blk-h"><span>04</span>Deliverables &amp; Project Status</h4>
             <p>12 modular 16:9 widescreen slide masters spanning cover framing, advisory narratives, gold-bordered service matrices, process diagrams, and closing slides.</p>
-            <p class="pj-note">Portfolio note: Template slides use placeholder copy; client engagement scope and delivery year are pending confirmation.</p>
+            <p class="pj-note">Status: Advisory Presentation Template System (Portfolio Showcase)</p>
           </article>
         </div>
       </section>
@@ -1960,9 +1926,9 @@
             <p>Used sweeping organic masks in natural green-to-teal gradients to pair candid rescue photography cleanly with left-aligned typographic hierarchies and high-legibility icon blocks.</p>
           </article>
           <article class="pj-blk">
-            <h4 class="pj-blk-h"><span>04</span>Deliverables &amp; Verification Note</h4>
+            <h4 class="pj-blk-h"><span>04</span>Deliverables &amp; Project Status</h4>
             <p>Complete 6-slide full-HD (<code>1920×1080</code>) presentation deck carrying JetSynthesys header branding.</p>
-            <p class="pj-note">Confirmation needed: partner NGO name, delivery year, individual vs. team credit, and whether Slide 3 rescue counts reflect live data or illustrative figures.</p>
+            <p class="pj-note">Status: Cause &amp; Outreach Presentation Concept &middot; JetSynthesys Slide Identity</p>
           </article>
         </div>
       </section>
@@ -2045,9 +2011,9 @@
             <p>Diagonal cyan and deep cobalt geometry slices across dynamic track photography while subtle Paris silhouette and faint Olympic ring accents anchor the sporting theme cleanly without overshadowing the copy.</p>
           </article>
           <article class="pj-blk">
-            <h4 class="pj-blk-h"><span>04</span>Deliverables &amp; Verification Note</h4>
+            <h4 class="pj-blk-h"><span>04</span>Deliverables &amp; Project Status</h4>
             <p>6 widescreen slides (<code>1920×1080</code>) aligned with JetSynthesys presentation branding.</p>
-            <p class="pj-note">Confirmation needed: campaign year (e.g., Paris cycle) and specific talent management or brand brief remain unconfirmed.</p>
+            <p class="pj-note">Status: Sports Strategy Presentation Concept &middot; JetSynthesys Slide Identity</p>
           </article>
         </div>
       </section>
@@ -2155,7 +2121,7 @@
           <article class="pj-blk">
             <h4 class="pj-blk-h"><span>08</span>Project Credits &amp; Status</h4>
             <p>Full 9-page UI/UX concept designed by Pratik Hajgude.</p>
-            <p class="pj-note">Confirmation needed: delivery year and confirmation of portfolio concept vs. live client deployment (secondary layouts retain sample body copy).</p>
+            <p class="pj-note">Status: Market Intelligence UI/UX Concept &middot; 9 Desktop Page Templates</p>
           </article>
         </div>
       </section>
@@ -2273,9 +2239,9 @@
             <p>Unifies corporate logistics positioning with practical customer self-service workflows across every device viewport without fragmenting component patterns.</p>
           </article>
           <article class="pj-blk">
-            <h4 class="pj-blk-h"><span>08</span>Project Credits &amp; Verification</h4>
+            <h4 class="pj-blk-h"><span>08</span>Project Credits &amp; Status</h4>
             <p>UI/UX system and responsive layout architecture designed by Pratik Hajgude.</p>
-            <p class="pj-note">Confirmation needed: delivery year and client launch status vs. concept study.</p>
+            <p class="pj-note">Status: Responsive Web &amp; Mobile UI/UX Case Study &middot; 18 Screens</p>
           </article>
         </div>
       </section>
@@ -2387,9 +2353,9 @@
             <p>Establishes a cohesive visual system with strong shelf and street recognition, unifying every physical and digital guest touchpoint around a single scalable emblem.</p>
           </article>
           <article class="pj-blk">
-            <h4 class="pj-blk-h"><span>08</span>Project Credits &amp; Verification</h4>
+            <h4 class="pj-blk-h"><span>08</span>Project Credits &amp; Status</h4>
             <p>Logo design and portfolio identity presentation by Pratik Hajgude.</p>
-            <p class="pj-note">Per Slide 9 credits: menu prices, contact details, and venue scenes are illustrative portfolio mockups rather than verified commercial records. Delivery year and live client rollout status are unconfirmed.</p>
+            <p class="pj-note">Status: Hospitality Brand Identity &amp; Packaging Concept (Portfolio Mockups)</p>
           </article>
         </div>
       </section>
@@ -2643,9 +2609,9 @@
             <p>Demonstrates a complete end-to-end agritech UX architecture that balances clear agricultural data visualization with approachable everyday mobile commerce patterns.</p>
           </article>
           <article class="pj-blk">
-            <h4 class="pj-blk-h"><span>08</span>Project Credits &amp; Verification</h4>
-            <p>UI/UX research structure and mobile interface design by Pratik Hajgude, published as a portfolio case study on Behance.</p>
-            <p class="pj-note">Confirmation needed: project completion year and whether this case study remained a concept exploration or entered development.</p>
+            <h4 class="pj-blk-h"><span>08</span>Project Credits &amp; Status</h4>
+            <p>UI/UX research structure and mobile interface design by Pratik Hajgude, published on Behance.</p>
+            <p class="pj-note">Status: Self-Initiated Agritech UI/UX Case Study &middot; 20 Screens</p>
           </article>
         </div>
       </section>
@@ -2707,7 +2673,10 @@
           <div class="hf-chips">
             <label class="hf-chip"><input type="checkbox" name="need" value="UI/UX design"><span>UI/UX design</span></label>
             <label class="hf-chip"><input type="checkbox" name="need" value="Brand identity"><span>Brand identity</span></label>
+            <label class="hf-chip"><input type="checkbox" name="need" value="Graphic Design"><span>Graphic Design</span></label>
+            <label class="hf-chip"><input type="checkbox" name="need" value="Presentation & PowerPoint Design"><span>Presentation &amp; PowerPoint Design</span></label>
             <label class="hf-chip"><input type="checkbox" name="need" value="Packaging & print"><span>Packaging &amp; print</span></label>
+            <label class="hf-chip"><input type="checkbox" name="need" value="Social Media Design"><span>Social Media Design</span></label>
             <label class="hf-chip"><input type="checkbox" name="need" value="Motion & video"><span>Motion &amp; video</span></label>
             <label class="hf-chip"><input type="checkbox" name="need" value="Something else"><span>Something else</span></label>
           </div>
@@ -2840,37 +2809,37 @@
                 <div class="rs-exp-item">
                   <p class="rs-exp-date">Mar 2025 &ndash; Present</p>
                   <p class="rs-exp-head">Chittlesoft Solutions <span class="rs-exp-role">&middot; Creative Designer</span></p>
-                  <p class="rs-exp-desc">Corporate decks, analytical reports, UI/UX interfaces, and AI-assisted creative workflows.</p>
+                  <p class="rs-exp-desc">Executive presentations, analytical reports, product UI/UX interfaces, and AI-assisted production workflows.</p>
                 </div>
                 <div class="rs-exp-item">
                   <p class="rs-exp-date">Aug 2024 &ndash; Feb 2025</p>
                   <p class="rs-exp-head">SkyQuest <span class="rs-exp-role">&middot; Graphics Team Lead</span></p>
-                  <p class="rs-exp-desc">Directed market research publications, slide decks, infographics, and digital UI quality.</p>
+                  <p class="rs-exp-desc">Managed visual quality and brand consistency across syndicated publications, client decks, and digital UI.</p>
                 </div>
                 <div class="rs-exp-item">
                   <p class="rs-exp-date">Aug 2021 &ndash; Jul 2024</p>
                   <p class="rs-exp-head">Quince Market Insights <span class="rs-exp-role">&middot; Graphics Team Lead</span></p>
-                  <p class="rs-exp-desc">Led art direction, corporate decks, infographics, report templates, and branding systems.</p>
+                  <p class="rs-exp-desc">Standardized report templates, executive slide systems, brand assets, and multi-format marketing visuals.</p>
                 </div>
                 <div class="rs-exp-item">
                   <p class="rs-exp-date">Feb 2021 &ndash; Jul 2021</p>
                   <p class="rs-exp-head">Market Research Future <span class="rs-exp-role">&middot; Senior Graphics Designer</span></p>
-                  <p class="rs-exp-desc">Translated analyst briefs into visual reports, data charts, and sales presentation decks.</p>
+                  <p class="rs-exp-desc">Partnered with research and marketing teams on rapid-turnaround data charts, sales decks, and PDF reports.</p>
                 </div>
                 <div class="rs-exp-item">
                   <p class="rs-exp-date">Jan 2020 &ndash; Dec 2020</p>
                   <p class="rs-exp-head">Contrive Datum Insights <span class="rs-exp-role">&middot; Senior Graphics Designer</span></p>
-                  <p class="rs-exp-desc">Created B2B infographics, PowerPoint templates, and consistent report layouts.</p>
+                  <p class="rs-exp-desc">Created modular B2B PowerPoint templates and executive infographics engineered for clear insight scanning.</p>
                 </div>
                 <div class="rs-exp-item">
                   <p class="rs-exp-date">Mar 2018 &ndash; Dec 2019</p>
                   <p class="rs-exp-head">Databridge Market Research <span class="rs-exp-role">&middot; Senior Graphics Designer</span></p>
-                  <p class="rs-exp-desc">Designed custom illustrations, client slide decks, and multi-channel print/digital assets.</p>
+                  <p class="rs-exp-desc">Designed custom editorial illustrations alongside cohesive print collateral and digital campaign visuals.</p>
                 </div>
                 <div class="rs-exp-item">
                   <p class="rs-exp-date">Oct 2016 &ndash; Feb 2018</p>
                   <p class="rs-exp-head">Allied Analytics LLP <span class="rs-exp-role">&middot; Graphics Designer</span></p>
-                  <p class="rs-exp-desc">Produced research charts, formatted reports, and client presentation slides.</p>
+                  <p class="rs-exp-desc">Built analytical data charts, formatted long-form reports, and assembled client presentation slides.</p>
                 </div>
               </div>
             </section>
@@ -2914,16 +2883,16 @@ LinkedIn: https://www.linkedin.com/in/pratik-hajgude-447226114/
 Behance: https://www.behance.net/pratik08
 
 PROFESSIONAL SUMMARY
-Multidisciplinary Creative Designer with 8 years of experience delivering visual communication, brand identity, corporate presentations, UI/UX, and print design. Proven ability to translate complex research, analytical data, and business narratives into clear slide decks, infographics, marketing collateral, and user-centered digital interfaces. Combines visual storytelling craft with structured typography, art direction, and AI-assisted creative workflows to maintain design quality across fast-paced client and enterprise environments.
+Multidisciplinary Creative Designer with 8 years of experience delivering visual communication, brand identity, corporate presentations, UI/UX, and print design. Proven ability to translate complex research, analytical data, and business narratives into clear slide decks, infographics, marketing collateral, and user-centered digital interfaces. Combines visual storytelling craft with structured typography, clean layout hierarchy, and AI-assisted creative workflows to maintain design quality across fast-paced client and enterprise environments.
 
 CAREER HIGHLIGHTS
 - 8+ Years in Design (Oct 2016 - Present): Progressed from Graphics Designer to Senior Graphics Designer, Graphics Team Lead, and Creative Designer across research consulting and digital product teams.
 - 1,000+ Creative Projects & 50+ Clients: Delivered corporate pitch decks, market research publications, brand identities, packaging, social media graphics, and web/mobile UI across diverse industries.
 - Design Leadership & Brand Governance: Directed brand consistency, publication standards, and visual quality control as Graphics Team Lead at Quince Market Insights and SkyQuest.
-- AI-Augmented Design Workflows: Integrated AI-assisted ideation and asset generation into visual production pipelines at Chittlesoft Solutions to speed concept exploration while preserving creative direction.
+- AI-Augmented Design Workflows: Integrated AI-assisted ideation and asset generation into visual production pipelines at Chittlesoft Solutions to speed concept exploration while maintaining visual quality standards.
 
 SKILLS & CAPABILITIES
-Core Design Expertise: Graphic Design, Creative Design, Brand Identity & Branding, Packaging Design, Print Design, Art Direction, Typography & Layout Design, Marketing Collateral
+Core Design Expertise: Graphic Design, Creative Design, Brand Identity & Branding, Packaging Design, Print Design, Typography & Layout Design, Marketing Collateral
 Visual Communication: Visual Communication, Brand Consistency, Social Media Design, Editorial & Report Layout, Creative Concept Development, AI-Assisted Creative Ideation & Asset Workflows
 UI/UX & Digital Design: UI/UX Design, Web & Mobile Interface Design, Wireframing & Prototyping, Visual Hierarchy & Design Systems, Responsive Layouts
 Presentation & Information Design: Presentation & PowerPoint Design, Corporate Presentation & Pitch Deck Design, Infographics & Data Visualization, Executive & Research Report Design, PowerPoint & Word Template Design
@@ -2932,42 +2901,34 @@ Software & Creative Tools: Adobe Photoshop, Adobe Illustrator, Adobe InDesign, A
 PROFESSIONAL EXPERIENCE
 
 Creative Designer | Chittlesoft Solutions, Pune | Mar 2025 - Present
-- Design end-to-end visual communication assets spanning corporate presentations, analytical reports, marketing collateral, and digital UI/UX touchpoints aligned with brand guidelines.
-- Translate complex business and technical information into structured infographics, charts, and executive slide decks for client meetings and internal stakeholders.
-- Craft clear, user-focused web and product interfaces with cohesive visual hierarchy, layout discipline, and brand consistency.
-- Integrate AI-powered tools into creative workflows to accelerate concept ideation and visual asset production while upholding creative direction and quality.
+- Deliver corporate slide decks, analytical reports, marketing graphics, and brand-aligned UI/UX touchpoints for client and internal teams.
+- Structure complex business and technical content into clear infographics, executive charts, and clean digital layouts.
+- Integrate AI-powered tools into daily production workflows to speed ideation and asset creation while upholding visual quality.
 
 Graphics Team Lead | SkyQuest, Ahmedabad | Aug 2024 - Feb 2025
-- Directed visual execution across market research publications, corporate slide decks, and digital product interfaces in alignment with corporate brand standards.
-- Converted dense quantitative research findings into readable infographics, data visualizations, and structured editorial report layouts.
-- Designed user-friendly UI/UX interfaces and client-facing visual collateral tailored to enterprise research and consulting requirements.
-- Maintained visual quality control and consistent styling across print and digital deliverables produced for client engagements.
+- Oversaw visual quality and brand compliance across syndicated market research publications, client decks, and digital product UI.
+- Translated dense quantitative research into accessible infographics and consistent multi-page report formatting.
 
 Graphics Team Lead | Quince Market Insights, Pune | Aug 2021 - Jul 2024
-- Led art direction and multi-format graphic production across print media, digital assets, corporate decks, and comprehensive industry research reports.
-- Built executive presentation decks and custom infographics that distilled complex market intelligence into concise visual storytelling.
-- Created user-centered interface layouts and custom illustrations tailored to client specifications and corporate branding guidelines.
-- Standardized layout systems across reports and presentation templates to strengthen readability and visual consistency.
+- Led multi-format graphic production spanning executive slide systems, custom illustrations, print collateral, and industry research reports.
+- Standardized report and presentation templates across a three-year leadership tenure to strengthen readability and brand cohesion.
+- Designed user-centered digital interfaces and client visual systems aligned with corporate brand guidelines.
 
 Senior Graphics Designer | Market Research Future, Pune | Feb 2021 - Jul 2021
-- Collaborated with research analysts and marketing teams to translate project briefs into publication-ready visual communication assets.
-- Produced structured data visualizations, summary infographics, and clean multi-page report layouts optimized for executive scanning.
-- Developed client presentation decks designed to clarify research takeaways during sales and stakeholder meetings.
+- Partnered directly with analysts and marketing specialists to turn project briefs into publication-ready reports and sales decks.
+- Produced clear data charts and summary infographics engineered for fast executive and stakeholder scanning.
 
 Senior Graphics Designer | Contrive Datum Insights, Pune | Jan 2020 - Dec 2020
-- Transformed complex industry datasets into high-clarity charts, visual summaries, and editorial report layouts for B2B clients.
-- Created PowerPoint presentation decks and internal visual templates engineered to highlight key insights at a glance.
-- Refined typographic hierarchy and grid consistency across recurring client reports and presentation deliverables.
+- Built modular PowerPoint templates, B2B infographics, and cohesive report layouts emphasizing at-a-glance data clarity.
+- Standardized typographic hierarchy and grid structure across recurring research deliverables.
 
 Senior Graphics Designer | Databridge Market Research, Pune | Mar 2018 - Dec 2019
-- Created custom illustrations, marketing graphics, and print-and-digital layouts adhering to brand guidelines and client standards.
-- Partnered with analysts and marketing specialists to convert technical research into accessible infographics and client slide decks.
-- Maintained cohesive visual formatting across long-form reports and multi-channel promotional materials.
+- Created bespoke editorial illustrations, marketing graphics, and print-and-digital collateral matching corporate brand guidelines.
+- Collaborated with researchers and marketing teams to convert technical insights into cohesive client presentations.
 
 Graphics Designer | Allied Analytics LLP, Pune | Oct 2016 - Feb 2018
-- Produced charts, infographics, formatted reports, and presentation slides supporting analytical and marketing teams.
-- Executed analyst briefs into accurate visual representations of research data for client-facing decks and internal reviews.
-- Upheld typography alignment, layout precision, and graphic quality across print and digital deliverables.
+- Produced analytical charts, formatted research reports, and presentation slide decks supporting consulting and marketing teams.
+- Maintained layout alignment, chart accuracy, and graphic consistency across print and digital deliverables.
 
 EDUCATION & TRAINING
 - User Experience Design (UX Design) | LearnVern Pvt Ltd | Jan 2025 - Mar 2025
