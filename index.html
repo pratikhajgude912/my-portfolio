@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" href="heritage.otf" as="font" type="font/otf" crossorigin>
 <link rel="preload" href="bg-poster.jpg" as="image" fetchpriority="high">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Poppins:wght@400;500;600;700;800&display=swap">
 <style>
   @font-face { font-family: "Heritage"; src: url(heritage.otf) format("opentype"); font-weight: 400; font-style: normal; font-display: swap; }
   /* Layout: the video is the page background (full frame, nothing added around it). A floating pill header, then the headline on the left and your name at the bottom left; the seated person is in the middle of the video. */
@@ -398,87 +398,205 @@
   .hf-sending .hf-row, .hf-sending .hf-field { pointer-events: none; } /* nothing can be changed while the message is on its way */
   @media (prefers-reduced-motion: reduce) { .hf, .hf-panel, .hf-x { transition: none; } .hf-spin { animation-duration: 1.8s; } }
 
-  /* Resume popup: a white A4 sheet in a dark frosted dialog, opened by the Resume button. Print prints the sheet alone, on one A4 page. */
+  /* Resume popup: single-page A4 landscape creative designer introduction board + ATS plain-text mode. */
   html.rs-open { overflow: hidden; }
-  .rs { position: fixed; inset: 0; z-index: 110; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; visibility: hidden; opacity: 0; transition: opacity 0.3s, visibility 0s 0.3s; }
+  .rs { position: fixed; inset: 0; z-index: 110; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 18px; visibility: hidden; opacity: 0; transition: opacity 0.3s, visibility 0s 0.3s; }
   .rs.open { visibility: visible; opacity: 1; transition: opacity 0.3s; }
-  .rs-back { position: absolute; inset: 0; background: rgba(6, 5, 5, 0.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  .rs-wrap { position: relative; min-width: 0; width: min(860px, 100%); height: min(1100px, calc(100svh - 40px)); display: flex; flex-direction: column; gap: 12px; transform: translateY(18px) scale(0.98); transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .rs-back { position: absolute; inset: 0; background: rgba(6, 5, 5, 0.74); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .rs-wrap { position: relative; min-width: 0; width: min(1140px, 100%); height: min(860px, calc(100svh - 36px)); display: flex; flex-direction: column; gap: 12px; transform: translateY(18px) scale(0.98); transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .rs.open .rs-wrap { transform: none; }
   .rs-wrap:focus { outline: none; }
   .rs-bar {
-    flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 24px; border-radius: 999px; color: #fff;
+    flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 20px; border-radius: 999px; color: #fff;
     background: radial-gradient(ellipse 60% 140% at 96% 0%, rgba(226, 74, 26, 0.26), rgba(226, 74, 26, 0) 70%), linear-gradient(180deg, #1f0b07, #090605);
     border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
   }
-  .rs-bar-t { margin: 0 auto 0 0; font-size: 13px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber-soft); }
-  .rs-bar .btn { height: 40px; padding: 0 20px; border: 0; font-size: 15px; cursor: pointer; }
-  .rs-bar .btn svg { width: 18px; height: 18px; }
+  .rs-bar-t { margin: 0 auto 0 0; font-size: 13px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber-soft); white-space: nowrap; }
+  .rs-seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); flex: none; }
+  .rs-seg button {
+    height: 32px; padding: 0 13px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.78);
+    font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background 0.2s, color 0.2s;
+  }
+  .rs-seg button:hover { color: #fff; }
+  .rs-seg button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+  .rs-bar .btn { height: 40px; padding: 0 18px; border: 0; font-size: 14.5px; cursor: pointer; white-space: nowrap; flex: none; }
+  .rs-bar .btn svg { width: 17px; height: 17px; }
   .rs-bar .btn.line { border: 1.4px solid rgba(255, 255, 255, 0.45); color: #fff; }
   .rs-bar a.btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .rs-copy[hidden] { display: none; }
   .rs-x { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.28); background: transparent; color: #fff; cursor: pointer; transition: background 0.2s, transform 0.2s; }
   .rs-x svg { width: 18px; height: 18px; }
   .rs button:focus-visible, .rs-scroll:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   .rs-note { flex: none; margin: 0; padding: 10px 18px; border-radius: 16px; font-size: 13.5px; line-height: 1.45; color: #fff; background: rgba(226, 74, 26, 0.9); }
   .rs-note:empty { display: none; }
   .rs-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 18px; }
+
+  /* Creative designer landscape introduction board (#F2F0F0 warm light-grey, #292A32 charcoal, 3-zone grid + bottom contact bar) */
   .rs-sheet {
-    --rs-rule: #e6dfda; --rs-soft: #5b5550;
-    width: 794px; max-width: 100%; margin: 0 auto; padding: 52px 54px 56px; background: #fff; color: var(--ink); font: 400 12.5px/1.55 var(--font);
+    --rs-bg: #F2F0F0;
+    --rs-ink: #292A32;
+    --rs-body: #3C3D47;
+    --rs-muted: #5A5B66;
+    --rs-rule: rgba(41, 42, 50, 0.14);
+    --rs-head: "Poppins", var(--font);
+    --rs-font: "Poppins", var(--font);
+    width: 1100px; max-width: 100%; min-height: 778px; margin: 0 auto; padding: 34px 38px 24px;
+    background: var(--rs-bg); color: var(--rs-ink); font: 400 12px/1.55 var(--rs-font); overflow-x: clip;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
-  :where(.rs-sheet) :is(p, h2, h3, h4, ul, dl, dd) { margin: 0; padding: 0; } /* zero specificity, so the sheet's own classes below always win */
-  .rs-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px 36px; padding-bottom: 22px; border-bottom: 1.5px solid var(--ink); }
-  .rs-name { font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: 50px; line-height: 1; letter-spacing: -0.005em; word-spacing: -0.08em; }
-  .rs-role { margin-top: 12px; font-size: 11px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--orange); }
-  .rs-contact { display: grid; gap: 5px; min-width: 0; }
-  .rs-contact > div { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
-  .rs-contact dt { font-size: 9.5px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--rs-soft); }
-  .rs-contact dd { font-size: 12px; overflow-wrap: anywhere; }
-  .rs-contact a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--orange); }
-  .rs-sheet a:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
-  .rs-body { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 0 26px; padding-top: 26px; }
-  .rs-main > section + section, .rs-side > section + section { margin-top: 40px; }
-  .rs-h { margin-bottom: 11px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--orange); }
-  .rs-main section > p { max-width: 62ch; }
-  .rs-main section > p + p { margin-top: 8px; }
-  .rs-job { break-inside: avoid; }
-  .rs-job + .rs-job { margin-top: 24px; }
-  .rs-job-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  .rs-job h4 { font-size: 13.5px; font-weight: 600; line-height: 1.3; }
-  .rs-when { font-size: 10.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--rs-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .rs-co { margin-top: 1px; color: var(--rs-soft); }
-  .rs-job ul { margin-top: 7px; display: grid; gap: 4px; list-style: none; }
-  .rs-job li { position: relative; padding-left: 14px; }
-  .rs-job li::before { content: ""; position: absolute; left: 1px; top: 0.7em; width: 6px; height: 2px; background: var(--orange); }
-  .rs-tag { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--rs-rule); font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: 19px; line-height: 1.3; word-spacing: -0.08em; }
-  .rs-side { padding-left: 26px; border-left: 1px solid var(--rs-rule); }
-  .rs-list { list-style: none; }
-  .rs-list li { padding: 6px 0; border-bottom: 1px solid var(--rs-rule); }
-  .rs-list li:first-child { padding-top: 0; }
-  .rs-list li:last-child { border-bottom: 0; }
-  .rs-edu { break-inside: avoid; }
-  .rs-edu + .rs-edu { margin-top: 12px; }
-  .rs-edu .rs-when { display: block; margin-bottom: 2px; }
-  .rs-edu-t { font-weight: 600; }
-  .rs-edu-o { color: var(--rs-soft); }
-  .rs-meter li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  /* Skills: the software I use, as a grid of small icon tiles with the name underneath (the letters are the usual short names; official logo files can replace them) */
-  .rs-apps { list-style: none; display: grid; grid-template-columns: repeat(3, 46px); justify-content: space-between; gap: 12px; max-width: 200px; }
-  .rs-apps li { position: relative; }
-  .rs-ico { display: block; width: 46px; height: 46px; border-radius: 8px; overflow: hidden; }
-  .rs-ico img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .rs-ico.is-glyph { background: #f6f2ee; border: 1px solid var(--rs-rule); }
-  .rs-ico.is-glyph img { padding: 5px; object-fit: contain; }
-  .rs-app { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .rs-dots { display: inline-flex; flex: none; gap: 4px; }
-  .rs-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--rs-rule); }
-  .rs-dots i.on { background: var(--orange); }
-  .rs-sub { margin: 0 0 5px; font-size: 10px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rs-soft); }
-  .rs-links { list-style: none; margin-bottom: 14px; display: grid; gap: 4px; font-size: 11px; }
-  .rs-links:last-child { margin-bottom: 0; }
-  .rs-links a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--orange); overflow-wrap: anywhere; }
-  .rs-job li strong { font-weight: 600; }
+  .rs-sheet[hidden], .rs-ats[hidden] { display: none !important; }
+  :where(.rs-sheet) :is(p, h2, h3, h4, ul, li, figure) { margin: 0; padding: 0; }
+  .rs-sheet a { color: var(--rs-ink); text-decoration: none; border-bottom: 1px solid rgba(41, 42, 50, 0.28); transition: border-color 0.15s; }
+  .rs-sheet a:hover { border-bottom-color: var(--rs-ink); }
+  .rs-sheet a:focus-visible { outline: 2px solid var(--rs-ink); outline-offset: 2px; border-radius: 2px; }
+
+  .rs-board {
+    flex: 1; min-height: 0;
+    display: grid; grid-template-columns: 32fr 38fr 30fr; gap: 24px; align-items: stretch;
+  }
+
+  /* Left Zone (32%): Rounded vertical portrait with light grey border and right leg extending outside the border */
+  .rs-photo {
+    position: relative; min-height: 540px; align-self: stretch; padding-right: 38px; overflow: visible;
+  }
+  .rs-photo-card {
+    position: relative; width: 100%; height: 100%; overflow: visible;
+  }
+  .rs-photo-clip {
+    position: absolute; inset: 0; border-radius: 18px; overflow: hidden; background: #FFFFFF; z-index: 1;
+  }
+  .rs-photo-border {
+    position: absolute; inset: 0; border-radius: 18px; border: 2px solid #D0CECE;
+    box-shadow: 0 10px 26px rgba(41, 42, 50, 0.06); pointer-events: none; z-index: 2;
+  }
+  .rs-photo-pop {
+    position: absolute; inset: 0; overflow: visible; pointer-events: none; z-index: 3;
+  }
+  .rs-photo-img {
+    position: absolute; left: -10.5%; top: 50%; transform: translateY(-55.5%);
+    width: 158%; height: auto; max-width: none; display: block;
+  }
+  .rs-photo-leg {
+    clip-path: url(#rs-leg-clip);
+  }
+
+  /* Center Zone (38%): Bold Hello!, professional introduction, & Education */
+  .rs-col-mid {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 20px; min-width: 0;
+  }
+  .rs-hello {
+    font-family: var(--rs-head); font-weight: 800; font-size: 56px; line-height: 0.96; letter-spacing: -0.03em; color: var(--rs-ink);
+  }
+  .rs-byline {
+    margin-top: 10px; display: flex; flex-direction: column; gap: 2px; line-height: 1.35; color: var(--rs-ink);
+  }
+  .rs-name { font-weight: 700; font-size: 15px; color: var(--rs-ink); letter-spacing: -0.01em; }
+  .rs-role { font-weight: 500; font-size: 13.2px; color: var(--rs-body); }
+  .rs-tenure { font-weight: 500; font-size: 12.2px; color: var(--rs-muted); }
+  .rs-bio {
+    margin-top: 13px; font-size: 12.6px; line-height: 1.68; color: var(--rs-body);
+  }
+  .rs-bio + .rs-bio { margin-top: 10px; }
+  .rs-disciplines {
+    margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--rs-rule);
+    font-size: 11px; line-height: 1.58; color: var(--rs-muted); font-weight: 500;
+  }
+  .rs-disciplines strong { color: var(--rs-ink); font-weight: 700; }
+
+  .rs-sec-h {
+    font-family: var(--rs-head); font-weight: 800; font-size: 12.5px; line-height: 1.2;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--rs-ink);
+    margin-bottom: 10px; padding-bottom: 5px; border-bottom: 1.5px solid var(--rs-ink);
+  }
+
+  .rs-edu-grid {
+    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 11px 18px;
+    list-style: none;
+  }
+  .rs-edu-item { min-width: 0; }
+  .rs-edu-yr {
+    display: block; font-size: 10px; font-weight: 700; color: var(--rs-muted);
+    font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+  }
+  .rs-edu-deg {
+    margin-top: 1px; font-size: 11.4px; font-weight: 600; line-height: 1.3; color: var(--rs-ink);
+  }
+  .rs-edu-org {
+    margin-top: 1px; font-size: 10.5px; line-height: 1.35; color: var(--rs-muted);
+  }
+
+  /* Right Zone (30%): Software Skills icon tiles & Concise Experience */
+  .rs-col-right {
+    display: flex; flex-direction: column; gap: 16px; min-width: 0;
+  }
+  .rs-skill-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px;
+  }
+  .rs-tile {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  }
+  .rs-ico {
+    width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center;
+    font-family: var(--rs-head); font-weight: 700; font-size: 15px; letter-spacing: -0.03em; line-height: 1;
+    box-shadow: 0 4px 10px rgba(41, 42, 50, 0.14); user-select: none;
+  }
+  .rs-ico svg { width: 22px; height: 22px; display: block; }
+  .rs-ico-ps { background: #001E36; color: #31A8FF; }
+  .rs-ico-ai { background: #330000; color: #FF9A00; }
+  .rs-ico-id { background: #49021F; color: #FF3366; }
+  .rs-ico-pr { background: #00005B; color: #9999FF; }
+  .rs-ico-xd { background: #470137; color: #FF61F6; }
+  .rs-ico-fig { background: #1E1F26; color: #FFFFFF; }
+  .rs-ico-ppt { background: #B7472A; color: #FFFFFF; }
+  .rs-ico-doc { background: #185ABD; color: #FFFFFF; }
+  .rs-tile-lbl {
+    font-size: 9.2px; font-weight: 500; line-height: 1.15; color: var(--rs-muted);
+    white-space: nowrap;
+  }
+
+  .rs-exp-list {
+    display: flex; flex-direction: column; gap: 8.5px;
+  }
+  .rs-exp-item {
+    padding-bottom: 7px; border-bottom: 1px solid rgba(41, 42, 50, 0.08);
+  }
+  .rs-exp-item:last-child { padding-bottom: 0; border-bottom: 0; }
+  .rs-exp-date {
+    font-size: 9.6px; font-weight: 700; letter-spacing: 0.03em; color: var(--rs-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .rs-exp-head {
+    margin-top: 1px; font-size: 10.6px; font-weight: 600; line-height: 1.28; color: var(--rs-ink);
+  }
+  .rs-exp-role { font-weight: 500; color: var(--rs-muted); }
+  .rs-exp-desc {
+    margin-top: 2px; font-size: 9.5px; line-height: 1.36; color: var(--rs-body);
+  }
+
+  /* Bottom Zone: Single horizontal contact row */
+  .rs-contact {
+    flex: none; padding-top: 11px; border-top: 1.5px solid var(--rs-ink);
+    display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 9.8px; font-weight: 500; color: var(--rs-ink); white-space: nowrap;
+  }
+  .rs-citem {
+    display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap;
+  }
+  .rs-citem svg {
+    width: 12px; height: 12px; flex: none; color: var(--rs-ink); opacity: 0.78;
+  }
+
+  /* ATS plain-text preview panel */
+  .rs-ats {
+    width: 1100px; max-width: 100%; margin: 0 auto; padding: 36px 42px 44px;
+    background: #ffffff; color: #111111; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  }
+  .rs-ats-note { margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid #e0e0e0; font: 400 12.5px/1.5 var(--font); color: #525252; }
+  .rs-ats-pre {
+    margin: 0; white-space: pre-wrap; word-wrap: break-word;
+    font: 400 12px/1.6 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; color: #161616;
+  }
   @media (prefers-reduced-motion: reduce) { .rs, .rs-wrap, .rs-x { transition: none; } }
 
   .w-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -810,71 +928,85 @@
     .w3d-name { font-size: clamp(1.7rem, 8vw, 2.2rem); }
     .w3d { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%); } /* the scene has visible top and bottom edges here, so the cards fade out instead of being cut */
   }
-  @media (max-width: 720px) {
+  @media (max-width: 880px) {
     .rs { padding: 0; place-items: stretch; }
     .rs-wrap { width: 100%; height: 100svh; padding: max(10px, env(safe-area-inset-top, 0px)) 10px 0; gap: 8px; }
-    .rs-bar { padding: 7px 7px 7px 10px; gap: 8px; justify-content: flex-end; }
+    .rs-bar { padding: 6px; gap: 5px; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .rs-bar::-webkit-scrollbar { display: none; }
     .rs-bar-t { display: none; }
-    .rs-bar .btn { padding: 0 16px; }
+    .rs-seg { margin-right: auto; }
+    .rs-seg button { height: 28px; padding: 0 8px; font-size: 11.5px; }
+    .rs-bar .btn { height: 34px; padding: 0 10px; font-size: 12px; gap: 0; }
+    .rs-bar .btn svg { display: none; }
+    .rs-x { width: 34px; height: 34px; }
+    .rs-x svg { width: 16px; height: 16px; }
     .rs-scroll { border-radius: 16px 16px 0 0; }
-    .rs-sheet { padding: 28px 20px 40px; font-size: 14px; }
-    .rs-top { flex-direction: column; align-items: flex-start; }
-    .rs-name { font-size: 40px; }
-    .rs-contact { width: 100%; }
-    .rs-body { grid-template-columns: minmax(0, 1fr); padding-top: 24px; }
-    .rs-side { margin-top: 40px; padding: 32px 0 0; border-left: 0; border-top: 1px solid var(--rs-rule); }
-    .rs-job h4 { font-size: 15px; }
-  }
-  /* phones, on screen only: the resume reads Profile, then Tools, Core Design Skills, AI Skills and Portfolio, then Experience, Education and Language. The two columns are flattened into one list of sections so they can be put in that order (print and the desktop sheet keep their two columns). */
-  @media screen and (max-width: 720px) {
-    .rs-body { row-gap: 40px; }
-    .rs-main, .rs-side { display: contents; }
-    .rs-main > section + section, .rs-side > section + section { margin-top: 0; }
-    .rs-main > section:nth-child(1) { order: 1; }  /* Profile */
-    .rs-side > section:nth-child(1) { order: 2; }  /* Tools */
-    .rs-side > section:nth-child(2) { order: 3; }  /* Core Design Skills */
-    .rs-side > section:nth-child(3) { order: 4; }  /* AI Skills */
-    .rs-side > section:nth-child(4) { order: 5; }  /* Portfolio */
-    .rs-main > section:nth-child(2) { order: 6; }  /* Experience */
-    .rs-side > section:nth-child(5) { order: 7; }  /* Education */
-    .rs-side > section:nth-child(6) { order: 8; }  /* Language */
+    .rs-sheet { min-height: auto; padding: 20px 18px 28px; gap: 20px; }
+    .rs-ats { padding: 24px 18px 36px; }
+    /* Mobile vertical reorganization: 1. Photo -> 2. Intro -> 3. Skills -> 4. Experience -> 5. Education -> 6. Contact */
+    .rs-board { display: flex; flex-direction: column; gap: 22px; }
+    .rs-col-mid, .rs-col-right { display: contents; }
+    .rs-photo { order: 1; min-height: 0; width: 100%; aspect-ratio: 1.85 / 3; max-height: 590px; padding-right: 38px; }
+    .rs-photo-img { width: 148%; left: -9%; transform: translateY(-55.5%); }
+    .rs-intro { order: 2; }
+    .rs-skills-sec { order: 3; }
+    .rs-exp { order: 4; }
+    .rs-edu { order: 5; }
+    .rs-contact { order: 6; flex-direction: column; flex-wrap: wrap; align-items: flex-start; gap: 8px; font-size: 11.5px; white-space: normal; }
+    .rs-hello { font-size: 40px; }
+    .rs-edu-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .rs-skill-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }
+    .rs-exp-list { gap: 11px; }
+    .rs-exp-date { font-size: 10.5px; }
+    .rs-exp-head { font-size: 12px; }
+    .rs-exp-desc { font-size: 11px; }
   }
   @media print {
-    @page { size: A4; margin: 10mm 0; } /* the page margin gives every printed page its top and bottom space */
-    html.rs-open, html.rs-open body { height: auto !important; overflow: visible !important; background: #fff !important; }
+    @page { size: A4 landscape; margin: 0; } /* single-page edge-to-edge A4 landscape creative board */
+    html.rs-open, html.rs-open body { width: 297mm !important; height: 210mm !important; overflow: hidden !important; background: #F2F0F0 !important; margin: 0 !important; padding: 0 !important; }
     html.rs-open body > *:not(.rs) { display: none !important; }
     html.rs-open .rs { position: static; display: block; padding: 0; visibility: visible; opacity: 1; transition: none; }
-    html.rs-open .rs-back, html.rs-open .rs-bar, html.rs-open .rs-note { display: none !important; }
+    html.rs-open .rs-back, html.rs-open .rs-bar, html.rs-open .rs-note, html.rs-open .rs-ats { display: none !important; }
     html.rs-open .rs-wrap { display: block; width: auto; height: auto; padding: 0; transform: none; transition: none; }
     html.rs-open .rs-scroll { display: block; height: auto; overflow: visible; border-radius: 0; }
-    /* print sizes: tuned so the whole resume fits two A4 pages with room to spare (jobs may run over the page break, a bullet never splits) */
-    html.rs-open .rs-sheet { width: 210mm; max-width: none; margin: 0; padding: 0 12mm; box-shadow: none; font-size: 12px; line-height: 1.36; }
-    html.rs-open .rs-top { flex-direction: row; align-items: flex-end; padding-bottom: 10px; }
-    html.rs-open .rs-contact { gap: 2px; } /* five contact lines now, so a little tighter to keep the resume on two pages */
-    html.rs-open .rs-name { font-size: 46px; }
-    html.rs-open .rs-body { grid-template-columns: minmax(0, 1fr) 176px; gap: 0 18px; padding-top: 14px; }
-    html.rs-open .rs-side { margin-top: 0; padding: 0 0 0 18px; border-left: 1px solid var(--rs-rule); border-top: 0; }
-    html.rs-open .rs-main > section + section, html.rs-open .rs-side > section + section { margin-top: 26px; }
-    html.rs-open .rs-h { margin-bottom: 7px; }
-    html.rs-open .rs-job { break-inside: auto; }
-    html.rs-open .rs-job li { break-inside: avoid; }
-    html.rs-open .rs-job-top, html.rs-open .rs-co { break-after: avoid; }
-    html.rs-open .rs-job + .rs-job { margin-top: 8px; }
-    html.rs-open .rs-job ul { margin-top: 4px; gap: 1.5px; }
-    html.rs-open .rs-job h4 { font-size: 12.8px; }
-    html.rs-open .rs-when { font-size: 10px; }
-    html.rs-open .rs-list li { padding: 4px 0; }
-    html.rs-open .rs-list li:first-child { padding-top: 0; }
-    html.rs-open .rs-list li:last-child { padding-bottom: 0; }
-    html.rs-open .rs-plain li { font-size: 11px; padding: 3px 0; }
-    html.rs-open .rs-apps { grid-template-columns: repeat(3, 38px); gap: 9px; max-width: none; }
-    html.rs-open .rs-ico { width: 38px; height: 38px; border-radius: 6.5px; }
-    html.rs-open .rs-ico.is-glyph img { padding: 5px; }
-    html.rs-open .rs-apps li { break-inside: avoid; }
-    html.rs-open .rs-plain li:first-child { padding-top: 0; }
-    html.rs-open .rs-side > section { break-inside: avoid; }
-    html.rs-open .rs-links { font-size: 10.5px; gap: 3px; }
-    html.rs-open .rs-edu + .rs-edu { margin-top: 8px; }
+    html.rs-open .rs-sheet {
+      display: flex !important; flex-direction: column; justify-content: space-between;
+      width: 297mm; height: 210mm; max-width: none; min-height: 0; margin: 0; padding: 10mm 12mm 8mm; gap: 4mm;
+      background: #F2F0F0 !important; box-shadow: none; overflow: hidden; font-size: 9.8px; line-height: 1.48;
+    }
+    html.rs-open .rs-sheet a { border-bottom-color: transparent; color: var(--rs-ink); }
+    html.rs-open .rs-board { display: grid; grid-template-columns: 32fr 38fr 30fr; gap: 6mm; align-items: stretch; }
+    html.rs-open .rs-col-mid { display: flex; flex-direction: column; justify-content: space-between; gap: 3.5mm; }
+    html.rs-open .rs-col-right { display: flex; flex-direction: column; gap: 3.5mm; }
+    html.rs-open .rs-photo { min-height: 0; height: 100%; padding-right: 9.5mm; aspect-ratio: auto; max-height: none; }
+    html.rs-open .rs-photo-clip, html.rs-open .rs-photo-border { border-radius: 4.5mm; }
+    html.rs-open .rs-photo-border { border-width: 1.5pt; box-shadow: 0 2.5mm 7mm rgba(41, 42, 50, 0.06); }
+    html.rs-open .rs-photo-img { width: 158%; left: -10.5%; transform: translateY(-55.5%); }
+    html.rs-open .rs-hello { font-size: 40pt; }
+    html.rs-open .rs-byline { margin-top: 2.2mm; gap: 0.4mm; }
+    html.rs-open .rs-name { font-size: 11pt; }
+    html.rs-open .rs-role { font-size: 9.6pt; }
+    html.rs-open .rs-tenure { font-size: 8.8pt; }
+    html.rs-open .rs-bio { margin-top: 3mm; font-size: 9.2pt; line-height: 1.6; }
+    html.rs-open .rs-bio + .rs-bio { margin-top: 2.4mm; }
+    html.rs-open .rs-disciplines { margin-top: 3mm; padding-top: 2.4mm; font-size: 8pt; line-height: 1.5; }
+    html.rs-open .rs-sec-h { font-size: 8.8pt; margin-bottom: 2.2mm; padding-bottom: 1.1mm; }
+    html.rs-open .rs-edu-grid { grid-template-columns: 1.15fr 0.85fr; gap: 2.6mm 4mm; }
+    html.rs-open .rs-edu-yr { font-size: 7.4pt; }
+    html.rs-open .rs-edu-deg { font-size: 8.2pt; }
+    html.rs-open .rs-edu-org { font-size: 7.6pt; }
+    html.rs-open .rs-skill-grid { gap: 2mm 1.5mm; }
+    html.rs-open .rs-ico { width: 9.6mm; height: 9.6mm; border-radius: 2.3mm; font-size: 10pt; box-shadow: none; }
+    html.rs-open .rs-ico svg { width: 5mm; height: 5mm; }
+    html.rs-open .rs-tile-lbl { font-size: 6.7pt; }
+    html.rs-open .rs-exp-list { gap: 1.8mm; }
+    html.rs-open .rs-exp-item { padding-bottom: 1.5mm; }
+    html.rs-open .rs-exp-date { font-size: 7pt; }
+    html.rs-open .rs-exp-head { font-size: 7.7pt; line-height: 1.24; }
+    html.rs-open .rs-exp-desc { font-size: 6.9pt; line-height: 1.28; }
+    html.rs-open .rs-contact { flex-direction: row; flex-wrap: nowrap; justify-content: space-between; padding-top: 2.4mm; font-size: 7pt; gap: 2mm; white-space: nowrap; }
+    html.rs-open .rs-citem { gap: 1.2mm; }
+    html.rs-open .rs-citem svg { width: 2.8mm; height: 2.8mm; }
   }
 
   /* contact: the last section. A dark sheet that carries on from Experience and ends the page; the details are big tappable lines, with a button that opens the Hire me form. */
@@ -1174,7 +1306,7 @@
             <h3 class="x-role">Graphics Team Lead</h3><p class="x-co">SkyQuest, Ahmedabad</p><p class="x-desc">Turned complex data into engaging visuals and designed user-friendly <span style="white-space:nowrap">UI / UX</span> interfaces, keeping every deliverable consistent with the company's branding guidelines and client requirements. Summarized dense research into infographics that were easy to digest, and presented the findings in clean report and slide layouts with a steady focus on aesthetics and readability.</p>
           </article>
           <article class="x-item rv" style="--d:.26s">
-            <div class="x-top"><p class="x-when">Aug 2021 — Jul 2023</p><span class="x-n" aria-hidden="true">03</span></div>
+            <div class="x-top"><p class="x-when">Aug 2021 — Jul 2024</p><span class="x-n" aria-hidden="true">03</span></div>
             <h3 class="x-role">Graphics Team Lead</h3><p class="x-co">Quince Market Insights, Pune</p><p class="x-desc">Designed comprehensive reports with attention to aesthetics and readability, and built compelling slide decks for client meetings and internal use, backed by clear data visualizations and infographics. Also created high-quality graphics, illustrations and layouts for print and digital media that met company standards and client requirements, and designed user-friendly interfaces within the brand guidelines.</p>
           </article>
           <article class="x-item rv" style="--d:0s">
@@ -1596,107 +1728,253 @@
   </div>
 </div>
 
-<!-- RESUME: opens from the Resume button in the right rail (and from the phone menu). The details come from your CV (Pratik_Hajgude_CV.pdf). The Print button prints this sheet alone on A4 pages. -->
+<!-- RESUME: editorial monochrome single-column resume + ATS plain-text mode. Opens from the Resume button in the right rail, footer, and phone menu. -->
 <div class="rs" id="resume" role="dialog" aria-modal="true" aria-labelledby="rs-h" aria-hidden="true">
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <defs>
+      <clipPath id="rs-leg-clip" clipPathUnits="objectBoundingBox">
+        <polygon points="0.5605,0.5479 0.5879,0.5609 0.6152,0.5720 0.6426,0.5837 0.6699,0.5967 0.6855,0.6091 0.7012,0.6065 0.7129,0.6078 0.7168,0.6156 0.7402,0.6280 0.7637,0.6358 0.7871,0.6436 0.8066,0.6541 0.8066,0.6567 0.7949,0.6664 0.7754,0.6801 0.7520,0.6925 0.7363,0.6990 0.7246,0.7016 0.7129,0.6971 0.7012,0.6860 0.6855,0.6697 0.6699,0.6606 0.6621,0.6469 0.6504,0.6397 0.6387,0.6450 0.6230,0.6508 0.6074,0.6528 0.5957,0.6476 0.5879,0.6567 0.5605,0.6599"/>
+      </clipPath>
+    </defs>
+  </svg>
   <div class="rs-back" data-rs-close></div>
   <div class="rs-wrap" tabindex="-1">
     <div class="rs-bar">
       <p class="rs-bar-t">Resume</p>
-      <a class="btn line rs-dl" id="rs-dl" href="Pratik_Hajgude_Resume.pdf" download="Pratik_Hajgude_Resume.pdf" title="Download the resume as a PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4.5 20h15"/></svg><span>Download</span></a>
+      <div class="rs-seg" role="group" aria-label="Resume view">
+        <button type="button" id="rs-v-ed" aria-pressed="true">Editorial</button>
+        <button type="button" id="rs-v-ats" aria-pressed="false">ATS Text</button>
+      </div>
+      <button class="btn line rs-copy" type="button" id="rs-copy" hidden>Copy ATS Text</button>
+      <a class="btn line rs-dl" id="rs-dl" href="Pratik_Hajgude_Resume.pdf" download="Pratik_Hajgude_Resume.pdf" title="Download the resume as a PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4.5 20h15"/></svg><span>Download PDF</span></a>
       <button class="btn solid rs-print" type="button" id="rs-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3.5h10V9"/><path d="M7 17.5H4.5A1.5 1.5 0 0 1 3 16v-5.5A1.5 1.5 0 0 1 4.5 9h15a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 1-1.5 1.5H17"/><rect x="7" y="14" width="10" height="6.5" rx="1"/></svg><span>Print</span></button>
       <button class="rs-x" type="button" aria-label="Close resume" data-rs-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <p class="rs-note" id="rs-note" role="status"></p>
     <div class="rs-scroll" tabindex="0" aria-label="Resume, scrollable">
-      <article class="rs-sheet">
-        <header class="rs-top">
-          <div>
-            <h2 class="rs-name" id="rs-h">Pratik Hajgude</h2>
-            <p class="rs-role">Graphics Designer / UI / UX Designer</p>
+      <article class="rs-sheet" id="rs-sheet">
+        <div class="rs-board">
+          <!-- LEFT ZONE (~28%): Portrait in light grey border with right leg extending outside border -->
+          <figure class="rs-photo">
+            <div class="rs-photo-card">
+              <div class="rs-photo-clip">
+                <img class="rs-photo-img" src="/assets/aistudio/Firefly_gpt-image_expand_the_attached_image_to_both_side_and_replace_texture_paper_background_to_white_414881_877802a5.png" alt="Portrait of Pratik Hajgude, Multidisciplinary Creative Designer" width="1024" height="1535">
+              </div>
+              <div class="rs-photo-border" aria-hidden="true"></div>
+              <div class="rs-photo-pop" aria-hidden="true">
+                <img class="rs-photo-img rs-photo-leg" src="/assets/aistudio/Firefly_gpt-image_expand_the_attached_image_to_both_side_and_replace_texture_paper_background_to_white_414881_877802a5.png" alt="" width="1024" height="1535">
+              </div>
+            </div>
+          </figure>
+
+          <!-- CENTER ZONE (~42%): Hello!, Introduction, & Education -->
+          <div class="rs-col-mid">
+            <section class="rs-intro" aria-labelledby="rs-h">
+              <h2 class="rs-hello" id="rs-h">Hello!</h2>
+              <p class="rs-byline"><span class="rs-name">Pratik Hajgude</span><span class="rs-role">Multidisciplinary Creative Designer</span><span class="rs-tenure">8+ Years Experience</span></p>
+              <p class="rs-bio">I am a multidisciplinary creative designer with approximately 8 years of professional experience turning complex research, business narratives, and brand goals into clear, memorable visual communication across corporate, digital, and print media.</p>
+              <p class="rs-bio">Across 1,000+ creative projects and 50+ clients, I have progressed from Graphics Designer to Senior Graphics Designer, Graphics Team Lead, and Creative Designer—combining strong typography, visual storytelling, structured systems, and AI-assisted design workflows to uphold quality under fast-paced delivery schedules.</p>
+              <p class="rs-disciplines"><strong>Expertise:</strong> Graphic Design &middot; Creative Design &middot; UI/UX Design &middot; Brand Identity &middot; Visual Communication &middot; Presentation &amp; PowerPoint Design &middot; Packaging &middot; Social Media Design &middot; Print Design &middot; Infographics</p>
+            </section>
+
+            <section class="rs-edu" aria-label="Education and training">
+              <h3 class="rs-sec-h">Education</h3>
+              <ul class="rs-edu-grid">
+                <li class="rs-edu-item">
+                  <span class="rs-edu-yr">Jan 2025 &ndash; Mar 2025</span>
+                  <p class="rs-edu-deg">User Experience Design (UX Design)</p>
+                  <p class="rs-edu-org">LearnVern Pvt Ltd</p>
+                </li>
+                <li class="rs-edu-item">
+                  <span class="rs-edu-yr">2016</span>
+                  <p class="rs-edu-deg">B.A. 3rd Year (Appeared)</p>
+                  <p class="rs-edu-org">Tilak University, Pune</p>
+                </li>
+                <li class="rs-edu-item">
+                  <span class="rs-edu-yr">2014 &ndash; 2015</span>
+                  <p class="rs-edu-deg">Graphics &amp; Web Design</p>
+                  <p class="rs-edu-org">Arena Multimedia, Pune</p>
+                </li>
+                <li class="rs-edu-item">
+                  <span class="rs-edu-yr">2011 &ndash; 2012</span>
+                  <p class="rs-edu-deg">H.S.C. (Higher Secondary)</p>
+                  <p class="rs-edu-org">Pune Board</p>
+                </li>
+                <li class="rs-edu-item">
+                  <span class="rs-edu-yr">2009 &ndash; 2010</span>
+                  <p class="rs-edu-deg">S.S.C. (Secondary School)</p>
+                  <p class="rs-edu-org">Pune Board</p>
+                </li>
+                <li class="rs-edu-item">
+                  <span class="rs-edu-yr">2009</span>
+                  <p class="rs-edu-deg">Drawing Exam (B Grade)</p>
+                  <p class="rs-edu-org">Maharashtra State Board</p>
+                </li>
+              </ul>
+            </section>
           </div>
-          <dl class="rs-contact">
-            <div><dt>Email</dt><dd>pratikhajgude912@gmail.com</dd></div>
-            <div><dt>Phone</dt><dd>+91 956 184 3630<br>+91 960 786 0818</dd></div>
-            <div><dt>Address</dt><dd>At post Kari, Tal Barshi,<br>Dist Solapur 413 404</dd></div>
-            <div><dt>LinkedIn</dt><dd><a href="https://www.linkedin.com/in/pratik-hajgude-447226114/" target="_blank" rel="noopener noreferrer">linkedin.com/in/pratik-hajgude-447226114</a></dd></div>
-            <div><dt>Portfolio</dt><dd><a href="https://prarts-design-07.ai.studio/" target="_blank" rel="noopener noreferrer">prarts-design-07.ai.studio</a></dd></div>
-          </dl>
-        </header>
-        <div class="rs-body">
-          <div class="rs-main">
-            <section>
-              <h3 class="rs-h">Profile</h3>
-              <p>As a designer I understand users/Audience needs, goals, and problems and find the solutions for engaging the audience in designs/projects. Using visuals can be a great way to engage your audience and communicate your message more effectively.</p>
-              <p>Visual Designer with 8 years of experience in branding, UI/UX, digital design, and visual communication. Skilled in integrating AI-powered tools into creative workflows to enhance ideation, generate visual concepts, develop design assets, and improve design efficiency while maintaining quality and creative direction.</p>
+
+          <!-- RIGHT ZONE (~30%): Software Skills icon tiles & Concise Experience -->
+          <div class="rs-col-right">
+            <section class="rs-skills-sec" aria-label="Software skills">
+              <h3 class="rs-sec-h">Skills</h3>
+              <div class="rs-skill-grid">
+                <div class="rs-tile"><span class="rs-ico rs-ico-ps" aria-hidden="true">Ps</span><span class="rs-tile-lbl">Photoshop</span></div>
+                <div class="rs-tile"><span class="rs-ico rs-ico-ai" aria-hidden="true">Ai</span><span class="rs-tile-lbl">Illustrator</span></div>
+                <div class="rs-tile"><span class="rs-ico rs-ico-id" aria-hidden="true">Id</span><span class="rs-tile-lbl">InDesign</span></div>
+                <div class="rs-tile"><span class="rs-ico rs-ico-pr" aria-hidden="true">Pr</span><span class="rs-tile-lbl">Premiere Pro</span></div>
+                <div class="rs-tile"><span class="rs-ico rs-ico-fig" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M8.5 3h3.5v6H8.5a3 3 0 1 1 0-6Z" fill="#F24E1E"/><path d="M12 3h3.5a3 3 0 1 1 0 6H12V3Z" fill="#FF7262"/><path d="M12 12a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z" fill="#1ABCFE"/><path d="M8.5 9H12v6H8.5a3 3 0 1 1 0-6Z" fill="#A259FF"/><path d="M8.5 15H12v3a3 3 0 1 1-3.5-3Z" fill="#0ACF83"/></svg></span><span class="rs-tile-lbl">Figma</span></div>
+                <div class="rs-tile"><span class="rs-ico rs-ico-xd" aria-hidden="true">Xd</span><span class="rs-tile-lbl">Adobe XD</span></div>
+                <div class="rs-tile"><span class="rs-ico rs-ico-ppt" aria-hidden="true">P</span><span class="rs-tile-lbl">PowerPoint</span></div>
+                <div class="rs-tile"><span class="rs-ico rs-ico-doc" aria-hidden="true">W</span><span class="rs-tile-lbl">MS Word</span></div>
+              </div>
             </section>
-            <section>
-              <h3 class="rs-h">Experience</h3>
-              <div class="rs-job">
-                <div class="rs-job-top"><h4>Creative Designer</h4><span class="rs-when">Mar 2025 — Present</span></div>
-                <p class="rs-co">Chittlesoft Solutions, Pune</p>
-                <ul><li><strong>Data Visualization:</strong> Creating clear, engaging visual representations of data to communicate insights effectively.</li><li><strong>Design Execution:</strong> Create high-quality graphics, illustrations, and layouts for print and digital media. Ensure all designs meet company standards and client requirements.</li><li><strong>Report Design:</strong> Designing comprehensive reports with attention to aesthetics and readability.</li><li><strong>Infographics:</strong> Developing infographics to summarize complex information in an easily digestible format.</li><li><strong>Presentation Design:</strong> Creating compelling slide decks and presentations for client meetings and internal use.</li><li><strong>Brand Consistency:</strong> Ensuring all visual content aligns with the company’s branding guidelines.</li><li><strong>User Interface (UI) Design:</strong> Designing clear, user-friendly interfaces.</li><li><strong>AI-Powered Workflows:</strong> Integrating AI tools into creative workflows to speed up ideation, visual concepts and design assets while maintaining quality and creative direction.</li></ul>
-              </div>
-              <div class="rs-job">
-                <div class="rs-job-top"><h4>Graphics Team Lead</h4><span class="rs-when">Aug 2024 — Feb 2025</span></div>
-                <p class="rs-co">SkyQuest, Ahmedabad</p>
-                <ul><li><strong>Data Visualization:</strong> Creating clear, engaging visual representations of data to communicate insights effectively.</li><li><strong>Design Execution:</strong> Create high-quality graphics, illustrations, and layouts for print and digital media. Ensure all designs meet company standards and client requirements.</li><li><strong>Report Design:</strong> Designing comprehensive reports with attention to aesthetics and readability.</li><li><strong>Infographics:</strong> Developing infographics to summarize complex information in an easily digestible format.</li><li><strong>Presentation Design:</strong> Creating compelling slide decks and presentations for client meetings and internal use.</li><li><strong>Brand Consistency:</strong> Ensuring all visual content aligns with the company’s branding guidelines.</li><li><strong>User Interface (UI) Design:</strong> Designing clear, user-friendly interfaces.</li></ul>
-              </div>
-              <div class="rs-job">
-                <div class="rs-job-top"><h4>Graphics Team Lead</h4><span class="rs-when">Aug 2021 — Jul 2023</span></div>
-                <p class="rs-co">Quince Market Insights, Pune</p>
-                <ul><li><strong>Data Visualization:</strong> Creating clear, engaging visual representations of data to communicate insights effectively.</li><li><strong>Design Execution:</strong> Create high-quality graphics, illustrations, and layouts for print and digital media. Ensure all designs meet company standards and client requirements.</li><li><strong>Report Design:</strong> Designing comprehensive reports with attention to aesthetics and readability.</li><li><strong>Infographics:</strong> Developing infographics to summarize complex information in an easily digestible format.</li><li><strong>Presentation Design:</strong> Creating compelling slide decks and presentations for client meetings and internal use.</li><li><strong>Brand Consistency:</strong> Ensuring all visual content aligns with the company’s branding guidelines.</li><li><strong>User Interface (UI) Design:</strong> Designing clear, user-friendly interfaces.</li></ul>
-              </div>
-              <div class="rs-job">
-                <div class="rs-job-top"><h4>Senior Graphics Designer</h4><span class="rs-when">Feb 2021 — Jul 2021</span></div>
-                <p class="rs-co">Market Research Future, Pune</p>
-                <ul><li><strong>Data Visualization:</strong> Creating clear, engaging visual representations of data to communicate insights effectively.</li><li><strong>Report Design:</strong> Designing comprehensive reports with attention to aesthetics and readability.</li><li><strong>Infographics:</strong> Developing infographics to summarize complex information in an easily digestible format.</li><li><strong>Presentation Design:</strong> Creating compelling slide decks and presentations for client meetings and internal use.</li><li><strong>Collaborating with Teams:</strong> Working closely with researchers, analysts, and marketing teams to understand project requirements and deliver high-quality visuals.</li></ul>
-              </div>
-              <div class="rs-job">
-                <div class="rs-job-top"><h4>Senior Graphics Designer</h4><span class="rs-when">Jan 2020 — Dec 2020</span></div>
-                <p class="rs-co">Contrive Datum Insights, Pune</p>
-                <ul><li><strong>Data Visualization:</strong> Creating clear, engaging visual representations of data to communicate insights effectively.</li><li><strong>Report Design:</strong> Designing comprehensive reports with attention to aesthetics and readability.</li><li><strong>Infographics:</strong> Developing infographics to summarize complex information in an easily digestible format.</li><li><strong>Presentation Design:</strong> Creating compelling slide decks and presentations for client meetings and internal use.</li></ul>
-              </div>
-              <div class="rs-job">
-                <div class="rs-job-top"><h4>Senior Graphics Designer</h4><span class="rs-when">Mar 2018 — Dec 2019</span></div>
-                <p class="rs-co">Databridge Market Research, Pune</p>
-                <ul><li><strong>Data Visualization:</strong> Creating clear, engaging visual representations of data to communicate insights effectively.</li><li><strong>Design Execution:</strong> Create high-quality graphics, illustrations, and layouts for print and digital media. Ensure all designs meet company standards and client requirements.</li><li><strong>Report Design:</strong> Designing comprehensive reports with attention to aesthetics and readability.</li><li><strong>Infographics:</strong> Developing infographics to summarize complex information in an easily digestible format.</li><li><strong>Presentation Design:</strong> Creating compelling slide decks and presentations for client meetings and internal use.</li><li><strong>Collaborating with Teams:</strong> Working closely with researchers, analysts, and marketing teams to understand project requirements and deliver high-quality visuals.</li></ul>
-              </div>
-              <div class="rs-job">
-                <div class="rs-job-top"><h4>Graphics Designer</h4><span class="rs-when">Oct 2016 — Feb 2018</span></div>
-                <p class="rs-co">Allied Analytics LLP, Pune</p>
-                <ul><li><strong>Data Visualization:</strong> Creating clear, engaging visual representations of data to communicate insights effectively.</li><li><strong>Report Design:</strong> Designing comprehensive reports with attention to aesthetics and readability.</li><li><strong>Infographics:</strong> Developing infographics to summarize complex information in an easily digestible format.</li><li><strong>Presentation Design:</strong> Creating compelling slide decks and presentations for client meetings and internal use.</li><li><strong>Collaborating with Teams:</strong> Working closely with researchers, analysts, and marketing teams to understand project requirements and deliver high-quality visuals.</li></ul>
+
+            <section class="rs-exp" aria-label="Professional experience">
+              <h3 class="rs-sec-h">Experience</h3>
+              <div class="rs-exp-list">
+                <div class="rs-exp-item">
+                  <p class="rs-exp-date">Mar 2025 &ndash; Present</p>
+                  <p class="rs-exp-head">Chittlesoft Solutions <span class="rs-exp-role">&middot; Creative Designer</span></p>
+                  <p class="rs-exp-desc">Corporate decks, analytical reports, UI/UX interfaces, and AI-assisted creative workflows.</p>
+                </div>
+                <div class="rs-exp-item">
+                  <p class="rs-exp-date">Aug 2024 &ndash; Feb 2025</p>
+                  <p class="rs-exp-head">SkyQuest <span class="rs-exp-role">&middot; Graphics Team Lead</span></p>
+                  <p class="rs-exp-desc">Directed market research publications, slide decks, infographics, and digital UI quality.</p>
+                </div>
+                <div class="rs-exp-item">
+                  <p class="rs-exp-date">Aug 2021 &ndash; Jul 2024</p>
+                  <p class="rs-exp-head">Quince Market Insights <span class="rs-exp-role">&middot; Graphics Team Lead</span></p>
+                  <p class="rs-exp-desc">Led art direction, corporate decks, infographics, report templates, and branding systems.</p>
+                </div>
+                <div class="rs-exp-item">
+                  <p class="rs-exp-date">Feb 2021 &ndash; Jul 2021</p>
+                  <p class="rs-exp-head">Market Research Future <span class="rs-exp-role">&middot; Senior Graphics Designer</span></p>
+                  <p class="rs-exp-desc">Translated analyst briefs into visual reports, data charts, and sales presentation decks.</p>
+                </div>
+                <div class="rs-exp-item">
+                  <p class="rs-exp-date">Jan 2020 &ndash; Dec 2020</p>
+                  <p class="rs-exp-head">Contrive Datum Insights <span class="rs-exp-role">&middot; Senior Graphics Designer</span></p>
+                  <p class="rs-exp-desc">Created B2B infographics, PowerPoint templates, and consistent report layouts.</p>
+                </div>
+                <div class="rs-exp-item">
+                  <p class="rs-exp-date">Mar 2018 &ndash; Dec 2019</p>
+                  <p class="rs-exp-head">Databridge Market Research <span class="rs-exp-role">&middot; Senior Graphics Designer</span></p>
+                  <p class="rs-exp-desc">Designed custom illustrations, client slide decks, and multi-channel print/digital assets.</p>
+                </div>
+                <div class="rs-exp-item">
+                  <p class="rs-exp-date">Oct 2016 &ndash; Feb 2018</p>
+                  <p class="rs-exp-head">Allied Analytics LLP <span class="rs-exp-role">&middot; Graphics Designer</span></p>
+                  <p class="rs-exp-desc">Produced research charts, formatted reports, and client presentation slides.</p>
+                </div>
               </div>
             </section>
           </div>
-          <aside class="rs-side">
-            <section>
-              <h3 class="rs-h">Tools</h3>
-              <ul class="rs-apps" role="list"><li><span class="rs-ico is-glyph" aria-hidden="true"><img src="logos/figma.svg" alt="" width="46" height="46" decoding="async"></span><span class="rs-app">Figma</span></li><li><span class="rs-ico" aria-hidden="true"><img src="logos/photoshop.svg" alt="" width="46" height="46" decoding="async"></span><span class="rs-app">Photoshop</span></li><li><span class="rs-ico" aria-hidden="true"><img src="logos/illustrator.svg" alt="" width="46" height="46" decoding="async"></span><span class="rs-app">Illustrator</span></li><li><span class="rs-ico" aria-hidden="true"><img src="logos/indesign.svg" alt="" width="46" height="46" decoding="async"></span><span class="rs-app">InDesign</span></li><li><span class="rs-ico" aria-hidden="true"><img src="logos/adobe-xd.svg" alt="" width="46" height="46" decoding="async"></span><span class="rs-app">Adobe XD</span></li><li><span class="rs-ico" aria-hidden="true"><img src="logos/premiere-pro.svg" alt="" width="46" height="46" decoding="async"></span><span class="rs-app">Premiere Pro</span></li><li><span class="rs-ico is-glyph" aria-hidden="true"><img src="logos/powerpoint.svg" alt="" width="46" height="46" decoding="async"></span><span class="rs-app">PowerPoint</span></li><li><span class="rs-ico is-glyph" aria-hidden="true"><img src="logos/word.svg" alt="" width="46" height="46" decoding="async"></span><span class="rs-app">Word</span></li><li><span class="rs-ico is-glyph" aria-hidden="true"><img src="logos/excel.svg" alt="" width="46" height="46" decoding="async"></span><span class="rs-app">Excel</span></li></ul>
-            </section>
-            <section>
-              <h3 class="rs-h">Core Design Skills</h3>
-              <ul class="rs-list rs-plain"><li>Graphic Design &amp; Visual Communication</li><li>UI/UX &amp; Web Design</li><li>Brand Identity &amp; Branding</li><li>Creative Concept Development</li><li>Digital &amp; Print Design</li><li>Typography &amp; Layout Design</li><li>Wireframing &amp; Prototyping</li><li>Packaging &amp; Social Media Design</li><li>Presentation, Pitch Deck &amp; Corporate Deck Design</li><li>PowerPoint &amp; Word Template Design</li></ul>
-            </section>
-            <section>
-              <h3 class="rs-h">AI Skills</h3>
-              <ul class="rs-list rs-plain"><li>AI-Assisted Visual Design</li><li>AI Image &amp; Video Generation</li><li>AI-Driven Creative Ideation</li><li>AI-Enhanced Design Workflows</li></ul>
-            </section>
-            <section>
-              <h3 class="rs-h">Portfolio</h3>
-              <p class="rs-sub">Behance</p>
-              <ul class="rs-links"><li><a href="https://www.behance.net/pratik08" target="_blank" rel="noopener noreferrer">behance.net/pratik08</a></li></ul>
-            </section>
-            <section>
-              <h3 class="rs-h">Education</h3>
-              <div class="rs-edu"><p class="rs-when">2009 — 2010</p><p class="rs-edu-t">S.S.C</p><p class="rs-edu-o">Pune Board</p></div><div class="rs-edu"><p class="rs-when">2011 — 2012</p><p class="rs-edu-t">H.S.C</p><p class="rs-edu-o">Pune Board</p></div><div class="rs-edu"><p class="rs-when">2016</p><p class="rs-edu-t">B.A. 3rd year (Appeared)</p><p class="rs-edu-o">Tilak University Pune</p></div><div class="rs-edu"><p class="rs-when">2009</p><p class="rs-edu-t">Drawing Exam (B grade)</p><p class="rs-edu-o">Maharashtra State Board</p></div><div class="rs-edu"><p class="rs-when">2014 — 2015</p><p class="rs-edu-t">Graphics &amp; Web Design</p><p class="rs-edu-o">Arena Multimedia Pune</p></div>
-              <div class="rs-edu"><p class="rs-when">Jan 2025 — Mar 2025</p><p class="rs-edu-t">User Experience Design (UX Design)</p><p class="rs-edu-o">LearnVern Pvt Ltd</p></div>
-            </section>
-            <section>
-              <h3 class="rs-h">Language</h3>
-              <ul class="rs-list rs-meter"><li><span>Hindi</span><span class="rs-dots" role="img" aria-label="Hindi 3 out of 4"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></li><li><span>Marathi</span><span class="rs-dots" role="img" aria-label="Marathi 3 out of 4"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></li><li><span>English</span><span class="rs-dots" role="img" aria-label="English 2 out of 4"><i class="on"></i><i class="on"></i><i></i><i></i></span></li></ul>
-            </section>
-          </aside>
         </div>
+
+        <!-- BOTTOM ZONE: Single horizontal contact row -->
+        <footer class="rs-contact" aria-label="Contact information">
+          <span class="rs-citem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 11.2 18.8a19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7A2 2 0 0 1 22 16.9Z"/></svg>
+            <span><a href="tel:+919561843630">+91 956 184 3630</a> / <a href="tel:+919607860818">+91 960 786 0818</a></span>
+          </span>
+          <span class="rs-citem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+            <a href="mailto:pratikhajgude912@gmail.com">pratikhajgude912@gmail.com</a>
+          </span>
+          <span class="rs-citem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>
+            <span>Solapur, Maharashtra, India</span>
+          </span>
+          <span class="rs-citem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            <a href="https://prarts-design-07.ai.studio/" target="_blank" rel="noopener noreferrer">prarts-design-07.ai.studio</a>
+          </span>
+          <span class="rs-citem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v6M8 8v.01M12 17v-6M12 13a2.5 2.5 0 0 1 5 0v4"/></svg>
+            <a href="https://www.linkedin.com/in/pratik-hajgude-447226114/" target="_blank" rel="noopener noreferrer">linkedin.com/in/pratik-hajgude-447226114</a>
+          </span>
+        </footer>
+      </article>
+
+      <article class="rs-ats" id="rs-ats" hidden aria-label="ATS-friendly plain text resume">
+        <p class="rs-ats-note">Single-column plain-text ATS version with clean linear structure and standard section headings for direct portal pasting or Word formatting.</p>
+        <pre class="rs-ats-pre" id="rs-ats-pre">PRATIK HAJGUDE
+Multidisciplinary Creative Designer | Visual Communication, UI/UX & Presentation Design
+Solapur, Maharashtra, India
+Phone: +91 956 184 3630 | +91 960 786 0818
+Email: pratikhajgude912@gmail.com
+Portfolio: https://prarts-design-07.ai.studio/
+LinkedIn: https://www.linkedin.com/in/pratik-hajgude-447226114/
+Behance: https://www.behance.net/pratik08
+
+PROFESSIONAL SUMMARY
+Multidisciplinary Creative Designer with 8 years of experience delivering visual communication, brand identity, corporate presentations, UI/UX, and print design. Proven ability to translate complex research, analytical data, and business narratives into clear slide decks, infographics, marketing collateral, and user-centered digital interfaces. Combines visual storytelling craft with structured typography, art direction, and AI-assisted creative workflows to maintain design quality across fast-paced client and enterprise environments.
+
+CAREER HIGHLIGHTS
+- 8+ Years in Design (Oct 2016 - Present): Progressed from Graphics Designer to Senior Graphics Designer, Graphics Team Lead, and Creative Designer across research consulting and digital product teams.
+- 1,000+ Creative Projects & 50+ Clients: Delivered corporate pitch decks, market research publications, brand identities, packaging, social media graphics, and web/mobile UI across diverse industries.
+- Design Leadership & Brand Governance: Directed brand consistency, publication standards, and visual quality control as Graphics Team Lead at Quince Market Insights and SkyQuest.
+- AI-Augmented Design Workflows: Integrated AI-assisted ideation and asset generation into visual production pipelines at Chittlesoft Solutions to speed concept exploration while preserving creative direction.
+
+SKILLS & CAPABILITIES
+Core Design Expertise: Graphic Design, Creative Design, Brand Identity & Branding, Packaging Design, Print Design, Art Direction, Typography & Layout Design, Marketing Collateral
+Visual Communication: Visual Communication, Brand Consistency, Social Media Design, Editorial & Report Layout, Creative Concept Development, AI-Assisted Creative Ideation & Asset Workflows
+UI/UX & Digital Design: UI/UX Design, Web & Mobile Interface Design, Wireframing & Prototyping, Visual Hierarchy & Design Systems, Responsive Layouts
+Presentation & Information Design: Presentation & PowerPoint Design, Corporate Presentation & Pitch Deck Design, Infographics & Data Visualization, Executive & Research Report Design, PowerPoint & Word Template Design
+Software & Creative Tools: Adobe Photoshop, Adobe Illustrator, Adobe InDesign, Adobe XD, Adobe Premiere Pro, Figma, Microsoft PowerPoint, Microsoft Word, Microsoft Excel
+
+PROFESSIONAL EXPERIENCE
+
+Creative Designer | Chittlesoft Solutions, Pune | Mar 2025 - Present
+- Design end-to-end visual communication assets spanning corporate presentations, analytical reports, marketing collateral, and digital UI/UX touchpoints aligned with brand guidelines.
+- Translate complex business and technical information into structured infographics, charts, and executive slide decks for client meetings and internal stakeholders.
+- Craft clear, user-focused web and product interfaces with cohesive visual hierarchy, layout discipline, and brand consistency.
+- Integrate AI-powered tools into creative workflows to accelerate concept ideation and visual asset production while upholding creative direction and quality.
+
+Graphics Team Lead | SkyQuest, Ahmedabad | Aug 2024 - Feb 2025
+- Directed visual execution across market research publications, corporate slide decks, and digital product interfaces in alignment with corporate brand standards.
+- Converted dense quantitative research findings into readable infographics, data visualizations, and structured editorial report layouts.
+- Designed user-friendly UI/UX interfaces and client-facing visual collateral tailored to enterprise research and consulting requirements.
+- Maintained visual quality control and consistent styling across print and digital deliverables produced for client engagements.
+
+Graphics Team Lead | Quince Market Insights, Pune | Aug 2021 - Jul 2024
+- Led art direction and multi-format graphic production across print media, digital assets, corporate decks, and comprehensive industry research reports.
+- Built executive presentation decks and custom infographics that distilled complex market intelligence into concise visual storytelling.
+- Created user-centered interface layouts and custom illustrations tailored to client specifications and corporate branding guidelines.
+- Standardized layout systems across reports and presentation templates to strengthen readability and visual consistency.
+
+Senior Graphics Designer | Market Research Future, Pune | Feb 2021 - Jul 2021
+- Collaborated with research analysts and marketing teams to translate project briefs into publication-ready visual communication assets.
+- Produced structured data visualizations, summary infographics, and clean multi-page report layouts optimized for executive scanning.
+- Developed client presentation decks designed to clarify research takeaways during sales and stakeholder meetings.
+
+Senior Graphics Designer | Contrive Datum Insights, Pune | Jan 2020 - Dec 2020
+- Transformed complex industry datasets into high-clarity charts, visual summaries, and editorial report layouts for B2B clients.
+- Created PowerPoint presentation decks and internal visual templates engineered to highlight key insights at a glance.
+- Refined typographic hierarchy and grid consistency across recurring client reports and presentation deliverables.
+
+Senior Graphics Designer | Databridge Market Research, Pune | Mar 2018 - Dec 2019
+- Created custom illustrations, marketing graphics, and print-and-digital layouts adhering to brand guidelines and client standards.
+- Partnered with analysts and marketing specialists to convert technical research into accessible infographics and client slide decks.
+- Maintained cohesive visual formatting across long-form reports and multi-channel promotional materials.
+
+Graphics Designer | Allied Analytics LLP, Pune | Oct 2016 - Feb 2018
+- Produced charts, infographics, formatted reports, and presentation slides supporting analytical and marketing teams.
+- Executed analyst briefs into accurate visual representations of research data for client-facing decks and internal reviews.
+- Upheld typography alignment, layout precision, and graphic quality across print and digital deliverables.
+
+EDUCATION & TRAINING
+- User Experience Design (UX Design) | LearnVern Pvt Ltd | Jan 2025 - Mar 2025
+- B.A. 3rd Year (Appeared) | Tilak University, Pune | 2016
+- Graphics & Web Design | Arena Multimedia, Pune | 2014 - 2015
+- H.S.C. (Higher Secondary Certificate) | Pune Board | 2011 - 2012
+- S.S.C. (Secondary School Certificate) | Pune Board | 2009 - 2010
+- Drawing Examination (B Grade) | Maharashtra State Board | 2009
+
+LANGUAGES
+Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       </article>
     </div>
   </div>
@@ -2687,12 +2965,33 @@
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
     }, true);
-    /* ---- Resume popup: opens from the Resume button, prints the sheet alone ---- */
+    /* ---- Resume popup: opens from the Resume button, prints the editorial sheet alone, and toggles ATS plain-text mode ---- */
     var rs = document.getElementById("resume"), rsWrap = rs.querySelector(".rs-wrap"), rsScroll = rs.querySelector(".rs-scroll"), rsPrint = document.getElementById("rs-print"), rsNote = document.getElementById("rs-note");
+    var rsSheet = document.getElementById("rs-sheet"), rsAts = document.getElementById("rs-ats"), rsAtsPre = document.getElementById("rs-ats-pre");
+    var rsVEd = document.getElementById("rs-v-ed"), rsVAts = document.getElementById("rs-v-ats"), rsCopy = document.getElementById("rs-copy");
     var rsLast = null, rsPrinted = false, rsTimer = 0, rsTitle = document.title;
+    function rsSetMode(atsOn) {
+      if (rsSheet) rsSheet.hidden = !!atsOn;
+      if (rsAts) rsAts.hidden = !atsOn;
+      if (rsVEd) rsVEd.setAttribute("aria-pressed", atsOn ? "false" : "true");
+      if (rsVAts) rsVAts.setAttribute("aria-pressed", atsOn ? "true" : "false");
+      if (rsCopy) rsCopy.hidden = !atsOn;
+      rsScroll.scrollTop = 0;
+    }
+    if (rsVEd) rsVEd.addEventListener("click", function () { rsSetMode(false); });
+    if (rsVAts) rsVAts.addEventListener("click", function () { rsSetMode(true); });
+    if (rsCopy) {
+      rsCopy.addEventListener("click", function () {
+        if (!rsAtsPre) return;
+        hfCopyText(rsAtsPre.textContent || "", function (ok) {
+          rsCopy.textContent = ok ? "Copied" : "Copy failed";
+          setTimeout(function () { rsCopy.textContent = "Copy ATS Text"; }, 2000);
+        });
+      });
+    }
     function rsOpen(from) {
       if (rs.classList.contains("open")) return;
-      rsLast = from || document.activeElement; setMenu(false); rsNote.textContent = "";
+      rsLast = from || document.activeElement; setMenu(false); rsNote.textContent = ""; rsSetMode(false);
       rs.classList.add("open"); rs.setAttribute("aria-hidden", "false"); document.documentElement.classList.add("rs-open");
       rsScroll.scrollTop = 0;
       setTimeout(function () { try { rsWrap.focus({ preventScroll: true }); } catch (e) {} }, 60);
