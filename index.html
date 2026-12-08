@@ -223,18 +223,13 @@
   .sub { animation-delay: 0.12s; } .cta { animation-delay: 0.24s; }
   @media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; filter: none; transition: none; } .headline, .sub, .cta { animation: none; } }
 
-  /* about me: sits cleanly on the #090605 dark folio sheet below Services */
-  .about { position: relative; z-index: 0; padding: max(48px, calc(64 * var(--s))) max(64px, calc(120 * var(--s))) max(48px, calc(64 * var(--s))) 0; color: #fff; }
-  .about::before {
-    content: ""; position: absolute; z-index: -1; top: 0; bottom: -2px; left: calc(50% - 50vw); width: 100vw;
-    background: #090605;
-  }
-  .about-in { width: 100%; display: grid; grid-template-columns: minmax(0, 5.4fr) minmax(0, 6.6fr); gap: max(24px, calc(36 * var(--s))) calc(64 * var(--s)); align-items: start; color: #fff; }
-  .about-head { min-width: 0; }
+  /* about me: sits on the left half over the motion video directly after the Hero, before the #090605 Services sheet rises */
+  .about { min-height: 100svh; display: flex; align-items: center; padding: max(48px, calc(64 * var(--s))) 0; }
+  .about-in { width: min(50%, calc(560 * var(--s))); color: var(--white); text-shadow: 0 2px 18px rgba(28, 5, 2, 0.45); }
   .a-kick { margin: 0 0 calc(14 * var(--s)); font-size: max(12px, calc(14 * var(--s))); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber-soft); }
   .a-title { margin: 0; font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: max(2rem, calc(54 * var(--s))); line-height: 1.04; letter-spacing: -0.01em; word-spacing: -0.08em; text-wrap: balance; }
-  .a-body { margin-top: 0; }
-  .a-body p { margin: 0 0 1.05em; max-width: 40em; font-weight: 300; font-size: max(15px, calc(17 * var(--s))); line-height: 1.62; color: rgba(255, 255, 255, 0.86); }
+  .a-body { margin-top: calc(28 * var(--s)); }
+  .a-body p { margin: 0 0 1.05em; max-width: 40em; font-weight: 300; font-size: max(15px, calc(17 * var(--s))); line-height: 1.62; color: rgba(255, 255, 255, 0.9); }
   .a-body p:last-child { margin-bottom: 0; }
   .a-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: max(10px, calc(14 * var(--s))); margin-top: max(22px, calc(28 * var(--s))); text-shadow: none; }
   .a-stat {
@@ -268,7 +263,7 @@
   }
   .a-close { margin: calc(26 * var(--s)) 0 0; padding-top: calc(22 * var(--s)); border-top: 1px solid rgba(255, 255, 255, 0.3); font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: max(14px, calc(23.5 * var(--s))); line-height: 1.3; word-spacing: -0.08em; white-space: nowrap; color: var(--amber-soft); } /* the three phrases sit on one line */
 
-  /* services: compact overview opening the dark #090605 folio sheet immediately after the Hero */
+  /* services: compact overview opening the dark #090605 folio sheet after About */
   .services {
     --xr: max(24px, calc(48 * var(--s)));
     position: relative; z-index: 0;
@@ -1080,8 +1075,8 @@
       background-position: calc(-1 * var(--xbx, 0px)) calc(-1 * var(--xoff, 0px)), calc(-1 * var(--xbx, 0px)) calc(-1 * var(--xoff, 0px));
     }
     .track { min-height: 0; }
-    .about { display: block; min-height: 0; padding: 36px 20px 44px; }
-    .about-in { width: auto; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .about { display: block; min-height: 0; padding: 36px 20px 64px; }
+    .about-in { width: auto; }
     .a-title { font-size: clamp(2rem, 9.5vw, 3rem); word-spacing: -0.15em; }
     .a-body p { font-size: 16px; }
     .a-stats { gap: 8px; }
@@ -1089,7 +1084,7 @@
     .a-stat-n { font-size: clamp(1.25rem, 5.5vw, 1.6rem); }
     .a-stat-l { margin-top: 5px; font-size: clamp(10.5px, 3vw, 12px); }
     .a-close { font-size: clamp(1.2rem, 5.4vw, 1.5rem); white-space: normal; text-wrap: balance; margin-top: 26px; padding-top: 20px; } /* too long for one line on a phone, so it wraps in balance */
-    .services { padding: 36px 20px 28px; }
+    .services { padding: 40px 20px 28px; }
     .services::before, .services-bg { border-radius: 24px 24px 0 0; }
     .srv-head { display: block; }
     .srv-intro { margin-top: 12px; font-size: 15.5px; }
@@ -1393,8 +1388,8 @@
       <a class="logo" href="#home" aria-label="Prarts by Pratik Hajgude, home"><img class="mark" src="prarts-logo.webp" alt="" width="854" height="363" decoding="async"></a>
       <nav class="tabs" id="nav" aria-label="Sections">
         <a href="#home" class="on" aria-current="page"><span class="tx"><span>Home</span><span aria-hidden="true">Home</span></span></a>
-        <a href="#services"><span class="tx"><span>Services</span><span aria-hidden="true">Services</span></span></a>
         <a href="#about"><span class="tx"><span>About</span><span aria-hidden="true">About</span></span></a>
+        <a href="#services"><span class="tx"><span>Services</span><span aria-hidden="true">Services</span></span></a>
         <a href="#work"><span class="tx"><span>Work</span><span aria-hidden="true">Work</span></span></a>
         <a href="#experience"><span class="tx"><span>Experience</span><span aria-hidden="true">Experience</span></span></a>
         <a href="#contact"><span class="tx"><span>Contact</span><span aria-hidden="true">Contact</span></span></a>
@@ -1428,7 +1423,38 @@
     </section>
     </div>
 
-    <!-- SERVICES: compact overview immediately after the Hero, opening the #090605 sheet -->
+    <!-- ABOUT ME: sits on the left over the same motion video background as the Hero -->
+    <section class="about" id="about" aria-labelledby="about-h">
+      <div class="about-in">
+        <p class="a-kick rv" style="--d:0s">About me</p>
+        <h2 class="a-title rv" style="--d:.08s" id="about-h">Good design starts with a different point of view.</h2>
+        <div class="a-body">
+          <p class="rv" style="--d:.16s">I’m a multidisciplinary designer who turns ideas into meaningful visual experiences. From UI/UX and brand identities to packaging and print, I bring strategy, creativity, and attention to detail together to create work that stands out.</p>
+          <p class="rv" style="--d:.24s">With 8 years of design experience, I create intuitive, user-focused digital experiences that balance functionality with visual appeal. I also combine creative thinking with AI-powered workflows to develop compelling visuals, explore fresh concepts, and create engaging design solutions.</p>
+          <p class="rv" style="--d:.32s">I believe technology can expand creativity, but it’s the thinking behind the design that makes it meaningful. My approach is simple: challenge the obvious, explore the unexpected, and turn ideas into work that connects with people.</p>
+        </div>
+        <div class="a-stats rv" style="--d:.36s" aria-label="Career highlights">
+          <div class="a-stat" data-fx="tools">
+            <span class="a-stat-n">8+</span>
+            <span class="a-stat-l">Years in Design</span>
+            <span class="a-fx" aria-hidden="true"></span>
+          </div>
+          <div class="a-stat" data-fx="arrows">
+            <span class="a-stat-n">1,000+</span>
+            <span class="a-stat-l">Creative Projects</span>
+            <span class="a-fx" aria-hidden="true"></span>
+          </div>
+          <div class="a-stat" data-fx="smiles">
+            <span class="a-stat-n">50+</span>
+            <span class="a-stat-l">Clients &amp; Collaborations</span>
+            <span class="a-fx" aria-hidden="true"></span>
+          </div>
+        </div>
+        <p class="a-close rv" style="--d:.42s"><span>Different thinking.</span> <span>Smarter creation.</span> <span>Meaningful impact.</span></p>
+      </div>
+    </section>
+
+    <!-- SERVICES: compact overview opening the dark #090605 folio sheet after About -->
     <section class="services" id="services" aria-labelledby="services-h">
       <div class="services-bg" aria-hidden="true"><div class="services-glow"></div></div>
       <div class="srv-in">
@@ -1567,39 +1593,6 @@
             <button class="btn solid" type="button" data-hire>Start a Project <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
             <a class="btn line" href="#work" data-work>Explore All Projects</a>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ABOUT ME: continues seamlessly on the #090605 sheet below Services -->
-    <section class="about" id="about" aria-labelledby="about-h">
-      <div class="about-in">
-        <div class="about-head">
-          <p class="a-kick rv" style="--d:0s">About me</p>
-          <h2 class="a-title rv" style="--d:.08s" id="about-h">Good design starts with a different point of view.</h2>
-          <div class="a-stats rv" style="--d:.16s" aria-label="Career highlights">
-            <div class="a-stat" data-fx="tools">
-              <span class="a-stat-n">8+</span>
-              <span class="a-stat-l">Years in Design</span>
-              <span class="a-fx" aria-hidden="true"></span>
-            </div>
-            <div class="a-stat" data-fx="arrows">
-              <span class="a-stat-n">1,000+</span>
-              <span class="a-stat-l">Creative Projects</span>
-              <span class="a-fx" aria-hidden="true"></span>
-            </div>
-            <div class="a-stat" data-fx="smiles">
-              <span class="a-stat-n">50+</span>
-              <span class="a-stat-l">Clients &amp; Collaborations</span>
-              <span class="a-fx" aria-hidden="true"></span>
-            </div>
-          </div>
-          <p class="a-close rv" style="--d:.22s"><span>Different thinking.</span> <span>Smarter creation.</span> <span>Meaningful impact.</span></p>
-        </div>
-        <div class="a-body">
-          <p class="rv" style="--d:.12s">I’m a multidisciplinary designer who turns ideas into meaningful visual experiences. From UI/UX and brand identities to packaging and print, I bring strategy, creativity, and attention to detail together to create work that stands out.</p>
-          <p class="rv" style="--d:.2s">With 8 years of design experience, I create intuitive, user-focused digital experiences that balance functionality with visual appeal. I also combine creative thinking with AI-powered workflows to develop compelling visuals, explore fresh concepts, and create engaging design solutions.</p>
-          <p class="rv" style="--d:.28s">I believe technology can expand creativity, but it’s the thinking behind the design that makes it meaningful. My approach is simple: challenge the obvious, explore the unexpected, and turn ideas into work that connects with people.</p>
         </div>
       </div>
     </section>
@@ -3700,7 +3693,7 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
     });
 
     /* scrolling the page scrubs the video from second 1 (top of the page) to second 3 (bottom); the cursor no longer does anything */
-    var track = document.querySelector(".track"), heroEl = document.querySelector(".hero"), servicesEl = document.getElementById("services"), aboutEl = document.getElementById("about"), recentEl = document.getElementById("recent"), expEl = document.getElementById("experience"), sheetEl = servicesEl || recentEl || expEl, glowEl = document.querySelector(".services-glow") || document.querySelector(".recent-glow") || document.querySelector(".exp-glow"), nameEl = document.querySelector(".name");
+    var track = document.querySelector(".track"), heroEl = document.querySelector(".hero"), aboutEl = document.getElementById("about"), servicesEl = document.getElementById("services"), recentEl = document.getElementById("recent"), expEl = document.getElementById("experience"), sheetEl = servicesEl || recentEl || expEl, glowEl = document.querySelector(".services-glow") || document.querySelector(".recent-glow") || document.querySelector(".exp-glow"), nameEl = document.querySelector(".name");
     function follow() {
       /* the video plays seconds 1 to 3 while the hero stays pinned; after that it holds at second 3 and the page scrolls on to About */
       if (window.scrollY > 4) warmVideo();
