@@ -1,4 +1,7 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   server: {
@@ -15,7 +18,17 @@ export default defineConfig({
     allowedHosts: true,
     cors: true,
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        jobAssistant: resolve(__dirname, 'job-assistant.html'),
+      },
+    },
+  },
   plugins: [
+    react(),
+    tailwindcss(),
     {
       name: 'vite-client-preview-fix',
       configureServer(server) {

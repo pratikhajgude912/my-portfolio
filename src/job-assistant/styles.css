@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --ja-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --ja-body: "DM Sans", system-ui, -apple-system, sans-serif;
+    --ja-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--ja-body);
+    background-color: #09090B;
+    color: #F4F4F5;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--ja-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
