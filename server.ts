@@ -2,10 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { createJobAssistantRouter } from './server/routes.ts';
-import { refreshSchedulerTimer } from './server/scheduler.ts';
 
-const PORT = Number(process.env.PORT || 3000);
-const IS_PROD = process.env.NODE_ENV === 'production';
+const PORT = Number(process.env['PORT'] || 3000);
+const IS_PROD = process.env['NODE_ENV'] === 'production';
 const ROOT_DIR = process.cwd();
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 
@@ -56,14 +55,11 @@ async function startServer() {
     });
 
     app.use(express.static(DIST_DIR, { index: false }));
-    app.use(express.static(ROOT_DIR, { index: false }));
 
     app.get('/', (_req, res) => {
       res.sendFile(path.join(DIST_DIR, 'index.html'));
     });
   }
-
-  refreshSchedulerTimer();
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`PRARTS server listening on http://0.0.0.0:${PORT}`);

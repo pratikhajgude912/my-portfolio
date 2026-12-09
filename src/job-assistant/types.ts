@@ -1,3 +1,16 @@
+export type SourceCategory =
+  | 'LinkedIn'
+  | 'Naukri'
+  | 'Company Careers'
+  | 'Public Feeds'
+  | 'Manual Entries';
+
+export type RegionBucket =
+  | 'India'
+  | 'International Remote (India Eligible)'
+  | 'Outside India / Restricted'
+  | 'Unclassified';
+
 export type JobStatus =
   | 'New'
   | 'Matched'
@@ -17,10 +30,8 @@ export type DashboardSection =
   | 'settings';
 
 export interface AuthStatus {
-  needsSetup: boolean;
-  envPasswordActive: boolean;
-  passwordConfigured: boolean;
   authenticated: boolean;
+  email?: string;
 }
 
 export interface ProfileData {
@@ -49,18 +60,23 @@ export interface JobItem {
   id: number;
   source_id: number | null;
   source_name: string;
+  source_category: SourceCategory;
+  source_priority: number;
   company_name: string;
   title: string;
   job_url: string;
   location: string;
   work_mode: string;
   salary_info: string;
+  experience_required: string;
+  region_bucket: RegionBucket;
   posted_at: string;
   expires_at: string;
   is_expired: boolean;
   description_text: string;
   responsibilities: string[];
   match_score: number | null;
+  is_relevant: boolean | null;
   matching_skills: string[];
   missing_skills: string[];
   experience_suitability: string;
@@ -71,6 +87,19 @@ export interface JobItem {
   is_saved: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface PreparedFormField {
+  fieldName: string;
+  fieldValue: string;
+  sourceBasis: string;
+}
+
+export interface MissingInfoItem {
+  fieldKey: string;
+  question: string;
+  reason: string;
+  ownerResponse?: string;
 }
 
 export interface ApplicationItem {
@@ -85,12 +114,27 @@ export interface ApplicationItem {
   recommended_rationale: string;
   cover_letter: string;
   screening_qa: Array<{ question: string; answer: string }>;
+  prepared_fields: PreparedFormField[];
+  missing_info: MissingInfoItem[];
   application_date: string;
   approved_at: string;
+  rejected_at: string;
   submitted_confirmed_at: string;
   status: JobStatus;
   notes: string;
+  created_at: string;
   updated_at: string;
+}
+
+export interface AuditLogItem {
+  id: number;
+  event_type: string;
+  job_id: number | null;
+  application_id: number | null;
+  actor: string;
+  summary: string;
+  details: Record<string, unknown>;
+  created_at: string;
 }
 
 export interface DiscoverySourceItem {
@@ -128,6 +172,8 @@ export interface SchedulerLogItem {
   notifications_sent: number;
   status: string;
   summary: string;
+  error_detail?: string;
+  next_run_at?: string;
   created_at: string;
 }
 
@@ -135,6 +181,9 @@ export interface OverviewResponse {
   stats: {
     totalJobs: number;
     matchedJobs: number;
+    unscoredCount: number;
+    indiaJobs: number;
+    intlRemoteJobs: number;
     pendingApprovals: number;
     approvedReady: number;
     submittedCount: number;
@@ -152,11 +201,17 @@ export interface OverviewResponse {
     whatsappOptIn: boolean;
     emailAlertWebhookConfigured: boolean;
     cronSecretConfigured: boolean;
-    envPasswordActive: boolean;
+    oidcSchedulerConfigured?: boolean;
+    scheduleEnabled?: boolean;
+    scheduleIntervalMinutes?: number;
+    lastScheduledRunAt?: string;
+    nextScheduledRunAt?: string;
+    highMatchThreshold?: number;
   };
   recentJobs: JobItem[];
   recentNotifications: NotificationLogItem[];
   recentRuns: SchedulerLogItem[];
+  recentAuditLogs?: AuditLogItem[];
 }
 
 export interface IntegrationSettings {
@@ -171,4 +226,5 @@ export interface IntegrationSettings {
   schedule_enabled: boolean;
   schedule_interval_minutes: number;
   last_scheduled_run_at: string;
+  next_scheduled_run_at?: string;
 }

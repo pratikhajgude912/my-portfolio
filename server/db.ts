@@ -1,155 +1,42 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { count, eq } from 'drizzle-orm';
+import { db as drizzleDb, pool } from '../src/db/index.ts';
+import {
+  applications,
+  auditLogs,
+  authConfig,
+  discoverySources,
+  integrationSettings,
+  jobs,
+  notificationLogs,
+  profile,
+  schedulerLogs,
+} from '../src/db/schema.ts';
+import { importFromSqliteIfPresent } from './migrate-sqlite.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_PATH = path.join(DATA_DIR, 'job-assistant.db');
+export const db = drizzleDb;
+export { pool };
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
+export const DEFAULT_HIGH_MATCH_THRESHOLD = 90;
+export const DEFAULT_SCHEDULER_INTERVAL_MINUTES = 120;
 
-export const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA journal_mode = WAL;');
-db.exec('PRAGMA foreign_keys = ON;');
+export const SOURCE_CATEGORIES = [
+  'LinkedIn',
+  'Naukri',
+  'Company Careers',
+  'Public Feeds',
+  'Manual Entries',
+] as const;
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS auth_config (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    password_hash TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
+export type SourceCategory = (typeof SOURCE_CATEGORIES)[number];
 
-  CREATE TABLE IF NOT EXISTS profile (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    full_name TEXT NOT NULL,
-    headline TEXT NOT NULL,
-    email TEXT NOT NULL,
-    phone TEXT NOT NULL,
-    location TEXT NOT NULL,
-    portfolio_url TEXT NOT NULL,
-    linkedin_url TEXT NOT NULL,
-    behance_url TEXT NOT NULL,
-    years_experience REAL NOT NULL,
-    target_roles_json TEXT NOT NULL,
-    skills_json TEXT NOT NULL,
-    tools_json TEXT NOT NULL,
-    preferred_locations_json TEXT NOT NULL,
-    work_modes_json TEXT NOT NULL,
-    salary_expectation TEXT NOT NULL,
-    resume_versions_json TEXT NOT NULL,
-    experience_summary TEXT NOT NULL,
-    education_summary TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
+export const REGION_BUCKETS = [
+  'India',
+  'International Remote (India Eligible)',
+  'Outside India / Restricted',
+  'Unclassified',
+] as const;
 
-  CREATE TABLE IF NOT EXISTS discovery_sources (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    source_type TEXT NOT NULL,
-    source_platform TEXT NOT NULL,
-    endpoint_url TEXT NOT NULL,
-    config_json TEXT NOT NULL DEFAULT '{}',
-    enabled INTEGER NOT NULL DEFAULT 1,
-    last_checked_at TEXT,
-    last_status TEXT,
-    last_error TEXT,
-    created_at TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS jobs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    dedupe_key TEXT NOT NULL UNIQUE,
-    external_id TEXT,
-    source_id INTEGER,
-    source_name TEXT NOT NULL,
-    company_name TEXT NOT NULL,
-    title TEXT NOT NULL,
-    job_url TEXT NOT NULL,
-    location TEXT NOT NULL DEFAULT '',
-    work_mode TEXT NOT NULL DEFAULT '',
-    salary_info TEXT NOT NULL DEFAULT '',
-    posted_at TEXT NOT NULL DEFAULT '',
-    expires_at TEXT NOT NULL DEFAULT '',
-    is_expired INTEGER NOT NULL DEFAULT 0,
-    description_text TEXT NOT NULL DEFAULT '',
-    responsibilities_json TEXT NOT NULL DEFAULT '[]',
-    match_score INTEGER,
-    matching_skills_json TEXT NOT NULL DEFAULT '[]',
-    missing_skills_json TEXT NOT NULL DEFAULT '[]',
-    experience_suitability TEXT NOT NULL DEFAULT '',
-    recommended_resume TEXT NOT NULL DEFAULT '',
-    ai_rationale TEXT NOT NULL DEFAULT '',
-    ai_model TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'New',
-    is_saved INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES discovery_sources(id) ON DELETE SET NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS applications (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    job_id INTEGER NOT NULL UNIQUE,
-    company_name TEXT NOT NULL,
-    job_title TEXT NOT NULL,
-    job_url TEXT NOT NULL,
-    job_source TEXT NOT NULL,
-    match_score INTEGER,
-    resume_version TEXT NOT NULL DEFAULT '',
-    recommended_rationale TEXT NOT NULL DEFAULT '',
-    cover_letter TEXT NOT NULL DEFAULT '',
-    screening_qa_json TEXT NOT NULL DEFAULT '[]',
-    application_date TEXT NOT NULL DEFAULT '',
-    approved_at TEXT NOT NULL DEFAULT '',
-    submitted_confirmed_at TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'Awaiting Approval',
-    notes TEXT NOT NULL DEFAULT '',
-    updated_at TEXT NOT NULL,
-    FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
-  );
-
-  CREATE TABLE IF NOT EXISTS notification_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    job_id INTEGER,
-    event_type TEXT NOT NULL,
-    recipient_phone TEXT NOT NULL DEFAULT '',
-    template_name TEXT NOT NULL DEFAULT '',
-    message_preview TEXT NOT NULL,
-    status TEXT NOT NULL,
-    provider_message_id TEXT NOT NULL DEFAULT '',
-    error_detail TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL,
-    FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE SET NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS scheduler_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    run_type TEXT NOT NULL,
-    sources_checked INTEGER NOT NULL DEFAULT 0,
-    jobs_found INTEGER NOT NULL DEFAULT 0,
-    duplicates_skipped INTEGER NOT NULL DEFAULT 0,
-    matches_created INTEGER NOT NULL DEFAULT 0,
-    notifications_sent INTEGER NOT NULL DEFAULT 0,
-    status TEXT NOT NULL,
-    summary TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS integration_settings (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    min_match_score_notify INTEGER NOT NULL DEFAULT 80,
-    whatsapp_opt_in INTEGER NOT NULL DEFAULT 0,
-    whatsapp_recipient_phone TEXT NOT NULL DEFAULT '',
-    whatsapp_template_new_match TEXT NOT NULL DEFAULT 'prarts_new_job_match',
-    whatsapp_template_approval TEXT NOT NULL DEFAULT 'prarts_job_approval_needed',
-    whatsapp_template_prep TEXT NOT NULL DEFAULT 'prarts_application_ready',
-    whatsapp_template_status TEXT NOT NULL DEFAULT 'prarts_application_status',
-    whatsapp_template_lang TEXT NOT NULL DEFAULT 'en',
-    schedule_enabled INTEGER NOT NULL DEFAULT 0,
-    schedule_interval_minutes INTEGER NOT NULL DEFAULT 60,
-    last_scheduled_run_at TEXT NOT NULL DEFAULT '',
-    updated_at TEXT NOT NULL
-  );
-`);
+export type RegionBucket = (typeof REGION_BUCKETS)[number];
 
 export const VALID_STATUSES = [
   'New',
@@ -188,204 +75,261 @@ export interface ProfileRecord {
 
 const nowIso = () => new Date().toISOString();
 
-// Seed verified PRARTS profile data strictly from existing portfolio & resume facts
-const existingProfile = db.prepare('SELECT id FROM profile WHERE id = 1').get();
-if (!existingProfile) {
-  db.prepare(`
-    INSERT INTO profile (
-      id, full_name, headline, email, phone, location, portfolio_url, linkedin_url, behance_url,
-      years_experience, target_roles_json, skills_json, tools_json, preferred_locations_json,
-      work_modes_json, salary_expectation, resume_versions_json, experience_summary,
-      education_summary, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    1,
-    'Pratik Hajgude',
-    'Multidisciplinary Creative Designer | Visual Communication, UI/UX & Presentation Design',
-    'pratikhajgude912@gmail.com',
-    '+91 95618 43630',
-    'Solapur, Maharashtra, India',
-    'https://prarts-design-07.ai.studio/',
-    'https://www.linkedin.com/in/pratik-hajgude-447226114/',
-    'https://www.behance.net/pratik08',
-    8,
-    JSON.stringify([
-      'Graphic Designer',
-      'Creative Designer',
-      'Visual Designer',
-      'UI/UX Designer',
-      'Presentation / PowerPoint Designer',
-    ]),
-    JSON.stringify([
-      'Graphic Design',
-      'Visual Communication',
-      'Brand Identity & Branding',
-      'UI/UX Design',
-      'Presentation & PowerPoint Design',
-      'Packaging Design',
-      'Print Design',
-      'Social Media Design',
-      'Infographics & Data Visualization',
-      'Editorial & Report Layout',
-      'Corporate & Investor Pitch Decks',
-      'AI-Assisted Creative Workflows',
-    ]),
-    JSON.stringify([
-      'Adobe Photoshop',
-      'Adobe Illustrator',
-      'Adobe InDesign',
-      'Adobe XD',
-      'Adobe Premiere Pro',
-      'Figma',
-      'Microsoft PowerPoint',
-      'Microsoft Word',
-      'Microsoft Excel',
-    ]),
-    JSON.stringify(['Pune', 'Mumbai', 'Bengaluru', 'Remote (India / Global)']),
-    JSON.stringify(['Hybrid', 'Remote', 'On-site']),
-    'Open to discussion (update in Settings)',
-    JSON.stringify([
-      {
-        id: 'editorial-pdf',
-        name: 'Editorial Board Resume PDF (Pratik_Hajgude_Resume.pdf)',
-        focus: 'Creative Designer, Brand Identity, Visual Design & Studio Portfolios',
-        fileRef: '/Pratik_Hajgude_Resume.pdf',
-      },
-      {
-        id: 'ats-general',
-        name: 'ATS Plain-Text Standard Resume',
-        focus: 'Corporate portals, LinkedIn/Naukri Easy Apply & Multi-disciplinary Graphic Design',
-        fileRef: 'PRARTS ATS Plain-Text Version',
-      },
-      {
-        id: 'uiux-focus',
-        name: 'UI/UX & Digital Product Portfolio Resume',
-        focus: 'UI/UX Designer, Web & Mobile Interfaces (Trendcast, TrioXeon, Fresh Farm, Ashra Filter)',
-        fileRef: 'PRARTS Portfolio + ATS UI/UX Emphasis',
-      },
-      {
-        id: 'presentation-focus',
-        name: 'Presentation & Executive Communication Resume',
-        focus: 'Presentation / PowerPoint Designer, Consulting Decks & Research Reports (ICR, SkyQuest, Quince)',
-        fileRef: 'PRARTS Portfolio + Executive Deck Emphasis',
-      },
-    ]),
-    [
-      'Creative Designer | Chittlesoft Solutions, Pune | Mar 2025 - Present: Deliver corporate slide decks, analytical reports, marketing graphics, and brand-aligned UI/UX touchpoints; integrate AI-assisted creative workflows.',
-      'Graphics Team Lead | SkyQuest, Ahmedabad | Aug 2024 - Feb 2025: Oversaw visual quality and brand consistency across syndicated publications, client decks, and digital product UI.',
-      'Graphics Team Lead | Quince Market Insights, Pune | Aug 2021 - Jul 2024: Standardized report templates, executive slide systems, brand assets, custom illustrations, and user-centered digital interfaces.',
-      'Senior Graphics Designer | Market Research Future, Pune | Feb 2021 - Jul 2021: Partnered with analysts and marketing specialists on rapid-turnaround data charts, sales decks, and PDF reports.',
-      'Senior Graphics Designer | Contrive Datum Insights, Pune | Jan 2020 - Dec 2020: Created modular B2B PowerPoint templates and executive infographics engineered for clear insight scanning.',
-      'Senior Graphics Designer | Databridge Market Research, Pune | Mar 2018 - Dec 2019: Designed bespoke editorial illustrations, print collateral, and digital campaign visuals.',
-      'Graphics Designer | Allied Analytics LLP, Pune | Oct 2016 - Feb 2018: Built analytical data charts, formatted long-form research reports, and assembled client presentation slides.',
-    ].join('\n'),
-    [
-      'User Experience Design (UX Design) | LearnVern Pvt Ltd | Jan 2025 - Mar 2025',
-      'B.A. 3rd Year (Appeared) | Tilak University, Pune | 2016',
-      'Graphics & Web Design | Arena Multimedia, Pune | 2014 - 2015',
-      'H.S.C. (Higher Secondary Certificate) | Pune Board | 2011 - 2012',
-      'S.S.C. (Secondary School Certificate) | Pune Board | 2009 - 2010',
-      'Drawing Examination (B Grade) | Maharashtra State Board | 2009',
-    ].join('\n'),
-    nowIso(),
-  );
+export const DEFAULT_TARGET_ROLES = [
+  'Graphic Designer',
+  'Creative Designer',
+  'Visual Designer',
+  'UI/UX Designer',
+  'Presentation Designer',
+  'PowerPoint Designer',
+];
+
+export const DEFAULT_PREFERRED_LOCATIONS = [
+  'India (Primary)',
+  'Pune',
+  'Mumbai',
+  'Bengaluru',
+  'Delhi NCR',
+  'Hyderabad',
+  'International Remote (India Applicants Accepted)',
+];
+
+let initPromise: Promise<void> | null = null;
+
+export async function ensureInitialized(): Promise<void> {
+  if (!initPromise) {
+    initPromise = (async () => {
+      try {
+        await drizzleDb.transaction(async (tx) => {
+          const ts = nowIso();
+
+          const existingProfiles = await tx
+            .select({
+              id: profile.id,
+              targetRolesJson: profile.targetRolesJson,
+              preferredLocationsJson: profile.preferredLocationsJson,
+            })
+            .from(profile)
+            .where(eq(profile.id, 1))
+            .limit(1);
+
+          if (existingProfiles.length === 0) {
+            await tx
+              .insert(profile)
+              .values({
+                id: 1,
+                fullName: 'Pratik Hajgude',
+                headline: 'Multidisciplinary Creative Designer | Visual Communication, UI/UX & Presentation Design',
+                email: 'pratikhajgude912@gmail.com',
+                phone: '+91 95618 43630',
+                location: 'Solapur, Maharashtra, India',
+                portfolioUrl: 'https://prarts-design-07.ai.studio/',
+                linkedinUrl: 'https://www.linkedin.com/in/pratik-hajgude-447226114/',
+                behanceUrl: 'https://www.behance.net/pratik08',
+                yearsExperience: 8,
+                targetRolesJson: JSON.stringify(DEFAULT_TARGET_ROLES),
+                skillsJson: JSON.stringify([
+                  'Graphic Design',
+                  'Visual Communication',
+                  'Brand Identity & Branding',
+                  'UI/UX Design',
+                  'Presentation & PowerPoint Design',
+                  'Packaging Design',
+                  'Print Design',
+                  'Social Media Design',
+                  'Infographics & Data Visualization',
+                  'Editorial & Report Layout',
+                  'Corporate & Investor Pitch Decks',
+                  'AI-Assisted Creative Workflows',
+                ]),
+                toolsJson: JSON.stringify([
+                  'Adobe Photoshop',
+                  'Adobe Illustrator',
+                  'Adobe InDesign',
+                  'Adobe XD',
+                  'Adobe Premiere Pro',
+                  'Figma',
+                  'Microsoft PowerPoint',
+                  'Microsoft Word',
+                  'Microsoft Excel',
+                ]),
+                preferredLocationsJson: JSON.stringify(DEFAULT_PREFERRED_LOCATIONS),
+                workModesJson: JSON.stringify(['Hybrid', 'Remote', 'On-site']),
+                salaryExpectation: 'Open to discussion (update in Settings)',
+                resumeVersionsJson: JSON.stringify([
+                  {
+                    id: 'editorial-pdf',
+                    name: 'Editorial Board Resume PDF (Pratik_Hajgude_Resume.pdf)',
+                    focus: 'Creative Designer, Brand Identity, Visual Design & Studio Portfolios',
+                    fileRef: '/Pratik_Hajgude_Resume.pdf',
+                  },
+                  {
+                    id: 'ats-general',
+                    name: 'ATS Plain-Text Standard Resume',
+                    focus: 'Corporate portals, LinkedIn/Naukri Easy Apply & Multi-disciplinary Graphic Design',
+                    fileRef: 'PRARTS ATS Plain-Text Version',
+                  },
+                  {
+                    id: 'uiux-focus',
+                    name: 'UI/UX & Digital Product Portfolio Resume',
+                    focus: 'UI/UX Designer, Web & Mobile Interfaces (Trendcast, TrioXeon, Fresh Farm, Ashra Filter)',
+                    fileRef: 'PRARTS Portfolio + ATS UI/UX Emphasis',
+                  },
+                  {
+                    id: 'presentation-focus',
+                    name: 'Presentation & Executive Communication Resume',
+                    focus: 'Presentation Designer, PowerPoint Designer, Consulting Decks & Research Reports (ICR, SkyQuest, Quince)',
+                    fileRef: 'PRARTS Portfolio + Executive Deck Emphasis',
+                  },
+                ]),
+                experienceSummary: [
+                  'Creative Designer | Chittlesoft Solutions, Pune | Mar 2025 - Present: Deliver corporate slide decks, analytical reports, marketing graphics, and brand-aligned UI/UX touchpoints; integrate AI-assisted creative workflows.',
+                  'Graphics Team Lead | SkyQuest, Ahmedabad | Aug 2024 - Feb 2025: Oversaw visual quality and brand consistency across syndicated publications, client decks, and digital product UI.',
+                  'Graphics Team Lead | Quince Market Insights, Pune | Aug 2021 - Jul 2024: Standardized report templates, executive slide systems, brand assets, custom illustrations, and user-centered digital interfaces.',
+                  'Senior Graphics Designer | Market Research Future, Pune | Feb 2021 - Jul 2021: Partnered with analysts and marketing specialists on rapid-turnaround data charts, sales decks, and PDF reports.',
+                  'Senior Graphics Designer | Contrive Datum Insights, Pune | Jan 2020 - Dec 2020: Created modular B2B PowerPoint templates and executive infographics engineered for clear insight scanning.',
+                  'Senior Graphics Designer | Databridge Market Research, Pune | Mar 2018 - Dec 2019: Designed bespoke editorial illustrations, print collateral, and digital campaign visuals.',
+                  'Graphics Designer | Allied Analytics LLP, Pune | Oct 2016 - Feb 2018: Built analytical data charts, formatted long-form research reports, and assembled client presentation slides.',
+                ].join('\n'),
+                educationSummary: [
+                  'User Experience Design (UX Design) | LearnVern Pvt Ltd | Jan 2025 - Mar 2025',
+                  'B.A. 3rd Year (Appeared) | Tilak University, Pune | 2016',
+                  'Graphics & Web Design | Arena Multimedia, Pune | 2014 - 2015',
+                  'H.S.C. (Higher Secondary Certificate) | Pune Board | 2011 - 2012',
+                  'S.S.C. (Secondary School Certificate) | Pune Board | 2009 - 2010',
+                  'Drawing Examination (B Grade) | Maharashtra State Board | 2009',
+                ].join('\n'),
+                updatedAt: ts,
+              })
+              .onConflictDoNothing();
+          }
+
+          const existingSettings = await tx
+            .select({ id: integrationSettings.id })
+            .from(integrationSettings)
+            .where(eq(integrationSettings.id, 1))
+            .limit(1);
+
+          if (existingSettings.length === 0) {
+            const nextRunIso = new Date(Date.now() + DEFAULT_SCHEDULER_INTERVAL_MINUTES * 60 * 1000).toISOString();
+            await tx
+              .insert(integrationSettings)
+              .values({
+                id: 1,
+                minMatchScoreNotify: DEFAULT_HIGH_MATCH_THRESHOLD,
+                whatsappOptIn: 0,
+                whatsappRecipientPhone: '+919561843630',
+                whatsappTemplateNewMatch: 'prarts_new_job_match',
+                whatsappTemplateApproval: 'prarts_job_approval_needed',
+                whatsappTemplatePrep: 'prarts_application_ready',
+                whatsappTemplateStatus: 'prarts_application_status',
+                whatsappTemplateLang: 'en',
+                scheduleEnabled: 1,
+                scheduleIntervalMinutes: DEFAULT_SCHEDULER_INTERVAL_MINUTES,
+                lastScheduledRunAt: '',
+                nextScheduledRunAt: nextRunIso,
+                updatedAt: ts,
+              })
+              .onConflictDoNothing();
+          }
+
+          const [{ value: sourceCount }] = await tx.select({ value: count() }).from(discoverySources);
+          if (Number(sourceCount) === 0) {
+            await tx.insert(discoverySources).values([
+              {
+                name: 'Priority 1: LinkedIn Job Alert Emails',
+                sourceType: 'email_alert_webhook',
+                sourcePlatform: 'LinkedIn',
+                endpointUrl: '/api/job-assistant/ingest/email-alert-webhook',
+                configJson: JSON.stringify({
+                  priority: 1,
+                  notes: 'Receives genuine forwarded LinkedIn Job Alert emails via authenticated webhook or dashboard import.',
+                }),
+                enabled: 1,
+                createdAt: ts,
+              },
+              {
+                name: 'Priority 2: Naukri.com Job Alert Emails',
+                sourceType: 'email_alert_webhook',
+                sourcePlatform: 'Naukri',
+                endpointUrl: '/api/job-assistant/ingest/email-alert-webhook',
+                configJson: JSON.stringify({
+                  priority: 2,
+                  notes: 'Receives genuine forwarded Naukri.com Job Alert emails via authenticated webhook or dashboard import.',
+                }),
+                enabled: 1,
+                createdAt: ts,
+              },
+              {
+                name: 'Priority 4: Remotive Design Jobs (Public API)',
+                sourceType: 'remotive_api',
+                sourcePlatform: 'Public Feeds',
+                endpointUrl: 'https://remotive.com/api/remote-jobs?category=design&limit=25',
+                configJson: JSON.stringify({ priority: 4, category: 'design', limit: 25 }),
+                enabled: 1,
+                createdAt: ts,
+              },
+              {
+                name: 'Priority 4: Arbeitnow Design & Creative Feed (Public API)',
+                sourceType: 'arbeitnow_api',
+                sourcePlatform: 'Public Feeds',
+                endpointUrl: 'https://www.arbeitnow.com/api/job-board-api',
+                configJson: JSON.stringify({
+                  priority: 4,
+                  filterKeywords: ['design', 'ui', 'ux', 'graphic', 'visual', 'brand', 'presentation', 'powerpoint'],
+                }),
+                enabled: 1,
+                createdAt: ts,
+              },
+            ]);
+          }
+
+          // Non-destructive, idempotent import from legacy SQLite file if present on disk
+          await importFromSqliteIfPresent(tx);
+        });
+      } catch (error) {
+        initPromise = null;
+        console.error('Database initialization failed:', error);
+        throw new Error('Database initialization failed. Please try again later.', { cause: error });
+      }
+    })();
+  }
+  return initPromise;
 }
 
-const existingSettings = db.prepare('SELECT id FROM integration_settings WHERE id = 1').get();
-if (!existingSettings) {
-  db.prepare(`
-    INSERT INTO integration_settings (
-      id, min_match_score_notify, whatsapp_opt_in, whatsapp_recipient_phone,
-      whatsapp_template_new_match, whatsapp_template_approval, whatsapp_template_prep,
-      whatsapp_template_status, whatsapp_template_lang, schedule_enabled,
-      schedule_interval_minutes, last_scheduled_run_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    1,
-    80,
-    0,
-    '+919561843630',
-    'prarts_new_job_match',
-    'prarts_job_approval_needed',
-    'prarts_application_ready',
-    'prarts_application_status',
-    'en',
-    0,
-    60,
-    '',
-    nowIso(),
-  );
-}
-
-// Seed default permitted public feeds if no sources exist yet (never scrapes LinkedIn/Naukri)
-const sourceCount = db.prepare('SELECT COUNT(*) AS cnt FROM discovery_sources').get() as { cnt: number };
-if (sourceCount.cnt === 0) {
-  const ts = nowIso();
-  const insertSource = db.prepare(`
-    INSERT INTO discovery_sources (name, source_type, source_platform, endpoint_url, config_json, enabled, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
-  insertSource.run(
-    'Remotive Design Jobs (Public API)',
-    'remotive_api',
-    'Public Feed / API',
-    'https://remotive.com/api/remote-jobs?category=design&limit=25',
-    JSON.stringify({ category: 'design', limit: 25 }),
-    1,
-    ts,
-  );
-  insertSource.run(
-    'Arbeitnow Design & Creative Feed (Public API)',
-    'arbeitnow_api',
-    'Public Feed / API',
-    'https://www.arbeitnow.com/api/job-board-api',
-    JSON.stringify({ filterKeywords: ['design', 'ui', 'ux', 'graphic', 'visual', 'brand', 'presentation'] }),
-    1,
-    ts,
-  );
-  insertSource.run(
-    'LinkedIn Job Alert Email Ingestion',
-    'email_alert_webhook',
-    'LinkedIn Alert',
-    '/api/job-assistant/ingest/email-alert',
-    JSON.stringify({ notes: 'Receives forwarded LinkedIn Job Alert emails via webhook or pasted email text in Settings.' }),
-    1,
-    ts,
-  );
-  insertSource.run(
-    'Naukri Job Alert Email Ingestion',
-    'email_alert_webhook',
-    'Naukri Alert',
-    '/api/job-assistant/ingest/email-alert',
-    JSON.stringify({ notes: 'Receives forwarded Naukri Job Alert emails via webhook or pasted email text in Settings.' }),
-    1,
-    ts,
-  );
-}
-
-export function getProfile(): ProfileRecord {
-  const row = db.prepare('SELECT * FROM profile WHERE id = 1').get() as Record<string, unknown>;
-  return {
-    full_name: String(row.full_name),
-    headline: String(row.headline),
-    email: String(row.email),
-    phone: String(row.phone),
-    location: String(row.location),
-    portfolio_url: String(row.portfolio_url),
-    linkedin_url: String(row.linkedin_url),
-    behance_url: String(row.behance_url),
-    years_experience: Number(row.years_experience),
-    target_roles: safeJsonArray(String(row.target_roles_json)),
-    skills: safeJsonArray(String(row.skills_json)),
-    tools: safeJsonArray(String(row.tools_json)),
-    preferred_locations: safeJsonArray(String(row.preferred_locations_json)),
-    work_modes: safeJsonArray(String(row.work_modes_json)),
-    salary_expectation: String(row.salary_expectation),
-    resume_versions: safeJsonValue(String(row.resume_versions_json), []),
-    experience_summary: String(row.experience_summary),
-    education_summary: String(row.education_summary),
-    updated_at: String(row.updated_at),
-  };
+export async function getProfile(): Promise<ProfileRecord> {
+  await ensureInitialized();
+  try {
+    const rows = await drizzleDb.select().from(profile).where(eq(profile.id, 1)).limit(1);
+    const row = rows[0];
+    if (!row) {
+      throw new Error('Owner profile record not found.');
+    }
+    return {
+      full_name: row.fullName,
+      headline: row.headline,
+      email: row.email,
+      phone: row.phone,
+      location: row.location,
+      portfolio_url: row.portfolioUrl,
+      linkedin_url: row.linkedinUrl,
+      behance_url: row.behanceUrl,
+      years_experience: Number(row.yearsExperience),
+      target_roles: safeJsonArray(row.targetRolesJson),
+      skills: safeJsonArray(row.skillsJson),
+      tools: safeJsonArray(row.toolsJson),
+      preferred_locations: safeJsonArray(row.preferredLocationsJson),
+      work_modes: safeJsonArray(row.workModesJson),
+      salary_expectation: row.salaryExpectation,
+      resume_versions: safeJsonValue(row.resumeVersionsJson, []),
+      experience_summary: row.experienceSummary,
+      education_summary: row.educationSummary,
+      updated_at: row.updatedAt,
+    };
+  } catch (error) {
+    console.error('Failed to read profile from database:', error);
+    throw new Error('Database query failed. Please try again later.', { cause: error });
+  }
 }
 
 export function safeJsonArray(raw: string): string[] {
@@ -400,3 +344,38 @@ export function safeJsonValue<T>(raw: string, fallback: T): T {
     return fallback;
   }
 }
+
+export async function recordAuditLog(params: {
+  eventType: string;
+  jobId?: number | null;
+  applicationId?: number | null;
+  actor?: 'system' | 'owner' | 'webhook' | 'scheduler';
+  summary: string;
+  details?: Record<string, unknown>;
+}): Promise<void> {
+  try {
+    await drizzleDb.insert(auditLogs).values({
+      eventType: params.eventType,
+      jobId: params.jobId ?? null,
+      applicationId: params.applicationId ?? null,
+      actor: params.actor || 'system',
+      summary: params.summary.slice(0, 500),
+      detailsJson: JSON.stringify(params.details || {}).slice(0, 4000),
+      createdAt: nowIso(),
+    });
+  } catch (error) {
+    console.error('Non-blocking audit log write failed:', error);
+  }
+}
+
+export {
+  applications,
+  auditLogs,
+  authConfig,
+  discoverySources,
+  integrationSettings,
+  jobs,
+  notificationLogs,
+  profile,
+  schedulerLogs,
+};

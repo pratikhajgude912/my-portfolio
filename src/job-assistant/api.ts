@@ -1,3 +1,5 @@
+import { getCurrentIdToken } from '../lib/firebase.ts';
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -16,8 +18,9 @@ export async function apiRequest<T>(
   } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
-  if (options.token) {
-    headers.Authorization = `Bearer ${options.token}`;
+  const freshToken = (await getCurrentIdToken()) || options.token || null;
+  if (freshToken) {
+    headers.Authorization = `Bearer ${freshToken}`;
   }
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -42,7 +45,7 @@ export async function apiRequest<T>(
   }
 
   if (!resp.ok) {
-    throw new ApiError(resp.status, String(data.error || data.errorDetail || `Request failed (${resp.status})`));
+    throw new ApiError(resp.status, String(data['error'] || data['errorDetail'] || `Request failed (${resp.status})`));
   }
 
   return data as T;
@@ -61,4 +64,3 @@ export function safeExternalUrl(rawUrl: string | undefined | null): string {
     return '#';
   }
 }
-

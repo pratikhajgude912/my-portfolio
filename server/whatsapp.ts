@@ -1,4 +1,5 @@
-import { db } from './db.ts';
+import { eq } from 'drizzle-orm';
+import { db, ensureInitialized, integrationSettings, notificationLogs, recordAuditLog } from './db.ts';
 
 export interface WhatsAppEnvStatus {
   accessTokenConfigured: boolean;
@@ -7,8 +8,10 @@ export interface WhatsAppEnvStatus {
 }
 
 export function getWhatsAppEnvStatus(): WhatsAppEnvStatus {
-  const tokenOk = Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_ACCESS_TOKEN.trim().length > 0);
-  const phoneIdOk = Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_PHONE_NUMBER_ID.trim().length > 0);
+  const tokenOk = Boolean(process.env['WHATSAPP_ACCESS_TOKEN'] && process.env['WHATSAPP_ACCESS_TOKEN'].trim().length > 0);
+  const phoneIdOk = Boolean(
+    process.env['WHATSAPP_PHONE_NUMBER_ID'] && process.env['WHATSAPP_PHONE_NUMBER_ID'].trim().length > 0,
+  );
   return {
     accessTokenConfigured: tokenOk,
     phoneNumberIdConfigured: phoneIdOk,
@@ -35,19 +38,40 @@ export interface WhatsAppSendResult {
 }
 
 export async function sendWhatsAppNotification(params: WhatsAppSendParams): Promise<WhatsAppSendResult> {
-  const settings = db.prepare('SELECT * FROM integration_settings WHERE id = 1').get() as Record<string, unknown>;
-  const optIn = Number(settings.whatsapp_opt_in) === 1;
-  const recipient = normalizeWhatsAppNumber(String(settings.whatsapp_recipient_phone || ''));
-  const lang = String(settings.whatsapp_template_lang || 'en') || 'en';
+  await ensureInitialized();
+  const settingsRows = await db
+    .select()
+    .from(integrationSettings)
+    .where(eq(integrationSettings.id, 1))
+    .limit(1);
+  const settings = settingsRows[0];
+  const optIn = settings ? Number(settings.whatsappOptIn) === 1 : false;
+  const recipient = normalizeWhatsAppNumber(settings?.whatsappRecipientPhone || '');
+  const lang = settings?.whatsappTemplateLang || 'en';
   const envStatus = getWhatsAppEnvStatus();
   const createdAt = new Date().toISOString();
 
+  const logNotif = async (status: string, providerMessageId: string, errorDetail: string) => {
+    try {
+      await db.insert(notificationLogs).values({
+        jobId: params.jobId ?? null,
+        eventType: params.eventType,
+        recipientPhone: recipient,
+        templateName: params.templateName,
+        messagePreview: params.messagePreview,
+        status,
+        providerMessageId,
+        errorDetail,
+        createdAt,
+      });
+    } catch (error) {
+      console.error('Failed to record WhatsApp notification log:', error);
+    }
+  };
+
   if (!optIn) {
     const msg = 'Consent-based WhatsApp notifications are disabled in Settings.';
-    db.prepare(`
-      INSERT INTO notification_logs (job_id, event_type, recipient_phone, template_name, message_preview, status, provider_message_id, error_detail, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(params.jobId ?? null, params.eventType, recipient, params.templateName, params.messagePreview, 'pending_opt_in', '', msg, createdAt);
+    await logNotif('pending_opt_in', '', msg);
     return { status: 'pending_opt_in', providerMessageId: '', errorDetail: msg };
   }
 
@@ -59,24 +83,18 @@ export async function sendWhatsAppNotification(params: WhatsAppSendParams): Prom
       .filter(Boolean)
       .join(', ');
     const msg = `Missing server environment credentials: ${missing}.`;
-    db.prepare(`
-      INSERT INTO notification_logs (job_id, event_type, recipient_phone, template_name, message_preview, status, provider_message_id, error_detail, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(params.jobId ?? null, params.eventType, recipient, params.templateName, params.messagePreview, 'skipped_unconfigured', '', msg, createdAt);
+    await logNotif('skipped_unconfigured', '', msg);
     return { status: 'skipped_unconfigured', providerMessageId: '', errorDetail: msg };
   }
 
   if (!recipient || recipient.length < 10) {
     const msg = 'Recipient WhatsApp phone number (E.164 digits with country code) is missing or invalid.';
-    db.prepare(`
-      INSERT INTO notification_logs (job_id, event_type, recipient_phone, template_name, message_preview, status, provider_message_id, error_detail, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(params.jobId ?? null, params.eventType, recipient, params.templateName, params.messagePreview, 'failed', '', msg, createdAt);
+    await logNotif('failed', '', msg);
     return { status: 'failed', providerMessageId: '', errorDetail: msg };
   }
 
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN!.trim();
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID!.trim();
+  const accessToken = process.env['WHATSAPP_ACCESS_TOKEN']!.trim();
+  const phoneNumberId = process.env['WHATSAPP_PHONE_NUMBER_ID']!.trim();
   const templateName = params.templateName.trim();
 
   const payload = {
@@ -102,42 +120,55 @@ export async function sendWhatsAppNotification(params: WhatsAppSendParams): Prom
     },
   };
 
-  try {
-    const resp = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
+  let lastErrText = 'WhatsApp API call failed';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const resp = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000),
+      });
 
-    const data = (await resp.json()) as {
-      messages?: Array<{ id?: string }>;
-      error?: { message?: string; code?: number };
-    };
+      const data = (await resp.json()) as {
+        messages?: Array<{ id?: string }>;
+        error?: { message?: string; code?: number };
+      };
 
-    if (!resp.ok) {
-      const errText = data?.error?.message || `WhatsApp Cloud API returned HTTP ${resp.status}`;
-      db.prepare(`
-        INSERT INTO notification_logs (job_id, event_type, recipient_phone, template_name, message_preview, status, provider_message_id, error_detail, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(params.jobId ?? null, params.eventType, recipient, templateName, params.messagePreview, 'failed', '', errText, createdAt);
-      return { status: 'failed', providerMessageId: '', errorDetail: errText };
+      if (resp.ok) {
+        const messageId = data?.messages?.[0]?.id || '';
+        await logNotif('sent', messageId, '');
+        await recordAuditLog({
+          eventType: 'whatsapp_notification',
+          jobId: params.jobId ?? null,
+          actor: 'system',
+          summary: `Sent WhatsApp notification (${params.eventType}) via template ${templateName}.`,
+          details: { providerMessageId: messageId },
+        });
+        return { status: 'sent', providerMessageId: messageId, errorDetail: '' };
+      }
+
+      lastErrText = data?.error?.message || `WhatsApp Cloud API returned HTTP ${resp.status}`;
+      const isTransient = resp.status === 429 || resp.status >= 500;
+      if (!isTransient || attempt === 3) {
+        break;
+      }
+    } catch (err) {
+      lastErrText = err instanceof Error ? err.message : 'Network error calling WhatsApp Cloud API';
+      if (attempt === 3) break;
     }
-
-    const messageId = data?.messages?.[0]?.id || '';
-    db.prepare(`
-      INSERT INTO notification_logs (job_id, event_type, recipient_phone, template_name, message_preview, status, provider_message_id, error_detail, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(params.jobId ?? null, params.eventType, recipient, templateName, params.messagePreview, 'sent', messageId, '', createdAt);
-    return { status: 'sent', providerMessageId: messageId, errorDetail: '' };
-  } catch (err) {
-    const errText = err instanceof Error ? err.message : 'Network error calling WhatsApp Cloud API';
-    db.prepare(`
-      INSERT INTO notification_logs (job_id, event_type, recipient_phone, template_name, message_preview, status, provider_message_id, error_detail, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(params.jobId ?? null, params.eventType, recipient, templateName, params.messagePreview, 'failed', '', errText, createdAt);
-    return { status: 'failed', providerMessageId: '', errorDetail: errText };
+    await new Promise((r) => setTimeout(r, 700 * attempt));
   }
+
+  await logNotif('failed', '', lastErrText);
+  await recordAuditLog({
+    eventType: 'whatsapp_notification',
+    jobId: params.jobId ?? null,
+    actor: 'system',
+    summary: `WhatsApp notification failed (${params.eventType}): ${lastErrText}`,
+  });
+  return { status: 'failed', providerMessageId: '', errorDetail: lastErrText };
 }

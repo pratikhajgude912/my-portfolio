@@ -1,8 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Copy, ExternalLink, Sparkles, Save } from 'lucide-react';
+import { CheckCircle2, Copy, ExternalLink, Sparkles, Save, ClipboardCheck } from 'lucide-react';
 import { apiRequest, safeExternalUrl } from '../api.ts';
 import { StatusText } from '../components/StatusBadge.tsx';
-import type { ApplicationItem, JobStatus, ProfileData } from '../types.ts';
+import type {
+  ApplicationItem,
+  JobStatus,
+  MissingInfoItem,
+  PreparedFormField,
+  ProfileData,
+} from '../types.ts';
 
 interface ApplicationsViewProps {
   token: string;
@@ -23,20 +29,35 @@ export function ApplicationsView({
   onNotify,
   onUnauthorized,
 }: ApplicationsViewProps) {
+  const [viewFilter, setViewFilter] = useState<'active' | 'rejected' | 'all'>('active');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [resumeVersion, setResumeVersion] = useState('');
   const [coverLetter, setCoverLetter] = useState('');
   const [notes, setNotes] = useState('');
   const [status, setStatus] = useState<JobStatus>('Approved');
   const [screeningQa, setScreeningQa] = useState<Array<{ question: string; answer: string }>>([]);
+  const [preparedFields, setPreparedFields] = useState<PreparedFormField[]>([]);
+  const [missingInfo, setMissingInfo] = useState<MissingInfoItem[]>([]);
   const [customQuestionsInput, setCustomQuestionsInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const visibleApplications = useMemo(() => {
+    return applications.filter((app) => {
+      if (viewFilter === 'active') {
+        return ['Approved', 'Submitted', 'Interview'].includes(app.status);
+      }
+      if (viewFilter === 'rejected') {
+        return ['Rejected', 'Withdrawn'].includes(app.status);
+      }
+      return true;
+    });
+  }, [applications, viewFilter]);
 
   const selectedApp = useMemo(() => {
-    if (applications.length === 0) return null;
-    return applications.find((a) => a.id === selectedId) || applications[0];
-  }, [applications, selectedId]);
+    if (visibleApplications.length === 0) return null;
+    return visibleApplications.find((a) => a.id === selectedId) || visibleApplications[0];
+  }, [visibleApplications, selectedId]);
 
   useEffect(() => {
     if (!selectedApp) return;
@@ -45,7 +66,20 @@ export function ApplicationsView({
     setNotes(selectedApp.notes || '');
     setStatus(selectedApp.status);
     setScreeningQa(selectedApp.screening_qa || []);
+    setPreparedFields(selectedApp.prepared_fields || []);
+    setMissingInfo(selectedApp.missing_info || []);
   }, [selectedApp, profile]);
+
+  async function copyText(key: string, text: string) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      onNotify('Clipboard copy was blocked by the browser.', true);
+    }
+  }
 
   async function handleSaveEdits() {
     if (!selectedApp) return;
@@ -58,6 +92,8 @@ export function ApplicationsView({
           resume_version: resumeVersion,
           cover_letter: coverLetter,
           screening_qa: screeningQa,
+          prepared_fields: preparedFields,
+          missing_info: missingInfo,
           notes,
           status,
         },
@@ -88,7 +124,7 @@ export function ApplicationsView({
       });
       await onRefresh();
       setCustomQuestionsInput('');
-      onNotify('Prepared tailored cover letter, resume recommendation, and screening answers.');
+      onNotify('Prepared tailored cover letter, resume recommendation, and assisted form fields.');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Application preparation failed.', true);
     } finally {
@@ -119,33 +155,43 @@ export function ApplicationsView({
     }
   }
 
-  async function handleCopyCoverLetter() {
-    if (!coverLetter) return;
-    try {
-      await navigator.clipboard.writeText(coverLetter);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      onNotify('Clipboard copy was blocked by the browser.', true);
-    }
-  }
-
   return (
     <div className="space-y-6">
-      <div className="pb-4 border-b border-[#23252A]">
-        <h2 className="text-lg font-semibold text-white">Applications Tracker &amp; Preparation</h2>
-        <p className="text-xs text-[#A1A1AA] mt-0.5">
-          Approval-only preparation. Review recommended resume, cover letter, and screening answers, open the official portal to submit, then confirm submission.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#23252A]">
+        <div>
+          <h2 className="text-lg font-semibold text-white">Applications Tracker &amp; Assisted Form Fill</h2>
+          <p className="text-xs text-[#A1A1AA] mt-0.5">
+            Approval-only preparation. Copy verified fields, tailored cover letter, and screening answers onto the official portal, then confirm manual submission.
+          </p>
+        </div>
+        <select
+          aria-label="Application list filter"
+          value={viewFilter}
+          onChange={(e) => {
+            setViewFilter(e.target.value as 'active' | 'rejected' | 'all');
+            setSelectedId(null);
+          }}
+          className="rounded-lg bg-[#111215] border border-[#23252A] px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-[#E24A1A]"
+        >
+          <option value="active">Approved &amp; Submitted</option>
+          <option value="rejected">Rejected / Withdrawn</option>
+          <option value="all">All Records (incl. Drafts)</option>
+        </select>
       </div>
 
       {loading && applications.length === 0 ? (
         <div className="h-64 rounded-xl bg-[#111215] border border-[#23252A] animate-pulse" />
-      ) : applications.length === 0 ? (
+      ) : visibleApplications.length === 0 ? (
         <div className="bg-[#111215] border border-[#23252A] rounded-xl p-10 text-center">
-          <p className="text-sm font-medium text-white">No approved applications yet.</p>
+          <p className="text-sm font-medium text-white">
+            {viewFilter === 'rejected'
+              ? 'No rejected or withdrawn applications.'
+              : 'No approved applications ready yet.'}
+          </p>
           <p className="text-xs text-[#A1A1AA] mt-1">
-            Approve a job from Matched Jobs or Pending Approvals to prepare your cover letter and resume recommendation.
+            {viewFilter === 'rejected'
+              ? 'Rejected jobs remain preserved here with their full audit history.'
+              : 'Review pre-drafted high-match jobs in Pending Approvals and approve them to unlock manual submission.'}
           </p>
         </div>
       ) : (
@@ -165,7 +211,7 @@ export function ApplicationsView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1D1F24]">
-                {applications.map((app) => {
+                {visibleApplications.map((app) => {
                   const active = selectedApp?.id === app.id;
                   return (
                     <tr
@@ -191,7 +237,7 @@ export function ApplicationsView({
             </table>
           </div>
 
-          {/* Preparation & Review Workspace */}
+          {/* Preparation, Assisted Form-Fill & Review Workspace */}
           {selectedApp && (
             <div className="bg-[#111215] border border-[#23252A] rounded-xl p-6 space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#23252A]">
@@ -216,7 +262,7 @@ export function ApplicationsView({
                     Apply on Official Page
                   </a>
 
-                  {!selectedApp.submitted_confirmed_at && (
+                  {!selectedApp.submitted_confirmed_at && selectedApp.approved_at && (
                     <button
                       type="button"
                       disabled={busy}
@@ -228,6 +274,94 @@ export function ApplicationsView({
                     </button>
                   )}
                 </div>
+              </div>
+
+              {/* Assisted Form-Fill Helper */}
+              <div className="rounded-xl bg-[#09090B] border border-[#23252A] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ClipboardCheck className="w-4 h-4 text-[#FFD985]" />
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
+                      Assisted Form-Fill Helper (Verified Fields)
+                    </h4>
+                  </div>
+                  <p className="text-[11px] text-[#A1A1AA]">
+                    Assisted copy only — review everything on the official portal and submit manually.
+                  </p>
+                </div>
+
+                {preparedFields.length === 0 ? (
+                  <p className="text-xs text-[#71717A]">
+                    No prepared form fields yet. Click Prepare Screening Answers or Regenerate to populate verified profile fields.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {preparedFields.map((field, idx) => (
+                      <div key={`${field.fieldName}-${idx}`} className="p-2.5 rounded-lg bg-[#111215] border border-[#1D1F24] space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-[#D4D4D8] truncate">{field.fieldName}</span>
+                          <button
+                            type="button"
+                            onClick={() => copyText(`field-${idx}`, field.fieldValue)}
+                            className="inline-flex items-center gap-1 text-[11px] text-[#FFD985] hover:underline shrink-0 cursor-pointer"
+                          >
+                            <Copy className="w-3 h-3" />
+                            {copiedKey === `field-${idx}` ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={field.fieldValue}
+                          onChange={(e) => {
+                            const next = [...preparedFields];
+                            next[idx] = { ...next[idx], fieldValue: e.target.value };
+                            setPreparedFields(next);
+                          }}
+                          className="w-full rounded bg-[#09090B] border border-[#23252A] px-2 py-1 text-xs text-white focus:outline-none focus:border-[#E24A1A]"
+                        />
+                        <p className="text-[10px] text-[#71717A] truncate">{field.sourceBasis}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {missingInfo.length > 0 && (
+                  <div className="pt-2 border-t border-[#1D1F24] space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                      Portal Questions / Missing Info Notes
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {missingInfo.map((m, idx) => (
+                        <div key={`${m.fieldKey}-${idx}`} className="p-2.5 rounded-lg bg-[#111215] border border-[#23252A] space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-zinc-200">{m.question}</span>
+                            {m.ownerResponse && (
+                              <button
+                                type="button"
+                                onClick={() => copyText(`missing-${idx}`, m.ownerResponse || '')}
+                                className="inline-flex items-center gap-1 text-[11px] text-[#FFD985] hover:underline shrink-0 cursor-pointer"
+                              >
+                                <Copy className="w-3 h-3" />
+                                {copiedKey === `missing-${idx}` ? 'Copied' : 'Copy'}
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={m.ownerResponse || ''}
+                            onChange={(e) => {
+                              const next = [...missingInfo];
+                              next[idx] = { ...next[idx], ownerResponse: e.target.value };
+                              setMissingInfo(next);
+                            }}
+                            placeholder="Enter verified value if requested on portal..."
+                            className="w-full rounded bg-[#09090B] border border-[#23252A] px-2 py-1 text-xs text-white focus:outline-none focus:border-[#E24A1A]"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -273,11 +407,11 @@ export function ApplicationsView({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={handleCopyCoverLetter}
+                          onClick={() => copyText('cover-letter', coverLetter)}
                           className="inline-flex items-center gap-1 text-xs text-[#A1A1AA] hover:text-white cursor-pointer"
                         >
                           <Copy className="w-3 h-3" />
-                          {copied ? 'Copied' : 'Copy'}
+                          {copiedKey === 'cover-letter' ? 'Copied' : 'Copy'}
                         </button>
                         <button
                           type="button"
@@ -346,7 +480,17 @@ export function ApplicationsView({
                     ) : (
                       screeningQa.map((qa, idx) => (
                         <div key={idx} className="space-y-1.5">
-                          <p className="text-xs font-medium text-zinc-200">{qa.question}</p>
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-xs font-medium text-zinc-200">{qa.question}</p>
+                            <button
+                              type="button"
+                              onClick={() => copyText(`qa-${idx}`, qa.answer)}
+                              className="inline-flex items-center gap-1 text-[11px] text-[#FFD985] hover:underline shrink-0 cursor-pointer"
+                            >
+                              <Copy className="w-3 h-3" />
+                              {copiedKey === `qa-${idx}` ? 'Copied' : 'Copy'}
+                            </button>
+                          </div>
                           <textarea
                             rows={3}
                             value={qa.answer}
@@ -368,7 +512,9 @@ export function ApplicationsView({
                 <p className="text-xs text-[#71717A]">
                   {selectedApp.submitted_confirmed_at
                     ? `Confirmed submitted on ${selectedApp.submitted_confirmed_at.slice(0, 10)}`
-                    : 'Status stays Approved until you manually apply and confirm submission.'}
+                    : selectedApp.rejected_at
+                      ? `Rejected on ${selectedApp.rejected_at.slice(0, 10)}`
+                      : 'Status stays Approved until you manually apply and confirm submission.'}
                 </p>
                 <button
                   type="button"

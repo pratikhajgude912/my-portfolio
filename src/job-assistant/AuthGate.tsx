@@ -1,49 +1,30 @@
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, KeyRound } from 'lucide-react';
+import { Lock, ShieldCheck, LogIn } from 'lucide-react';
+import { logOut, signInWithGoogle } from '../lib/firebase.ts';
 import { apiRequest } from './api.ts';
-import type { AuthStatus } from './types.ts';
 
 interface AuthGateProps {
-  authStatus: AuthStatus;
-  onAuthenticated: (token: string) => void;
+  initialError?: string;
+  onAuthenticated: (token: string, email: string) => void;
 }
 
-export function AuthGate({ authStatus, onAuthenticated }: AuthGateProps) {
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+export function AuthGate({ initialError = '', onAuthenticated }: AuthGateProps) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleGoogleSignIn() {
     setError('');
-
-    if (authStatus.needsSetup) {
-      if (password.length < 8) {
-        setError('Please choose a password of at least 8 characters.');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setError('Passwords do not match.');
-        return;
-      }
-    } else if (!password) {
-      setError('Enter your dashboard password.');
-      return;
-    }
-
     setBusy(true);
     try {
-      const endpoint = authStatus.needsSetup ? '/auth/setup' : '/auth/login';
-      const data = await apiRequest<{ token: string }>(endpoint, {
-        method: 'POST',
-        body: { password },
+      const cred = await signInWithGoogle();
+      const idToken = await cred.user.getIdToken();
+      const session = await apiRequest<{ authenticated: boolean; email: string }>('/auth/session', {
+        token: idToken,
       });
-      setPassword('');
-      setConfirmPassword('');
-      onAuthenticated(data.token);
+      onAuthenticated(idToken, session.email || cred.user.email || '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      await logOut().catch(() => {});
+      setError(err instanceof Error ? err.message : 'Google authentication failed.');
     } finally {
       setBusy(false);
     }
@@ -55,75 +36,37 @@ export function AuthGate({ authStatus, onAuthenticated }: AuthGateProps) {
         <div className="flex items-center justify-between mb-6 pb-5 border-b border-[#23252A]">
           <div>
             <p className="text-xs font-medium tracking-wider uppercase text-[#A1A1AA]">PRARTS Private Workspace</p>
-            <h1 className="text-xl font-semibold text-white mt-1">
-              {authStatus.needsSetup ? 'Claim Owner Access' : 'AI Job Assistant'}
-            </h1>
+            <h1 className="text-xl font-semibold text-white mt-1">AI Job Assistant</h1>
           </div>
           <div className="w-10 h-10 rounded-lg bg-[#181A1F] border border-[#2A2D34] flex items-center justify-center text-[#FFD985]">
-            {authStatus.needsSetup ? <KeyRound className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+            <Lock className="w-5 h-5" />
           </div>
         </div>
 
         <p className="text-sm text-[#A1A1AA] leading-relaxed mb-6">
-          {authStatus.needsSetup
-            ? 'Set the private password for your PRARTS AI Job Application Assistant. This locks the dashboard for owner-only access.'
-            : 'Private dashboard for Pratik Hajgude. Enter your owner password to review matched jobs, pending approvals, and applications.'}
+          Private dashboard for Pratik Hajgude. Sign in with the verified PRARTS owner Google account to review matched jobs, pending approvals, and applications.
         </p>
 
-        {error && (
+        {(error || initialError) && (
           <div role="alert" className="mb-5 rounded-lg border border-red-900/60 bg-red-950/40 px-3.5 py-2.5 text-sm text-red-200">
-            {error}
+            {error || initialError}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="owner-pass" className="block text-xs font-medium text-[#D4D4D8] mb-1.5">
-              {authStatus.needsSetup ? 'Create Owner Password (min 8 chars)' : 'Owner Password'}
-            </label>
-            <input
-              id="owner-pass"
-              type="password"
-              autoComplete={authStatus.needsSetup ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg bg-[#09090B] border border-[#27272A] px-3.5 py-2.5 text-sm text-white placeholder:text-[#52525B] focus:outline-none focus:border-[#E24A1A]"
-              placeholder="Enter password"
-              required
-            />
-          </div>
-
-          {authStatus.needsSetup && (
-            <div>
-              <label htmlFor="owner-pass-confirm" className="block text-xs font-medium text-[#D4D4D8] mb-1.5">
-                Confirm Password
-              </label>
-              <input
-                id="owner-pass-confirm"
-                type="password"
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full rounded-lg bg-[#09090B] border border-[#27272A] px-3.5 py-2.5 text-sm text-white placeholder:text-[#52525B] focus:outline-none focus:border-[#E24A1A]"
-                placeholder="Re-enter password"
-                required
-              />
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-lg bg-[#E24A1A] hover:bg-[#c83f15] disabled:opacity-60 text-white text-sm font-medium py-2.5 px-4 transition-colors cursor-pointer"
-          >
-            {busy ? 'Verifying...' : authStatus.needsSetup ? 'Save Owner Password & Enter' : 'Unlock Dashboard'}
-          </button>
-        </form>
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          disabled={busy}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#E24A1A] hover:bg-[#c83f15] disabled:opacity-60 text-white text-sm font-medium py-2.5 px-4 transition-colors cursor-pointer"
+        >
+          <LogIn className="w-4 h-4" />
+          {busy ? 'Verifying Owner Access...' : 'Sign in with Google'}
+        </button>
 
         <div className="mt-6 pt-4 border-t border-[#23252A] flex items-center justify-between text-xs text-[#71717A]">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-[#A1A1AA]" />
-            Session kept in memory only
+            Owner-restricted Firebase Auth
           </span>
           <span>Approval-only workflow</span>
         </div>

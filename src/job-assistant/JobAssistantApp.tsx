@@ -10,12 +10,12 @@ import {
   Menu,
   X,
 } from 'lucide-react';
+import { logOut, subscribeAuthState } from '../lib/firebase.ts';
 import { apiRequest } from './api.ts';
 import { AuthGate } from './AuthGate.tsx';
 import { AddJobModal } from './components/AddJobModal.tsx';
 import type {
   ApplicationItem,
-  AuthStatus,
   DashboardSection,
   JobItem,
   OverviewResponse,
@@ -35,10 +35,26 @@ const NAV_ITEMS: Array<{ id: DashboardSection; label: string; icon: React.Compon
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
+const VALID_SECTIONS: DashboardSection[] = ['overview', 'matched', 'approvals', 'applications', 'saved', 'settings'];
+
+function getInitialQueryState(): { section: DashboardSection; jobId: number | null } {
+  if (typeof window === 'undefined') return { section: 'overview', jobId: null };
+  const params = new URLSearchParams(window.location.search);
+  const rawSection = params.get('section') as DashboardSection | null;
+  const rawJobId = Number(params.get('jobId'));
+  return {
+    section: rawSection && VALID_SECTIONS.includes(rawSection) ? rawSection : 'overview',
+    jobId: Number.isFinite(rawJobId) && rawJobId > 0 ? rawJobId : null,
+  };
+}
+
 export function JobAssistantApp() {
-  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
+  const initialQuery = getInitialQueryState();
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authError, setAuthError] = useState('');
   const [token, setToken] = useState<string | null>(null);
-  const [section, setSection] = useState<DashboardSection>('overview');
+  const [section, setSection] = useState<DashboardSection>(initialQuery.section);
+  const [deepLinkJobId, setDeepLinkJobId] = useState<number | null>(initialQuery.jobId);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
@@ -52,7 +68,11 @@ export function JobAssistantApp() {
 
   const handleUnauthorized = useCallback(() => {
     setToken(null);
-    setAuthStatus((prev) => (prev ? { ...prev, authenticated: false } : prev));
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    setToken(null);
+    await logOut().catch(() => {});
   }, []);
 
   const notify = useCallback((text: string, isError = false) => {
@@ -60,9 +80,35 @@ export function JobAssistantApp() {
   }, []);
 
   useEffect(() => {
-    apiRequest<AuthStatus>('/auth/status')
-      .then((res) => setAuthStatus(res))
-      .catch(() => setAuthStatus({ needsSetup: false, envPasswordActive: false, passwordConfigured: true, authenticated: false }));
+    let active = true;
+    const unsubscribe = subscribeAuthState(async (user) => {
+      if (!active) return;
+      if (!user) {
+        setToken(null);
+        setAuthChecking(false);
+        return;
+      }
+      try {
+        const idToken = await user.getIdToken();
+        await apiRequest<{ authenticated: boolean; email: string }>('/auth/session', {
+          token: idToken,
+        });
+        if (!active) return;
+        setAuthError('');
+        setToken(idToken);
+      } catch (err) {
+        if (!active) return;
+        setToken(null);
+        setAuthError(err instanceof Error ? err.message : 'Access denied.');
+        await logOut().catch(() => {});
+      } finally {
+        if (active) setAuthChecking(false);
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -110,7 +156,7 @@ export function JobAssistantApp() {
     }
   }
 
-  if (!authStatus) {
+  if (authChecking) {
     return (
       <div className="min-h-screen bg-[#09090B] flex items-center justify-center text-sm text-[#A1A1AA]">
         Loading private workspace...
@@ -121,10 +167,10 @@ export function JobAssistantApp() {
   if (!token) {
     return (
       <AuthGate
-        authStatus={authStatus}
+        initialError={authError}
         onAuthenticated={(newToken) => {
+          setAuthError('');
           setToken(newToken);
-          setAuthStatus((prev) => (prev ? { ...prev, needsSetup: false, authenticated: true } : prev));
         }}
       />
     );
@@ -179,7 +225,7 @@ export function JobAssistantApp() {
           </div>
           <button
             type="button"
-            onClick={() => setToken(null)}
+            onClick={handleSignOut}
             className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[#27272A] text-xs font-medium text-[#D4D4D8] hover:text-white hover:bg-[#16181D] cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -229,7 +275,7 @@ export function JobAssistantApp() {
             <div className="p-4 border-t border-[#23252A]">
               <button
                 type="button"
-                onClick={() => setToken(null)}
+                onClick={handleSignOut}
                 className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[#27272A] text-xs font-medium text-white"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -303,10 +349,16 @@ export function JobAssistantApp() {
               mode={section === 'approvals' ? 'approvals' : section === 'saved' ? 'saved' : 'matched'}
               token={token}
               jobs={jobs}
+              applications={applications}
+              profile={profile}
+              initialSelectedJobId={deepLinkJobId}
               loading={loading}
               onRefresh={loadAll}
               onOpenAddModal={() => setShowAddModal(true)}
-              onNavigate={setSection}
+              onNavigate={(sec) => {
+                setDeepLinkJobId(null);
+                setSection(sec);
+              }}
               onNotify={notify}
               onUnauthorized={handleUnauthorized}
             />

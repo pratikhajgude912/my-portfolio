@@ -32,7 +32,7 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
   const [sources, setSources] = useState<DiscoverySourceItem[]>([]);
   const [newSourceName, setNewSourceName] = useState('');
   const [newSourceType, setNewSourceType] = useState('greenhouse_api');
-  const [newSourcePlatform, setNewSourcePlatform] = useState('Company Career Page');
+  const [newSourcePlatform, setNewSourcePlatform] = useState('Company Careers');
   const [newSourceUrl, setNewSourceUrl] = useState('');
 
   // Settings & WhatsApp state
@@ -42,13 +42,11 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
     whatsapp: { accessTokenConfigured: boolean; phoneNumberIdConfigured: boolean; ready: boolean };
     emailWebhookConfigured: boolean;
     cronSecretConfigured: boolean;
-    envPasswordActive: boolean;
+    oidcSchedulerConfigured: boolean;
+    appUrlConfigured: boolean;
   } | null>(null);
   const [notifLogs, setNotifLogs] = useState<NotificationLogItem[]>([]);
-
-  // Password change
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
+  const [showAutomationSetup, setShowAutomationSetup] = useState(false);
 
   const [busy, setBusy] = useState(false);
 
@@ -62,7 +60,8 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
           whatsapp: { accessTokenConfigured: boolean; phoneNumberIdConfigured: boolean; ready: boolean };
           emailWebhookConfigured: boolean;
           cronSecretConfigured: boolean;
-          envPasswordActive: boolean;
+          oidcSchedulerConfigured: boolean;
+          appUrlConfigured: boolean;
         };
         notificationLogs: NotificationLogItem[];
       }>('/settings', { token, onUnauthorized }),
@@ -215,26 +214,6 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
     } catch (err) {
       await loadExtras();
       onNotify(err instanceof Error ? err.message : 'WhatsApp test send failed.', true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handlePasswordUpdate(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await apiRequest('/auth/password', {
-        method: 'POST',
-        token,
-        body: { currentPassword, newPassword },
-        onUnauthorized,
-      });
-      setCurrentPassword('');
-      setNewPassword('');
-      onNotify('Updated owner dashboard password.');
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Password update failed.', true);
     } finally {
       setBusy(false);
     }
@@ -480,28 +459,41 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
             <div className="p-3.5 rounded-lg bg-[#09090B] border border-[#1D1F24] space-y-1.5">
               <p className="font-medium text-zinc-200">Server Credential Status (Read-Only)</p>
               <p className="flex items-center gap-1.5 text-[#A1A1AA]">
-                {envStatus?.whatsapp.accessTokenConfigured ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                ) : (
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                )}
-                WHATSAPP_ACCESS_TOKEN: {envStatus?.whatsapp.accessTokenConfigured ? 'Configured' : 'Not set'}
-              </p>
-              <p className="flex items-center gap-1.5 text-[#A1A1AA]">
-                {envStatus?.whatsapp.phoneNumberIdConfigured ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                ) : (
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                )}
-                WHATSAPP_PHONE_NUMBER_ID: {envStatus?.whatsapp.phoneNumberIdConfigured ? 'Configured' : 'Not set'}
-              </p>
-              <p className="flex items-center gap-1.5 text-[#A1A1AA]">
                 {envStatus?.geminiConfigured ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                 ) : (
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
                 )}
                 GEMINI_API_KEY: {envStatus?.geminiConfigured ? 'Configured' : 'Not set'}
+              </p>
+              <p className="flex items-center gap-1.5 text-[#A1A1AA]">
+                {envStatus?.oidcSchedulerConfigured || envStatus?.cronSecretConfigured ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                Cloud Scheduler Auth (OIDC / Cron Secret):{' '}
+                {envStatus?.oidcSchedulerConfigured
+                  ? 'OIDC Configured'
+                  : envStatus?.cronSecretConfigured
+                    ? 'Secret Configured'
+                    : 'Not set'}
+              </p>
+              <p className="flex items-center gap-1.5 text-[#A1A1AA]">
+                {envStatus?.emailWebhookConfigured ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                JOB_ALERT_WEBHOOK_SECRET: {envStatus?.emailWebhookConfigured ? 'Configured' : 'Not set'}
+              </p>
+              <p className="flex items-center gap-1.5 text-[#A1A1AA]">
+                {envStatus?.whatsapp.ready ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                WhatsApp Cloud API Credentials: {envStatus?.whatsapp.ready ? 'Configured' : 'Not set'}
               </p>
             </div>
 
@@ -527,7 +519,7 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#D4D4D8] mb-1">Notify Min Match Score (%)</label>
+                  <label className="block text-xs text-[#D4D4D8] mb-1">Auto-Prep &amp; Notify Score (%)</label>
                   <input
                     type="number"
                     min={0}
@@ -589,28 +581,73 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#1D1F24] flex flex-wrap items-center gap-4 text-xs">
-            <label className="inline-flex items-center gap-2 text-white cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.schedule_enabled}
-                onChange={(e) => setSettings({ ...settings, schedule_enabled: e.target.checked })}
-                className="accent-[#E24A1A]"
-              />
-              Enable Background Scheduled Search
-            </label>
-            <div className="inline-flex items-center gap-2">
-              <span className="text-[#A1A1AA]">Every</span>
-              <input
-                type="number"
-                min={15}
-                max={1440}
-                value={settings.schedule_interval_minutes}
-                onChange={(e) => setSettings({ ...settings, schedule_interval_minutes: Number(e.target.value) })}
-                className="w-20 rounded-lg bg-[#09090B] border border-[#27272A] px-2.5 py-1.5 text-white font-mono tabular-nums"
-              />
-              <span className="text-[#A1A1AA]">minutes</span>
+          <div className="pt-3 border-t border-[#1D1F24] space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={settings.schedule_enabled}
+                    onChange={(e) => setSettings({ ...settings, schedule_enabled: e.target.checked })}
+                    className="accent-[#E24A1A]"
+                  />
+                  Cloud Scheduler Discovery Window (default 120 min / 2 hrs)
+                </label>
+                <div className="inline-flex items-center gap-2">
+                  <span className="text-[#A1A1AA]">Every</span>
+                  <input
+                    type="number"
+                    min={15}
+                    max={1440}
+                    value={settings.schedule_interval_minutes}
+                    onChange={(e) => setSettings({ ...settings, schedule_interval_minutes: Number(e.target.value) })}
+                    className="w-20 rounded-lg bg-[#09090B] border border-[#27272A] px-2.5 py-1.5 text-white font-mono tabular-nums"
+                  />
+                  <span className="text-[#A1A1AA]">minutes</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAutomationSetup((v) => !v)}
+                className="text-xs text-[#FFD985] hover:underline cursor-pointer"
+              >
+                {showAutomationSetup ? 'Hide Cloud Scheduler & Gmail Forwarding Guide' : 'Show Cloud Scheduler & Gmail Forwarding Guide'}
+              </button>
             </div>
+
+            {showAutomationSetup && (
+              <div className="rounded-lg bg-[#09090B] border border-[#23252A] p-4 space-y-3 text-xs text-[#D4D4D8]">
+                <div>
+                  <p className="font-semibold text-white">1. Google Cloud Scheduler (Every 2 Hours · Persistent)</p>
+                  <p className="text-[#A1A1AA] mt-0.5">
+                    Create a Cloud Scheduler HTTP job with schedule <span className="font-mono text-white">0 */2 * * *</span> targeting{' '}
+                    <span className="font-mono text-white">POST {'<YOUR_PUBLISHED_URL>'}/api/job-assistant/scheduler/cron</span> using Google Cloud Service Account OIDC authentication (matching <span className="font-mono">SCHEDULER_OIDC_EMAIL</span>) or header <span className="font-mono">x-cron-secret</span>.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-white">2. Zero-Password Gmail Alert Forwarding (LinkedIn &amp; Naukri)</p>
+                  <p className="text-[#A1A1AA] mt-0.5">
+                    Deploy this Google Apps Script in your Gmail account (15-minute time trigger) to forward genuine LinkedIn/Naukri alert emails automatically without storing platform passwords:
+                  </p>
+                  <pre className="mt-1.5 p-2.5 rounded bg-[#111215] border border-[#1D1F24] font-mono text-[11px] text-zinc-300 overflow-x-auto">{`function forwardJobAlerts() {
+  var q = 'is:unread (from:linkedin.com OR from:naukri.com) (subject:"job alert" OR subject:"jobs")';
+  var threads = GmailApp.search(q, 0, 10);
+  threads.forEach(function(t) {
+    t.getMessages().forEach(function(m) {
+      if (!m.isUnread()) return;
+      UrlFetchApp.fetch('<YOUR_PUBLISHED_URL>/api/job-assistant/ingest/email-alert-webhook', {
+        method: 'post',
+        contentType: 'application/json',
+        headers: { 'x-webhook-secret': '<JOB_ALERT_WEBHOOK_SECRET>' },
+        payload: JSON.stringify({ from: m.getFrom(), subject: m.getSubject(), html: m.getBody(), text: m.getPlainBody() })
+      });
+      m.markRead();
+    });
+  });
+}`}</pre>
+                </div>
+              </div>
+            )}
           </div>
 
           {notifLogs.length > 0 && (
@@ -631,39 +668,6 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
               </div>
             </div>
           )}
-        </form>
-      )}
-
-      {/* 4. Owner Password Change */}
-      {!envStatus?.envPasswordActive && (
-        <form onSubmit={handlePasswordUpdate} className="bg-[#111215] border border-[#23252A] rounded-xl p-6 space-y-4">
-          <h3 className="text-sm font-semibold text-white">Owner Dashboard Password</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="password"
-              required
-              placeholder="Current password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="rounded-lg bg-[#09090B] border border-[#27272A] px-3 py-2 text-xs text-white"
-            />
-            <input
-              type="password"
-              required
-              minLength={8}
-              placeholder="New password (min 8 chars)"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="rounded-lg bg-[#09090B] border border-[#27272A] px-3 py-2 text-xs text-white"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-lg border border-[#2E3138] bg-[#16181D] hover:bg-[#1E2128] text-xs font-medium text-white py-2 px-4 cursor-pointer"
-            >
-              Update Password
-            </button>
-          </div>
         </form>
       )}
     </div>

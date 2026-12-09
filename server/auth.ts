@@ -1,177 +1,108 @@
 import crypto from 'node:crypto';
-import type { NextFunction, Request, Response } from 'express';
-import { db } from './db.ts';
 
-const EPHEMERAL_SESSION_KEY = crypto.randomBytes(32);
+export function constantTimeHeaderMatch(headerVal: string | undefined, expectedEnv: string | undefined): boolean {
+  if (!headerVal || !expectedEnv || !expectedEnv.trim()) return false;
+  const a = crypto.createHash('sha256').update(headerVal.trim()).digest();
+  const b = crypto.createHash('sha256').update(expectedEnv.trim()).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 
-function getSessionSecret(): Buffer {
-  const configured = process.env.SESSION_SECRET;
-  if (configured && configured.trim().length >= 16) {
-    return crypto.createHash('sha256').update(configured.trim()).digest();
+interface GoogleJwk {
+  kid?: string;
+  kty?: string;
+  alg?: string;
+  use?: string;
+  n?: string;
+  e?: string;
+}
+
+let cachedJwks: { keys: GoogleJwk[]; fetchedAt: number } | null = null;
+
+async function getGoogleJwks(): Promise<GoogleJwk[]> {
+  if (cachedJwks && Date.now() - cachedJwks.fetchedAt < 60 * 60 * 1000) {
+    return cachedJwks.keys;
   }
-  return EPHEMERAL_SESSION_KEY;
-}
-
-export function hashPasswordScrypt(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `scrypt:${salt}:${derived}`;
-}
-
-export function verifyPasswordScrypt(password: string, stored: string): boolean {
-  const parts = stored.split(':');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
-  const [, salt, hexHash] = parts;
-  const expected = Buffer.from(hexHash, 'hex');
-  const actual = crypto.scryptSync(password, salt, 64);
-  if (expected.length !== actual.length) return false;
-  return crypto.timingSafeEqual(expected, actual);
-}
-
-function constantTimeStringMatch(a: string, b: string): boolean {
-  const bufA = crypto.createHash('sha256').update(a).digest();
-  const bufB = crypto.createHash('sha256').update(b).digest();
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
-export function hasConfiguredEnvPassword(): boolean {
-  return Boolean(process.env.JOB_ASSISTANT_PASSWORD && process.env.JOB_ASSISTANT_PASSWORD.trim().length > 0);
-}
-
-export function hasStoredOwnerPassword(): boolean {
-  const row = db.prepare('SELECT id FROM auth_config WHERE id = 1').get();
-  return Boolean(row);
-}
-
-export function getAuthStatus() {
-  const envConfigured = hasConfiguredEnvPassword();
-  const claimed = hasStoredOwnerPassword();
-  return {
-    needsSetup: !envConfigured && !claimed,
-    envPasswordActive: envConfigured,
-    passwordConfigured: envConfigured || claimed,
-  };
-}
-
-export function verifyOwnerPassword(candidate: string): boolean {
-  if (!candidate) return false;
-  const envPass = process.env.JOB_ASSISTANT_PASSWORD?.trim();
-  if (envPass) {
-    return constantTimeStringMatch(candidate, envPass);
+  const resp = await fetch('https://www.googleapis.com/oauth2/v3/certs', {
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch Google OIDC certificates (${resp.status})`);
   }
-  const row = db.prepare('SELECT password_hash FROM auth_config WHERE id = 1').get() as { password_hash: string } | undefined;
-  if (!row) return false;
-  return verifyPasswordScrypt(candidate, row.password_hash);
+  const data = (await resp.json()) as { keys?: GoogleJwk[] };
+  const keys = Array.isArray(data.keys) ? data.keys : [];
+  cachedJwks = { keys, fetchedAt: Date.now() };
+  return keys;
 }
 
-export function claimFirstRunPassword(password: string): { ok: boolean; error?: string } {
-  if (hasConfiguredEnvPassword()) {
-    return { ok: false, error: 'Owner password is managed via environment configuration.' };
+export async function verifyCloudSchedulerOidcToken(
+  token: string,
+  expectedEmail: string,
+  expectedAudience?: string,
+): Promise<{ valid: boolean; email?: string; reason?: string }> {
+  if (!token || !expectedEmail.trim()) {
+    return { valid: false, reason: 'Missing OIDC token or expected service account email.' };
   }
-  if (!password || password.length < 8) {
-    return { ok: false, error: 'Password must be at least 8 characters long.' };
-  }
-  const hash = hashPasswordScrypt(password);
-  const now = new Date().toISOString();
-  const res = db
-    .prepare('INSERT OR IGNORE INTO auth_config (id, password_hash, updated_at) VALUES (1, ?, ?)')
-    .run(hash, now);
-  if (res.changes === 0) {
-    return { ok: false, error: 'Owner password has already been claimed. Please sign in.' };
-  }
-  return { ok: true };
-}
-
-export function updateOwnerPassword(currentPassword: string, newPassword: string): { ok: boolean; error?: string } {
-  if (hasConfiguredEnvPassword()) {
-    return { ok: false, error: 'Password is controlled by JOB_ASSISTANT_PASSWORD in server environment variables.' };
-  }
-  if (!verifyOwnerPassword(currentPassword)) {
-    return { ok: false, error: 'Current password is incorrect.' };
-  }
-  if (!newPassword || newPassword.length < 8) {
-    return { ok: false, error: 'New password must be at least 8 characters long.' };
-  }
-  const hash = hashPasswordScrypt(newPassword);
-  db.prepare('UPDATE auth_config SET password_hash = ?, updated_at = ? WHERE id = 1').run(hash, new Date().toISOString());
-  return { ok: true };
-}
-
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-
-export function createSessionToken(): { token: string; expiresAt: string } {
-  const payload = {
-    role: 'owner',
-    iat: Date.now(),
-    exp: Date.now() + SESSION_TTL_MS,
-    jti: crypto.randomBytes(12).toString('hex'),
-  };
-  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const sig = crypto.createHmac('sha256', getSessionSecret()).update(encoded).digest('base64url');
-  return {
-    token: `${encoded}.${sig}`,
-    expiresAt: new Date(payload.exp).toISOString(),
-  };
-}
-
-export function verifySessionToken(token: string): boolean {
-  if (!token || typeof token !== 'string') return false;
   const parts = token.split('.');
-  if (parts.length !== 2) return false;
-  const [encoded, sig] = parts;
-  const expectedSig = crypto.createHmac('sha256', getSessionSecret()).update(encoded).digest('base64url');
-  const sigBuf = Buffer.from(sig);
-  const expBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-    return false;
+  if (parts.length !== 3) {
+    return { valid: false, reason: 'Malformed JWT format.' };
   }
+  const [headerB64, payloadB64, sigB64] = parts;
+
+  let header: { alg?: string; kid?: string };
+  let payload: {
+    iss?: string;
+    aud?: string;
+    exp?: number;
+    email?: string;
+    email_verified?: boolean;
+  };
   try {
-    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as { role?: string; exp?: number };
-    return payload.role === 'owner' && typeof payload.exp === 'number' && payload.exp > Date.now();
+    header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8')) as { alg?: string; kid?: string };
+    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as typeof payload;
   } catch {
-    return false;
+    return { valid: false, reason: 'Unreadable OIDC token payload.' };
   }
-}
 
-// Per-IP login rate limiter
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+  if (header.alg !== 'RS256' || !header.kid) {
+    return { valid: false, reason: 'Unsupported OIDC signing algorithm.' };
+  }
 
-export function checkLoginRateLimit(ip: string): { allowed: boolean; retryAfterSec?: number } {
-  const now = Date.now();
-  const entry = loginAttempts.get(ip);
-  if (!entry || entry.resetAt <= now) {
-    return { allowed: true };
+  const keys = await getGoogleJwks();
+  const jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk || !jwk.n || !jwk.e) {
+    return { valid: false, reason: 'Signing key not found in Google OIDC JWKS.' };
   }
-  if (entry.count >= 8) {
-    return { allowed: false, retryAfterSec: Math.ceil((entry.resetAt - now) / 1000) };
-  }
-  return { allowed: true };
-}
 
-export function recordFailedLogin(ip: string): void {
-  const now = Date.now();
-  const entry = loginAttempts.get(ip);
-  if (!entry || entry.resetAt <= now) {
-    loginAttempts.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
-  } else {
-    entry.count += 1;
+  const publicKey = crypto.createPublicKey({ key: jwk as crypto.webcrypto.JsonWebKey, format: 'jwk' });
+  const verified = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(`${headerB64}.${payloadB64}`, 'utf8'),
+    publicKey,
+    Buffer.from(sigB64, 'base64url'),
+  );
+  if (!verified) {
+    return { valid: false, reason: 'Invalid OIDC signature.' };
   }
-}
 
-export function clearLoginAttempts(ip: string): void {
-  loginAttempts.delete(ip);
-}
+  if (payload.iss !== 'https://accounts.google.com' && payload.iss !== 'accounts.google.com') {
+    return { valid: false, reason: 'Untrusted OIDC issuer.' };
+  }
+  if (typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now()) {
+    return { valid: false, reason: 'OIDC token expired.' };
+  }
+  if (!payload.email_verified || !payload.email) {
+    return { valid: false, reason: 'Service account email is not verified.' };
+  }
+  if (payload.email.trim().toLowerCase() !== expectedEmail.trim().toLowerCase()) {
+    return { valid: false, reason: 'Service account email mismatch.' };
+  }
+  if (expectedAudience && expectedAudience.trim()) {
+    const cleanExpected = expectedAudience.trim().replace(/\/+$/, '');
+    const cleanAud = String(payload.aud || '').trim().replace(/\/+$/, '');
+    if (cleanAud !== cleanExpected) {
+      return { valid: false, reason: 'OIDC audience mismatch.' };
+    }
+  }
 
-export function requireOwnerAuth(req: Request, res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Authentication required.' });
-    return;
-  }
-  const token = authHeader.slice(7).trim();
-  if (!verifySessionToken(token)) {
-    res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
-    return;
-  }
-  next();
+  return { valid: true, email: payload.email };
 }
