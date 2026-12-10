@@ -635,18 +635,29 @@ export function isJobExpired(expiresAtRaw: string, descriptionText: string): boo
 }
 
 export function stripHtmlToText(html: string): string {
-  return String(html || '')
+  const text = String(html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>|<\/li>|<\/div>|<\/h[1-6]>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
+    .replace(/<[^>]+>/g, ' ');
+
+  const decoded = text.replace(
+    /&(?:nbsp|amp|lt|gt|quot|#39);/gi,
+    (entity) => {
+      switch (entity.toLowerCase()) {
+        case '&nbsp;': return ' ';
+        case '&amp;': return '&';
+        case '&lt;': return '<';
+        case '&gt;': return '>';
+        case '&quot;': return '"';
+        case '&#39;': return "'";
+        default: return entity;
+      }
+    },
+  );
+
+  return decoded
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
