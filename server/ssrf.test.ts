@@ -13,6 +13,7 @@ import {
   parseEmailAlertContent,
 } from './discovery.ts';
 import {
+  stripHtmlToText,
   buildPinnedLookup,
   DEFAULT_OUTBOUND_MAX_BYTES,
   DEFAULT_OUTBOUND_TIMEOUT_MS,
@@ -981,5 +982,29 @@ describe('URL Normalization & Discovery Source Compatibility', () => {
     assert.equal(careerRes.candidates[0].title, 'Presentation Designer');
     assert.equal(careerRes.candidates[0].jobUrl, 'https://boards.greenhouse.io/example/jobs/555?src=careers');
     assert.equal(careerRes.candidates[0].location, 'Bengaluru, India');
+  });
+});
+
+describe('HTML entity decoding', () => {
+  it('decodes supported HTML entities exactly once', () => {
+    assert.equal(stripHtmlToText('&amp;'), '&');
+    assert.equal(stripHtmlToText('&lt;'), '<');
+    assert.equal(stripHtmlToText('&gt;'), '>');
+    assert.equal(stripHtmlToText('&quot;'), '"');
+    assert.equal(stripHtmlToText('&#39;'), "'");
+    assert.equal(stripHtmlToText('&nbsp;'), '');
+  });
+
+  it('does not decode nested entities more than once', () => {
+    assert.equal(stripHtmlToText('&amp;lt;'), '&lt;');
+    assert.equal(stripHtmlToText('&amp;gt;'), '&gt;');
+    assert.equal(stripHtmlToText('&amp;amp;'), '&amp;');
+  });
+
+  it('continues stripping HTML tags and decoding ordinary text', () => {
+    assert.equal(
+      stripHtmlToText('<p>Design &amp; Branding</p>'),
+      'Design & Branding',
+    );
   });
 });
