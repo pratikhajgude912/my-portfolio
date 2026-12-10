@@ -19,7 +19,22 @@ import {
   safeJsonValue,
 } from './db.ts';
 import type { RegionBucket, SourceCategory } from './db.ts';
-import { buildDedupeKey, isJobExpired, normalizeJobUrl, stripHtmlToText, validateOutboundUrl } from './security.ts';
+import {
+  buildDedupeKey,
+  DEFAULT_OUTBOUND_MAX_BYTES,
+  DEFAULT_OUTBOUND_MAX_REDIRECTS,
+  DEFAULT_OUTBOUND_TIMEOUT_MS,
+  isJobExpired,
+  normalizeHostname,
+  normalizeJobUrl,
+  OutboundUrlBlockedError,
+  ResponseTooLargeError,
+  safeOutboundRequest,
+  type SafeOutboundRequestOptions,
+  type SafeOutboundResponse,
+  stripHtmlToText,
+  validateOutboundUrl,
+} from './security.ts';
 import { sendWhatsAppNotification } from './whatsapp.ts';
 
 export interface DiscoveredCandidate {
@@ -52,16 +67,28 @@ export function buildPrivateApprovalUrl(jobId: number): string {
   return base ? `${base}${path}` : path;
 }
 
-async function fetchWithRetry(url: string, init: RequestInit, maxAttempts = 3): Promise<Response> {
+export async function fetchWithRetry(
+  url: string,
+  options: SafeOutboundRequestOptions = {},
+  maxAttempts = 3,
+): Promise<SafeOutboundResponse> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const resp = await fetch(url, init);
+      const resp = await safeOutboundRequest(url, {
+        timeoutMs: DEFAULT_OUTBOUND_TIMEOUT_MS,
+        maxRedirects: DEFAULT_OUTBOUND_MAX_REDIRECTS,
+        maxBytes: DEFAULT_OUTBOUND_MAX_BYTES,
+        ...options,
+      });
       if (resp.ok || (resp.status < 500 && resp.status !== 429) || attempt === maxAttempts) {
         return resp;
       }
       lastError = new Error(`HTTP ${resp.status}`);
     } catch (err) {
+      if (err instanceof OutboundUrlBlockedError || err instanceof ResponseTooLargeError) {
+        throw err;
+      }
       lastError = err;
       if (attempt === maxAttempts) throw err;
     }
@@ -333,7 +360,9 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
         'User-Agent': 'PRARTS-Job-Assistant/1.0 (+authorized-feed-reader)',
         Accept: 'application/json, application/rss+xml, application/atom+xml, application/xml, text/html',
       },
-      signal: AbortSignal.timeout(15000),
+      timeoutMs: DEFAULT_OUTBOUND_TIMEOUT_MS,
+      maxRedirects: DEFAULT_OUTBOUND_MAX_REDIRECTS,
+      maxBytes: DEFAULT_OUTBOUND_MAX_BYTES,
     });
 
     if (!resp.ok) {
@@ -475,7 +504,7 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
     }
 
     if (sourceType === 'career_page_feed') {
-      const extracted = extractJsonLdJobPosting(rawBody, validatedUrl.toString(), sourceName);
+      const extracted = extractJsonLdJobPosting(rawBody, resp.url || validatedUrl.toString(), sourceName);
       if (extracted) {
         return { candidates: [{ ...extracted, sourceCategory: 'Company Careers', sourcePriority: 3, sourceId }] };
       }
@@ -499,11 +528,14 @@ export async function inspectManualJobUrl(rawUrl: string): Promise<{
   extracted: Partial<DiscoveredCandidate>;
   fetchNotice: string;
 }> {
-  const validated = await validateOutboundUrl(rawUrl);
-  const canonicalUrl = normalizeJobUrl(validated.toString());
-  const host = validated.hostname.toLowerCase();
+  const normalizedInput = normalizeJobUrl(rawUrl);
+  const validated = await validateOutboundUrl(normalizedInput);
+  const canonicalUrl = validated.toString();
+  const host = normalizeHostname(validated.hostname);
 
-  if (host.includes('linkedin.com') || host.includes('naukri.com')) {
+  const isLinkedIn = host === 'linkedin.com' || host.endsWith('.linkedin.com');
+  const isNaukri = host === 'naukri.com' || host.endsWith('.naukri.com');
+  if (isLinkedIn || isNaukri) {
     return {
       canonicalUrl,
       extracted: { jobUrl: canonicalUrl },
@@ -518,7 +550,9 @@ export async function inspectManualJobUrl(rawUrl: string): Promise<{
         'User-Agent': 'PRARTS-Job-Assistant/1.0 (+single-url-metadata-reader)',
         Accept: 'text/html, application/json',
       },
-      signal: AbortSignal.timeout(10000),
+      timeoutMs: DEFAULT_OUTBOUND_TIMEOUT_MS,
+      maxRedirects: DEFAULT_OUTBOUND_MAX_REDIRECTS,
+      maxBytes: DEFAULT_OUTBOUND_MAX_BYTES,
     });
 
     if (!resp.ok) {
@@ -530,10 +564,11 @@ export async function inspectManualJobUrl(rawUrl: string): Promise<{
     }
 
     const body = await resp.text();
-    const jsonLd = extractJsonLdJobPosting(body, canonicalUrl, 'Manual Job URL');
+    const resolvedUrl = resp.url || canonicalUrl;
+    const jsonLd = extractJsonLdJobPosting(body, resolvedUrl, 'Manual Job URL');
     if (jsonLd) {
       return {
-        canonicalUrl,
+        canonicalUrl: resolvedUrl,
         extracted: jsonLd,
         fetchNotice: 'Structured JobPosting metadata extracted from the official page.',
       };
@@ -542,15 +577,25 @@ export async function inspectManualJobUrl(rawUrl: string): Promise<{
     const titleMatch = body.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const metaDescMatch = body.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
     return {
-      canonicalUrl,
+      canonicalUrl: resolvedUrl,
       extracted: {
-        jobUrl: canonicalUrl,
+        jobUrl: resolvedUrl,
         title: titleMatch ? stripHtmlToText(titleMatch[1]).slice(0, 140) : '',
         descriptionText: metaDescMatch ? stripHtmlToText(metaDescMatch[1]) : '',
       },
       fetchNotice: 'Basic page title extracted. Review or paste the full job description below for accurate AI matching.',
     };
-  } catch {
+  } catch (err) {
+    if (err instanceof OutboundUrlBlockedError) {
+      throw err;
+    }
+    if (err instanceof ResponseTooLargeError) {
+      return {
+        canonicalUrl,
+        extracted: { jobUrl: canonicalUrl },
+        fetchNotice: 'Remote page exceeded the 5 MB safety limit. Please paste the job details below to add and analyze.',
+      };
+    }
     return {
       canonicalUrl,
       extracted: { jobUrl: canonicalUrl },
