@@ -1,3 +1,4 @@
+import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import crypto from 'node:crypto';
 import type { LookupAddress } from 'node:dns';
 import dns from 'node:dns/promises';
@@ -634,31 +635,66 @@ export function isJobExpired(expiresAtRaw: string, descriptionText: string): boo
   return false;
 }
 
+
 export function stripHtmlToText(html: string): string {
-  const text = String(html || '')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>|<\/li>|<\/div>|<\/h[1-6]>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ');
+  const fragment = parseFragment(String(html || ''));
+  const output: string[] = [];
 
-  const decoded = text.replace(
-    /&(?:nbsp|amp|lt|gt|quot|#39);/gi,
-    (entity) => {
-      switch (entity.toLowerCase()) {
-        case '&nbsp;': return ' ';
-        case '&amp;': return '&';
-        case '&lt;': return '<';
-        case '&gt;': return '>';
-        case '&quot;': return '"';
-        case '&#39;': return "'";
-        default: return entity;
-      }
-    },
-  );
+  const blockElements = new Set([
+    'address', 'article', 'blockquote', 'div', 'dl',
+    'fieldset', 'footer', 'form', 'h1', 'h2', 'h3',
+    'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main',
+    'nav', 'ol', 'p', 'pre', 'section', 'table',
+    'tr', 'ul',
+  ]);
 
-  return decoded
-    .replace(/[ \t]+/g, ' ')
+  function visit(node: DefaultTreeAdapterTypes.ChildNode): void {
+        if ('value' in node) {
+      output.push(node.value);
+      return;
+    }
+
+    if (!('tagName' in node)) {
+      return;
+    }
+
+    const tagName = node.tagName;
+
+    if (
+      tagName === 'script' ||
+      tagName === 'style' ||
+      tagName === 'template'
+    ) {
+      return;
+    }
+
+    if (tagName === 'br') {
+      output.push('\n');
+      return;
+    }
+
+    const isBlock = blockElements.has(tagName);
+
+    if (isBlock) {
+      output.push('\n');
+    }
+
+    for (const child of node.childNodes) {
+      visit(child);
+    }
+
+    if (isBlock) {
+      output.push('\n');
+    }
+  }
+
+  for (const child of fragment.childNodes) {
+    visit(child);
+  }
+
+  return output.join('')
+    .replace(/[ \t\f]+/g, ' ')
+    .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
