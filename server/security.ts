@@ -90,11 +90,20 @@ export interface SafeOutboundResponse {
 }
 
 export function normalizeHostname(rawHostname: string): string {
-  const lowered = rawHostname.trim().toLowerCase().replace(/\.+$/, '');
-  if (lowered.startsWith('[') && lowered.endsWith(']')) {
-    return lowered.slice(1, -1);
+  const lowered = rawHostname.trim().toLowerCase();
+
+  let end = lowered.length;
+  while (end > 0 && lowered[end - 1] === '.') {
+    end--;
   }
-  return lowered;
+
+  const normalized = lowered.slice(0, end);
+
+  if (normalized.startsWith('[') && normalized.endsWith(']')) {
+    return normalized.slice(1, -1);
+  }
+
+  return normalized;
 }
 
 export function isPrivateOrReservedIpv4(ip: string): boolean {
