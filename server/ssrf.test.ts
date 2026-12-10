@@ -1008,3 +1008,49 @@ describe('HTML entity decoding', () => {
     );
   });
 });
+
+
+describe('HTML parser sanitization', () => {
+  it('removes script content with malformed closing tags', () => {
+    assert.equal(
+      stripHtmlToText('<script>alert(1)</script >Safe text'),
+      'Safe text',
+    );
+
+    assert.equal(
+      stripHtmlToText('<script>alert(1)</script foo="bar">Safe text'),
+      'Safe text',
+    );
+  });
+
+  it('removes style content and preserves ordinary text', () => {
+    assert.equal(
+      stripHtmlToText('<style>body { display: none; }</style><p>Visible text</p>'),
+      'Visible text',
+    );
+  });
+
+  it('handles uppercase tags and malformed HTML comments', () => {
+    assert.equal(
+      stripHtmlToText('<SCRIPT>alert(1)</SCRIPT><P>Safe text</P>'),
+      'Safe text',
+    );
+
+    assert.equal(
+      stripHtmlToText('<!-- hidden content --!><p>Visible text</p>'),
+      'Visible text',
+    );
+  });
+
+  it('preserves nested text and decodes entities once', () => {
+    assert.equal(
+      stripHtmlToText('<div><p>Design <strong>&amp; Branding</strong></p></div>'),
+      'Design & Branding',
+    );
+
+    assert.equal(
+      stripHtmlToText('<p>&amp;lt;</p>'),
+      '&lt;',
+    );
+  });
+});
