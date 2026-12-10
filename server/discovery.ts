@@ -129,13 +129,31 @@ export function classifySourceCategory(
   sourceType?: string,
 ): { category: SourceCategory; priority: number } {
   const nameLower = (sourceName || '').toLowerCase();
-  const urlLower = (jobUrl || '').toLowerCase();
+
   const typeLower = (sourceType || '').toLowerCase();
 
-  if (nameLower.includes('linkedin') || urlLower.includes('linkedin.com')) {
+  let urlHostname = '';
+  try {
+    const parsedUrl = new URL(jobUrl);
+    if (parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:') {
+      urlHostname = normalizeHostname(parsedUrl.hostname);
+    }
+  } catch {
+    // Invalid URLs are not used for platform classification.
+  }
+
+  if (
+    nameLower.includes('linkedin') ||
+    urlHostname === 'linkedin.com' ||
+    urlHostname.endsWith('.linkedin.com')
+  ) {
     return { category: 'LinkedIn', priority: 1 };
   }
-  if (nameLower.includes('naukri') || urlLower.includes('naukri.com')) {
+  if (
+    nameLower.includes('naukri') ||
+    urlHostname === 'naukri.com' ||
+    urlHostname.endsWith('.naukri.com')
+  ) {
     return { category: 'Naukri', priority: 2 };
   }
   if (
@@ -604,26 +622,59 @@ export async function inspectManualJobUrl(rawUrl: string): Promise<{
   }
 }
 
+
 const NOISE_URL_PATTERN =
-  /(unsubscribe|preferences|manage[-_]alerts|email[-_]settings|help\.linkedin|privacy|user-agreement|footer|feedback|naukri\.com\/mnjuser\/settings|static\.licdn|static\.naukimg|\.(png|jpg|jpeg|gif|svg|css|js)(\?|$))/i;
+  /(unsubscribe|preferences|manage[-_]alerts|email[-_]settings|privacy|user-agreement|footer|feedback|\.(png|jpg|jpeg|gif|svg|css|js)(\?|$))/i;
 
 function isGenuineJobUrl(rawUrl: string): boolean {
-  const lu = rawUrl.toLowerCase();
-  if (NOISE_URL_PATTERN.test(lu)) return false;
-  return (
-    lu.includes('linkedin.com/jobs/view') ||
-    lu.includes('linkedin.com/comm/jobs/view') ||
-    lu.includes('linkedin.com/jobs/collections') ||
-    lu.includes('naukri.com/job-listings') ||
-    lu.includes('naukri.com/jd/') ||
-    lu.includes('greenhouse.io') ||
-    lu.includes('lever.co') ||
-    lu.includes('ashbyhq.com') ||
-    lu.includes('myworkdayjobs.com') ||
-    lu.includes('/careers') ||
-    lu.includes('/jobs')
-  );
+  let parsedUrl: URL;
+
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+    return false;
+  }
+
+  const hostname = normalizeHostname(parsedUrl.hostname);
+  const pathname = parsedUrl.pathname.toLowerCase();
+  const urlParts = `${pathname}${parsedUrl.search}`;
+
+  if (NOISE_URL_PATTERN.test(urlParts)) return false;
+
+  const isDomainOrSubdomain = (domain: string) =>
+    hostname === domain || hostname.endsWith(`.${domain}`);
+
+  if (isDomainOrSubdomain('linkedin.com')) {
+    return (
+      pathname.startsWith('/jobs/view') ||
+      pathname.startsWith('/comm/jobs/view') ||
+      pathname.startsWith('/jobs/collections')
+    );
+  }
+
+  if (isDomainOrSubdomain('naukri.com')) {
+    return (
+      pathname.startsWith('/job-listings') ||
+      pathname.startsWith('/jd/')
+    );
+  }
+
+  const trustedJobPlatform = [
+    'greenhouse.io',
+    'lever.co',
+    'ashbyhq.com',
+    'myworkdayjobs.com',
+  ].some(isDomainOrSubdomain);
+
+  const hasJobPath = /\/(?:careers?|jobs?)(?:\/|$)/i.test(pathname);
+
+  return trustedJobPlatform || hasJobPath;
 }
+
 
 function preprocessEmailBody(rawInput: string): string {
   let normalized = String(rawInput || '').replace(/&amp;/gi, '&');
@@ -654,18 +705,36 @@ export function parseEmailAlertContent(
   }
 
   const text = preprocessEmailBody(rawInput);
-  const metaCombined = `${emailMeta?.from || ''} ${emailMeta?.subject || ''} ${rawInput} ${text}`.toLowerCase();
+
+  const senderText = emailMeta?.from || '';
+  const senderMatch = senderText.match(/<([^<>]+)>/) || [null, senderText];
+  const senderAddress = String(senderMatch[1] || '').trim();
+  const senderDomain = senderAddress.includes('@')
+    ? normalizeHostname(senderAddress.slice(senderAddress.lastIndexOf('@') + 1))
+    : '';
+
+  const subjectLower = (emailMeta?.subject || '').toLowerCase();
 
   let detectedPlatform = platformHint && platformHint !== 'auto' ? platformHint : '';
+
   if (!detectedPlatform) {
-    if (metaCombined.includes('naukri.com') || metaCombined.includes('naukri job alert')) {
+    if (
+      senderDomain === 'naukri.com' ||
+      senderDomain.endsWith('.naukri.com') ||
+      subjectLower.includes('naukri job alert')
+    ) {
       detectedPlatform = 'Naukri.com Job Alert';
-    } else if (metaCombined.includes('linkedin.com') || metaCombined.includes('jobalerts-noreply@linkedin.com')) {
+    } else if (
+      senderDomain === 'linkedin.com' ||
+      senderDomain.endsWith('.linkedin.com') ||
+      subjectLower.includes('linkedin job alert')
+    ) {
       detectedPlatform = 'LinkedIn Job Alert';
     } else {
       detectedPlatform = 'Company Career Alert';
     }
   }
+
 
   const rawUrlMatches = [...text.matchAll(/https?:\/\/[^\s<>"')\]]+/gi)].map((m) =>
     m[0].replace(/[.,;!?]+$/, ''),
@@ -820,21 +889,35 @@ export function parseEmailAlertContent(
     if (!experienceRequired) experienceRequired = extractExperienceFromText(contextText);
     if (!salaryInfo) salaryInfo = extractSalaryFromText(contextText);
 
-    const perUrlLower = jobUrl.toLowerCase();
-    const rowSourceName = perUrlLower.includes('linkedin.com')
-      ? 'LinkedIn Job Alert'
-      : perUrlLower.includes('naukri.com')
-        ? 'Naukri.com Job Alert'
-        : detectedPlatform;
+
+    let perUrlHostname = '';
+    try {
+      const parsedJobUrl = new URL(jobUrl);
+      if (parsedJobUrl.protocol === 'https:' || parsedJobUrl.protocol === 'http:') {
+        perUrlHostname = normalizeHostname(parsedJobUrl.hostname);
+      }
+    } catch {
+      // Invalid URLs use the detected email platform.
+    }
+
+    const rowSourceName =
+      perUrlHostname === 'linkedin.com' || perUrlHostname.endsWith('.linkedin.com')
+        ? 'LinkedIn Job Alert'
+        : perUrlHostname === 'naukri.com' || perUrlHostname.endsWith('.naukri.com')
+          ? 'Naukri.com Job Alert'
+          : detectedPlatform;
+
     const { category, priority } = classifySourceCategory(rowSourceName, jobUrl, 'email_alert_webhook');
 
     if (!title) {
       parseErrors.push(`Vacancy #${i + 1} (${jobUrl}) lacked a clear title line; assigned fallback label.`);
       title = 'Design Vacancy from Alert Email';
     }
+
     if (!companyName) {
       companyName = 'Company not specified in alert';
     }
+
 
     candidates.push({
       externalId: jobUrl,

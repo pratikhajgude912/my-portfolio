@@ -5,7 +5,13 @@ import type { ClientRequest, IncomingMessage } from 'node:http';
 import http from 'node:http';
 import https from 'node:https';
 import { afterEach, describe, it, mock } from 'node:test';
-import { fetchFromPermittedSource, fetchWithRetry, inspectManualJobUrl } from './discovery.ts';
+import {
+  classifySourceCategory,
+  fetchFromPermittedSource,
+  fetchWithRetry,
+  inspectManualJobUrl,
+  parseEmailAlertContent,
+} from './discovery.ts';
 import {
   buildPinnedLookup,
   DEFAULT_OUTBOUND_MAX_BYTES,
@@ -753,6 +759,73 @@ describe('URL Normalization & Discovery Source Compatibility', () => {
       normalizeJobUrl('https://boards.greenhouse.io/acme/jobs/123/?src=jobboard&ref=42&utm_campaign=q4&fbclid=fb1#apply'),
       'https://boards.greenhouse.io/acme/jobs/123?src=jobboard&ref=42',
     );
+  });
+
+  it('classifies LinkedIn and Naukri using exact hostnames and legitimate subdomains only', () => {
+    for (const url of [
+      'https://linkedin.com/jobs/view/123',
+      'https://www.linkedin.com/jobs/view/123',
+      'https://jobs.linkedin.com/jobs/view/123',
+    ]) {
+      assert.deepEqual(
+        classifySourceCategory('External Jobs', url),
+        { category: 'LinkedIn', priority: 1 },
+      );
+    }
+
+    for (const url of [
+      'https://naukri.com/job-listings-designer-123',
+      'https://www.naukri.com/job-listings-designer-123',
+      'https://jobs.naukri.com/job-listings-designer-123',
+    ]) {
+      assert.deepEqual(
+        classifySourceCategory('External Jobs', url),
+        { category: 'Naukri', priority: 2 },
+      );
+    }
+  });
+
+  it('does not classify spoofed or misleading hostnames as LinkedIn or Naukri', () => {
+    const spoofedUrls = [
+      'https://linkedin.com.evil.example/jobs/view/123',
+      'https://evil-linkedin.com/jobs/view/123',
+      'https://naukri.com.fake.example/job-listings-123',
+      'https://evil-naukri.com/job-listings-123',
+      'https://careers.example.com/linkedin.com/jobs/view/123',
+      'https://careers.example.com/jobs/designer?naukri.com',
+    ];
+
+    for (const url of spoofedUrls) {
+      assert.deepEqual(
+        classifySourceCategory('External Jobs', url),
+        { category: 'Manual Entries', priority: 5 },
+        `Unexpected platform classification for ${url}`,
+      );
+    }
+  });
+
+  it('detects email alert platforms from sender domains rather than body URL text', () => {
+    const body =
+      'Senior Graphic Designer\nExample Company\nPune, India\n' +
+      'https://careers.example.com/jobs/designer?source=linkedin.com';
+
+    const externalSender = parseEmailAlertContent(
+      body,
+      'auto',
+      { from: 'Jobs <alerts@evil.example>', subject: 'New job opportunity' },
+    );
+
+    assert.equal(externalSender.detectedPlatform, 'Company Career Alert');
+    assert.equal(externalSender.candidates.length, 1);
+    assert.equal(externalSender.candidates[0].sourceName, 'Company Career Alert');
+
+    const linkedinSender = parseEmailAlertContent(
+      body,
+      'auto',
+      { from: 'Jobs <alerts@linkedin.com>', subject: 'New job opportunity' },
+    );
+
+    assert.equal(linkedinSender.detectedPlatform, 'LinkedIn Job Alert');
   });
 
   it('preserves LinkedIn/Naukri skip handling and validates manual URL redirects cleanly', async () => {
