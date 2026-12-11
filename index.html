@@ -3257,9 +3257,28 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
     }
     function setWork(on) { workActive = on; bodyEl.classList.toggle("work-on", on); spy(); }
     /* Behance covers: if the large picture cannot load try the small one, and if that fails too the number tile stays */
-    function coverFix(im) {
+        function coverFix(im) {
       var fb = im.getAttribute("data-fb");
-      if (fb && im.src.indexOf(fb) === -1) im.src = fb; else im.classList.add("gone");
+      var fallbackUrl = null;
+
+      try {
+        fallbackUrl = fb ? new URL(fb) : null;
+      } catch (e) {
+        fallbackUrl = null;
+      }
+
+      if (
+        fallbackUrl &&
+        fallbackUrl.protocol === "https:" &&
+        fallbackUrl.hostname.toLowerCase() === "mir-s3-cdn-cf.behance.net" &&
+        !fallbackUrl.username &&
+        !fallbackUrl.password &&
+        im.src !== fallbackUrl.href
+      ) {
+        im.src = fallbackUrl.href;
+      } else {
+        im.classList.add("gone");
+      }
     }
     document.addEventListener("error", function (e) { var im = e.target; if (im && im.tagName === "IMG" && im.classList.contains("cover")) coverFix(im); }, true);
     Array.prototype.forEach.call(document.querySelectorAll("img.cover"), function (im) { if (im.complete && im.naturalWidth === 0) coverFix(im); });
