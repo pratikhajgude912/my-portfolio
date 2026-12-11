@@ -3571,22 +3571,67 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       var j = w3.slots[mod(Math.round(w3.P), w3.M)];
       if (j !== w3.cur) { w3.cur = j; w3Now(true); }
     }
-    function w3Btn(p) { /* the Open button follows the front card: a project view opens on this site, the others open in a new tab */
+    function w3Btn(p) {
+      /* Internal project pages open on this site. */
       if (p.pj) {
-        w3Open.setAttribute("href", "#" + p.pj); w3Open.setAttribute("data-project", p.pj); w3Open.setAttribute("role", "button"); w3Open.setAttribute("aria-haspopup", "dialog");
-        w3Open.removeAttribute("target"); w3Open.removeAttribute("rel");
-        w3OpenT.textContent = "Open project"; w3OpenI.innerHTML = ICO_GO; w3Open.setAttribute("aria-label", "Open project: " + p.t);
-      } else {
-        var bh = p.href.indexOf("behance.net") > -1;
-        w3Open.setAttribute("href", p.href); w3Open.setAttribute("target", "_blank"); w3Open.setAttribute("rel", "noopener noreferrer");
-        w3Open.removeAttribute("data-project"); w3Open.removeAttribute("role"); w3Open.removeAttribute("aria-haspopup");
-        w3OpenT.textContent = bh ? "View on Behance" : "Visit the live site"; w3OpenI.innerHTML = ICO_OUT; w3Open.setAttribute("aria-label", (bh ? "View on Behance: " : "Visit the live site: ") + p.t + " (opens in a new tab)");
+        w3Open.setAttribute("href", "#" + p.pj);
+        w3Open.setAttribute("data-project", p.pj);
+        w3Open.setAttribute("role", "button");
+        w3Open.setAttribute("aria-haspopup", "dialog");
+        w3Open.removeAttribute("target");
+        w3Open.removeAttribute("rel");
+        w3OpenT.textContent = "Open project";
+        w3OpenI.innerHTML = ICO_GO;
+        w3Open.setAttribute("aria-label", "Open project: " + p.t);
+        return;
       }
-    }
-    function w3Now(anim) {
-      var p = W3[w3.active[w3.cur]]; if (!p) return;
-      w3N.textContent = pad2(w3.cur + 1); w3T.textContent = pad2(w3.N); w3Name.textContent = p.t; w3Cat.textContent = p.c; if (w3Desc) w3Desc.textContent = p.d || ""; w3Btn(p);
-      if (anim && !reduce && w3NowEl.animate) w3NowEl.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+
+      /* Validate external URLs before assigning them to the link. */
+      var externalUrl = null;
+
+      try {
+        externalUrl = new URL(p.href);
+      } catch (e) {
+        externalUrl = null;
+      }
+
+      if (
+        !externalUrl ||
+        externalUrl.protocol !== "https:" ||
+        externalUrl.username ||
+        externalUrl.password
+      ) {
+        w3Open.removeAttribute("href");
+        w3Open.removeAttribute("target");
+        w3Open.removeAttribute("rel");
+        w3Open.removeAttribute("data-project");
+        w3Open.removeAttribute("role");
+        w3Open.removeAttribute("aria-haspopup");
+        w3OpenT.textContent = "Link unavailable";
+        w3OpenI.innerHTML = ICO_OUT;
+        w3Open.setAttribute("aria-label", "External project link unavailable");
+        return;
+      }
+
+      /* Match Behance using the parsed hostname, not a URL substring. */
+      var hostname = externalUrl.hostname.toLowerCase();
+      var bh = hostname === "behance.net" || hostname.endsWith(".behance.net");
+
+      w3Open.setAttribute("href", externalUrl.href);
+      w3Open.setAttribute("target", "_blank");
+      w3Open.setAttribute("rel", "noopener noreferrer");
+      w3Open.removeAttribute("data-project");
+      w3Open.removeAttribute("role");
+      w3Open.removeAttribute("aria-haspopup");
+
+      w3OpenT.textContent = bh ? "View on Behance" : "Visit the live site";
+      w3OpenI.innerHTML = ICO_OUT;
+      w3Open.setAttribute(
+        "aria-label",
+        (bh ? "View on Behance: " : "Visit the live site: ") +
+          p.t +
+          " (opens in a new tab)"
+      );
     }
     function w3Measure() { /* card size from the scene: the front card is drawn about 1.4 times bigger by the perspective, so it is sized to leave room for its neighbours */
       var W = w3Stage.clientWidth, H = w3Stage.clientHeight; if (!W || !H) return;
