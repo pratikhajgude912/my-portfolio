@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { createJobAssistantRouter } from './server/routes.ts';
+import { pageRateLimiter } from './server/rate-limit.ts';
 
 const PORT = Number(process.env['PORT'] || 3000);
 const IS_PROD = process.env['NODE_ENV'] === 'production';
@@ -23,7 +24,7 @@ async function startServer() {
     });
 
     // Private dashboard route served separately without modifying the public portfolio
-    app.get(/^\/job-assistant(\/.*)?$/, async (req, res, next) => {
+    app.get(/^\/job-assistant(\/.*)?$/, pageRateLimiter, async (req, res, next) => {
       try {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
         res.setHeader('Cache-Control', 'no-store');
@@ -38,7 +39,7 @@ async function startServer() {
     // Serve Vite asset pipeline and root static files (public portfolio stays untouched)
     app.use(vite.middlewares);
 
-    app.get('/', async (req, res, next) => {
+    app.get('/', pageRateLimiter, async (req, res, next) => {
       try {
         const template = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
         const html = await vite.transformIndexHtml(req.originalUrl, template);
@@ -48,7 +49,7 @@ async function startServer() {
       }
     });
   } else {
-    app.get(/^\/job-assistant(\/.*)?$/, (_req, res) => {
+    app.get(/^\/job-assistant(\/.*)?$/, pageRateLimiter, (_req, res) => {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
       res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(DIST_DIR, 'job-assistant.html'));
@@ -56,7 +57,7 @@ async function startServer() {
 
     app.use(express.static(DIST_DIR, { index: false }));
 
-    app.get('/', (_req, res) => {
+    app.get('/', pageRateLimiter, (_req, res) => {
       res.sendFile(path.join(DIST_DIR, 'index.html'));
     });
   }
