@@ -11,6 +11,7 @@ import {
 } from './ai.ts';
 import type { MissingInfoItem, PreparedFormField } from './ai.ts';
 import { constantTimeHeaderMatch, verifyCloudSchedulerOidcToken } from './auth.ts';
+import { cronRateLimiter, ownerRateLimiter } from './rate-limit.ts';
 import {
   applications,
   auditLogs,
@@ -266,8 +267,9 @@ export function createJobAssistantRouter() {
   );
 
   router.post(
-    '/scheduler/cron',
-    asyncHandler(async (req: Request, res: Response) => {
+  '/scheduler/cron',
+  cronRateLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
       const cronSecret = process.env['SCHEDULER_CRON_SECRET']?.trim() || '';
       const oidcEmail = process.env['SCHEDULER_OIDC_EMAIL']?.trim() || '';
       const oidcAudience = process.env['SCHEDULER_OIDC_AUDIENCE']?.trim() || '';
@@ -312,6 +314,7 @@ export function createJobAssistantRouter() {
   );
 
   // ---- All Routes Below Require Verified Owner Firebase ID Token ----
+  router.use(ownerRateLimiter);
   router.use(requireOwnerFirebaseAuth);
   router.use(
     asyncHandler(async (_req: Request, _res: Response, next: NextFunction) => {
