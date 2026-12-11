@@ -218,7 +218,7 @@ export async function ensureInitialized(): Promise<void> {
                 id: 1,
                 minMatchScoreNotify: DEFAULT_HIGH_MATCH_THRESHOLD,
                 whatsappOptIn: 0,
-                whatsappRecipientPhone: '+919561843630',
+                whatsappRecipientPhone: '',
                 whatsappTemplateNewMatch: 'prarts_new_job_match',
                 whatsappTemplateApproval: 'prarts_job_approval_needed',
                 whatsappTemplatePrep: 'prarts_application_ready',

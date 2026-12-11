@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { isValidWhatsAppRecipient } from './phone.ts';
 import { db, ensureInitialized, integrationSettings, notificationLogs, recordAuditLog } from './db.ts';
 
 export interface WhatsAppEnvStatus {
@@ -87,7 +88,7 @@ export async function sendWhatsAppNotification(params: WhatsAppSendParams): Prom
     return { status: 'skipped_unconfigured', providerMessageId: '', errorDetail: msg };
   }
 
-  if (!recipient || recipient.length < 10) {
+  if (!isValidWhatsAppRecipient(settings?.whatsappRecipientPhone || '')) {
     const msg = 'Recipient WhatsApp phone number (E.164 digits with country code) is missing or invalid.';
     await logNotif('failed', '', msg);
     return { status: 'failed', providerMessageId: '', errorDetail: msg };

@@ -43,6 +43,7 @@ import {
 import { runDiscoveryAndMatchingCycle, updateSchedulerNextRunMetadata } from './scheduler.ts';
 import { validateOutboundUrl } from './security.ts';
 import { getWhatsAppEnvStatus, normalizeWhatsAppNumber, sendWhatsAppNotification } from './whatsapp.ts';
+import { isValidWhatsAppRecipient } from './phone.ts';
 import { requireOwnerFirebaseAuth, type AuthRequest } from '../src/middleware/auth.ts';
 
 function asyncHandler(
@@ -1606,6 +1607,14 @@ export function createJobAssistantRouter() {
         b.whatsapp_recipient_phone !== undefined
           ? normalizeWhatsAppNumber(String(b.whatsapp_recipient_phone))
           : current?.whatsappRecipientPhone || '';
+      if (
+        b.whatsapp_recipient_phone !== undefined &&
+        String(b.whatsapp_recipient_phone).trim() &&
+        !isValidWhatsAppRecipient(String(b.whatsapp_recipient_phone))
+      ) {
+        res.status(400).json({ error: 'Enter a valid WhatsApp number with country code (10–15 digits).' });
+        return;
+      }
       const rawInterval = Number(
         b.schedule_interval_minutes ?? current?.scheduleIntervalMinutes ?? DEFAULT_SCHEDULER_INTERVAL_MINUTES,
       );

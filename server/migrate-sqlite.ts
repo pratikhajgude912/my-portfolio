@@ -179,11 +179,12 @@ export async function importFromSqliteIfPresent(
     const sqliteSettings = safeGet('SELECT * FROM integration_settings WHERE id = 1');
     if (sqliteSettings) {
       const pgSettingsRows = await executor
-        .select({ updatedAt: integrationSettings.updatedAt, lastScheduledRunAt: integrationSettings.lastScheduledRunAt })
+        .select({ updatedAt: integrationSettings.updatedAt, lastScheduledRunAt: integrationSettings.lastScheduledRunAt, whatsappRecipientPhone: integrationSettings.whatsappRecipientPhone })
         .from(integrationSettings)
         .where(eq(integrationSettings.id, 1))
         .limit(1);
       const pgUpdated = pgSettingsRows[0]?.updatedAt || '';
+      const recipientPhone = String(sqliteSettings.whatsapp_recipient_phone || pgSettingsRows[0]?.whatsappRecipientPhone || '');
       const sqliteUpdated = String(sqliteSettings.updated_at || '');
       if (
         pgSettingsRows.length === 0 ||
@@ -199,7 +200,7 @@ export async function importFromSqliteIfPresent(
             id: 1,
             minMatchScoreNotify: Number(sqliteSettings.min_match_score_notify ?? 90),
             whatsappOptIn: Number(sqliteSettings.whatsapp_opt_in ?? 0),
-            whatsappRecipientPhone: String(sqliteSettings.whatsapp_recipient_phone || '+919561843630'),
+            whatsappRecipientPhone: recipientPhone,
             whatsappTemplateNewMatch: String(sqliteSettings.whatsapp_template_new_match || 'prarts_new_job_match'),
             whatsappTemplateApproval: String(sqliteSettings.whatsapp_template_approval || 'prarts_job_approval_needed'),
             whatsappTemplatePrep: String(sqliteSettings.whatsapp_template_prep || 'prarts_application_ready'),
@@ -216,7 +217,7 @@ export async function importFromSqliteIfPresent(
             set: {
               minMatchScoreNotify: Number(sqliteSettings.min_match_score_notify ?? 90),
               whatsappOptIn: Number(sqliteSettings.whatsapp_opt_in ?? 0),
-              whatsappRecipientPhone: String(sqliteSettings.whatsapp_recipient_phone || '+919561843630'),
+              whatsappRecipientPhone: recipientPhone,
               whatsappTemplateNewMatch: String(sqliteSettings.whatsapp_template_new_match || 'prarts_new_job_match'),
               whatsappTemplateApproval: String(sqliteSettings.whatsapp_template_approval || 'prarts_job_approval_needed'),
               whatsappTemplatePrep: String(sqliteSettings.whatsapp_template_prep || 'prarts_application_ready'),
