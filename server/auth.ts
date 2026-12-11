@@ -1,4 +1,11 @@
 import crypto from 'node:crypto';
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end--;
+  }
+  return value.slice(0, end);
+}
 
 export function constantTimeHeaderMatch(headerVal: string | undefined, expectedEnv: string | undefined): boolean {
   if (!headerVal || !expectedEnv || !expectedEnv.trim()) return false;
@@ -97,8 +104,8 @@ export async function verifyCloudSchedulerOidcToken(
     return { valid: false, reason: 'Service account email mismatch.' };
   }
   if (expectedAudience && expectedAudience.trim()) {
-    const cleanExpected = expectedAudience.trim().replace(/\/+$/, '');
-    const cleanAud = String(payload.aud || '').trim().replace(/\/+$/, '');
+    const cleanExpected = stripTrailingSlashes(expectedAudience.trim());
+    const cleanAud = stripTrailingSlashes(String(payload.aud || '').trim());
     if (cleanAud !== cleanExpected) {
       return { valid: false, reason: 'OIDC audience mismatch.' };
     }
