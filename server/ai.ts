@@ -3,14 +3,21 @@ import type { ProfileRecord } from './db.ts';
 
 export const AI_MODEL_NAME = 'gemini-4-hydrogen';
 
+function resolveGeminiApiKey(): string | undefined {
+  const dedicatedKey = process.env.JOB_ASSISTANT_GEMINI_KEY?.trim();
+  if (dedicatedKey) return dedicatedKey;
+  const fallbackKey = process.env.GEMINI_API_KEY?.trim();
+  return fallbackKey || undefined;
+}
+
 export function isGeminiConfigured(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
+  return Boolean(resolveGeminiApiKey());
 }
 
 function getClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = resolveGeminiApiKey();
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured in server environment secrets.');
+    throw new Error('JOB_ASSISTANT_GEMINI_KEY or GEMINI_API_KEY is not configured in server environment secrets.');
   }
   return new GoogleGenAI({
     apiKey,

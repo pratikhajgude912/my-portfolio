@@ -3,6 +3,7 @@
   "appId": "1:270043973560:web:d6a2df3be51d7d6ced314d",
   "apiKey": "AIzaSyB5WRRmUSSCcsUh-zhU1vWFRTpIWizHaFU",
   "authDomain": "khaki-xanthometer-qct7q.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-myportfolio-956dcc46-b48e-488a-96a1-685bc33c20b6",
   "storageBucket": "khaki-xanthometer-qct7q.firebasestorage.app",
   "messagingSenderId": "270043973560",
   "measurementId": "",
