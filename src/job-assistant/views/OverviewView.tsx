@@ -56,7 +56,7 @@ export function OverviewView({
         <div>
           <h2 className="text-lg font-semibold text-white">Pipeline Overview</h2>
           <p className="text-xs text-[#A1A1AA] mt-0.5">
-            Priority discovery (LinkedIn, Naukri, Company Careers, Public Feeds) · Auto-prep threshold &ge; {integrations?.highMatchThreshold ?? 90}% · India ({stats.indiaJobs}) &amp; Intl Remote India-Eligible ({stats.intlRemoteJobs}) · {stats.unscoredCount} unscored.
+            Priority discovery (LinkedIn, Naukri, Company Careers, Public Feeds) · Auto-prep threshold &ge; {integrations?.highMatchThreshold ?? 90}% · India-only ({stats.indiaJobs} matched) · {stats.unscoredCount} unscored.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -229,7 +229,7 @@ export function OverviewView({
                   ok: Boolean(integrations?.geminiConfigured),
                   detail: integrations?.geminiConfigured
                     ? `Active (${integrations.geminiModel}) · Auto-prep at >= ${integrations.highMatchThreshold ?? 90}%`
-                    : 'Set GEMINI_API_KEY in server secrets',
+                    : 'Set JOB_ASSISTANT_GEMINI_KEY in server secrets',
                 },
                 {
                   name: 'WhatsApp Business Cloud API',

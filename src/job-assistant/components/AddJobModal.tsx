@@ -34,6 +34,7 @@ export function AddJobModal({ token, onClose, onAdded, onUnauthorized }: AddJobM
     inserted: number;
     duplicates: number;
     expired: number;
+    locationExcluded?: number;
     parseErrors: string[];
     matchingResults: Array<{
       id: number;
@@ -140,6 +141,7 @@ export function AddJobModal({ token, onClose, onAdded, onUnauthorized }: AddJobM
         inserted: number;
         duplicates: number;
         expired: number;
+        locationExcluded?: number;
         parseErrors: string[];
         matchingResults: Array<{
           id: number;
@@ -382,6 +384,7 @@ export function AddJobModal({ token, onClose, onAdded, onUnauthorized }: AddJobM
                     <span>Source: {importReport.detectedPlatform}</span>
                     <span className="font-mono">
                       Parsed {importReport.parsed} · Imported {importReport.inserted} · Duplicates {importReport.duplicates}
+                      {importReport.locationExcluded ? ` · Non-India skipped ${importReport.locationExcluded}` : ''}
                       {importReport.expired ? ` · Expired ${importReport.expired}` : ''}
                     </span>
                   </div>

@@ -137,10 +137,10 @@ export async function analyzeJobWithGemini(job: JobInputForAi, profile: ProfileR
         systemInstruction: [
           'You are a precise career matching analyst for Pratik Hajgude, a multidisciplinary designer based in India with 8+ years experience.',
           'Target roles: Graphic Designer, Creative Designer, Visual Designer, UI/UX Designer, Presentation Designer, PowerPoint Designer.',
-          'Location preference rules:',
-          '- Primary location is India (any Indian city or India Remote/Hybrid/On-site) -> classify regionBucket as "India".',
-          '- International Remote jobs are acceptable ONLY if the posting explicitly allows applicants based in India (e.g. Worldwide, Global, Anywhere, APAC/India Remote) -> classify regionBucket as "International Remote (India Eligible)".',
-          '- International jobs restricted to US-only, UK-only, EU-only, Canada-only, EMEA-only, or non-India on-site -> classify regionBucket as "Outside India / Restricted", set isRelevant to false, and score below 35.',
+          'Location eligibility rules (INDIA-ONLY):',
+          '- Physical jobs in India (any Indian city/state, India On-site, Hybrid, or Remote-in-India) -> classify regionBucket as "India".',
+          '- Remote jobs are eligible ONLY when explicitly open to candidates residing in India (e.g., "Remote - India", "open to candidates residing in India", "work from anywhere in India") -> classify regionBucket as "India".',
+          '- Generic international remote roles ("Worldwide", "Global", "Anywhere", "APAC", "EMEA") without explicit India-resident availability, AND any overseas on-site/hybrid roles -> classify regionBucket as "Outside India / Restricted", set isRelevant to false, and score below 25.',
           'Relevance rules:',
           '- If the job is outside the target creative/graphic/visual/UI-UX/presentation/PowerPoint design disciplines (e.g., Software Engineer, Sales, HR, Data Entry), set isRelevant to false and score below 30.',
           '- NEVER invent skills, degrees, certifications, metrics, employers, or qualifications not present in the Verified Candidate Profile.',
@@ -153,15 +153,15 @@ export async function analyzeJobWithGemini(job: JobInputForAi, profile: ProfileR
           properties: {
             matchScore: {
               type: Type.INTEGER,
-              description: 'Integer match score from 0 to 100 prioritizing role relevance, verified skills, India or India-eligible remote fit, and experience alignment.',
+              description: 'Integer match score from 0 to 100 prioritizing role relevance, verified skills, India residency fit, and experience alignment.',
             },
             isRelevant: {
               type: Type.BOOLEAN,
-              description: 'True only if the role fits the target design disciplines AND is located in India or explicitly accepts India-based remote applicants.',
+              description: 'True only if the role fits the target design disciplines AND is based in India or remote explicitly open to candidates residing in India.',
             },
             regionBucket: {
               type: Type.STRING,
-              description: 'Must be exactly one of: "India", "International Remote (India Eligible)", or "Outside India / Restricted".',
+              description: 'Must be "India" for India-based or explicit India-eligible remote roles, otherwise "Outside India / Restricted".',
             },
             experienceRequired: {
               type: Type.STRING,

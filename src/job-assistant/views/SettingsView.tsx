@@ -464,7 +464,7 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
                 ) : (
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
                 )}
-                GEMINI_API_KEY: {envStatus?.geminiConfigured ? 'Configured' : 'Not set'}
+                JOB_ASSISTANT_GEMINI_KEY: {envStatus?.geminiConfigured ? 'Configured' : 'Not set'}
               </p>
               <p className="flex items-center gap-1.5 text-[#A1A1AA]">
                 {envStatus?.oidcSchedulerConfigured || envStatus?.cronSecretConfigured ? (

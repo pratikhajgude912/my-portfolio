@@ -26,7 +26,6 @@ import {
   notificationLogs,
   profile as profileTable,
   recordAuditLog,
-  REGION_BUCKETS,
   safeJsonArray,
   safeJsonValue,
   schedulerLogs,
@@ -36,6 +35,7 @@ import {
 import type { JobStatus } from './db.ts';
 import {
   autoPrepareApplicationDraftForJob,
+  evaluateIndiaJobLocation,
   inspectManualJobUrl,
   parseEmailAlertContent,
   storeCandidateAndMatch,
@@ -57,6 +57,16 @@ function asyncHandler(
       res.status(500).json({ error: msg });
     });
   };
+}
+
+function isRowIndiaEligible(row: typeof jobs.$inferSelect): boolean {
+  if (row.regionBucket !== 'India') return false;
+  return evaluateIndiaJobLocation({
+    location: row.location || '',
+    workMode: row.workMode || '',
+    descriptionText: row.descriptionText || '',
+    title: row.title || '',
+  }).eligible;
 }
 
 function serializeJob(row: typeof jobs.$inferSelect) {
@@ -210,6 +220,7 @@ export function createJobAssistantRouter() {
       let inserted = 0;
       let duplicates = 0;
       let expired = 0;
+      let locationExcluded = 0;
       const matchingResults: Array<Record<string, unknown>> = [];
 
       for (const c of parsedResult.candidates) {
@@ -244,14 +255,16 @@ export function createJobAssistantRouter() {
           duplicates += 1;
         } else if (outcome.outcome === 'expired') {
           expired += 1;
+        } else if (outcome.outcome === 'location_excluded') {
+          locationExcluded += 1;
         }
       }
 
       await recordAuditLog({
         eventType: 'email_alert_ingest',
         actor: 'webhook',
-        summary: `Webhook ingested ${parsedResult.detectedPlatform}: parsed ${parsedResult.candidates.length}, inserted ${inserted}, duplicates ${duplicates}, expired ${expired}.`,
-        details: { detectedPlatform: parsedResult.detectedPlatform, parseErrorsCount: parseErrors.length },
+        summary: `Webhook ingested ${parsedResult.detectedPlatform}: parsed ${parsedResult.candidates.length}, inserted ${inserted}, duplicates ${duplicates}, non-India skipped ${locationExcluded}, expired ${expired}.`,
+        details: { detectedPlatform: parsedResult.detectedPlatform, parseErrorsCount: parseErrors.length, locationExcluded },
       });
 
       res.json({
@@ -262,6 +275,7 @@ export function createJobAssistantRouter() {
         inserted,
         duplicates,
         expired,
+        locationExcluded,
         matchingResults,
       });
     }),
@@ -336,44 +350,31 @@ export function createJobAssistantRouter() {
   router.get(
     '/overview',
     asyncHandler(async (_req: Request, res: Response) => {
-      const [countsRows, recentJobsRows, recentNotifRows, recentRunRows, recentAuditRows, settingsRows] =
+      const [indiaCandidateRows, recentNotifRows, recentRunRows, recentAuditRows, settingsRows] =
         await Promise.all([
-          db
-            .select({
-              totalJobs: sql<number>`COUNT(*)`,
-              matchedJobs: sql<number>`SUM(CASE WHEN ${jobs.matchScore} IS NOT NULL THEN 1 ELSE 0 END)`,
-              unscoredCount: sql<number>`SUM(CASE WHEN ${jobs.matchScore} IS NULL THEN 1 ELSE 0 END)`,
-              indiaJobs: sql<number>`SUM(CASE WHEN ${jobs.matchScore} IS NOT NULL AND ${jobs.regionBucket} = 'India' THEN 1 ELSE 0 END)`,
-              intlRemoteJobs: sql<number>`SUM(CASE WHEN ${jobs.matchScore} IS NOT NULL AND ${jobs.regionBucket} = 'International Remote (India Eligible)' THEN 1 ELSE 0 END)`,
-              pendingApprovals: sql<number>`SUM(CASE WHEN ${jobs.status} = 'Awaiting Approval' THEN 1 ELSE 0 END)`,
-              approvedReady: sql<number>`SUM(CASE WHEN ${jobs.status} = 'Approved' THEN 1 ELSE 0 END)`,
-              submittedCount: sql<number>`SUM(CASE WHEN ${jobs.status} = 'Submitted' THEN 1 ELSE 0 END)`,
-              interviewCount: sql<number>`SUM(CASE WHEN ${jobs.status} = 'Interview' THEN 1 ELSE 0 END)`,
-              savedCount: sql<number>`SUM(CASE WHEN ${jobs.isSaved} = 1 THEN 1 ELSE 0 END)`,
-            })
-            .from(jobs),
-          db.select().from(jobs).orderBy(desc(jobs.updatedAt)).limit(6),
+          db.select().from(jobs).where(eq(jobs.regionBucket, 'India')).orderBy(desc(jobs.updatedAt)),
           db.select().from(notificationLogs).orderBy(desc(notificationLogs.id)).limit(8),
           db.select().from(schedulerLogs).orderBy(desc(schedulerLogs.id)).limit(5),
           db.select().from(auditLogs).orderBy(desc(auditLogs.id)).limit(20),
           db.select().from(integrationSettings).where(eq(integrationSettings.id, 1)).limit(1),
         ]);
 
-      const counts = countsRows[0];
+      const eligibleJobs = indiaCandidateRows.filter(isRowIndiaEligible);
+      const matchedCount = eligibleJobs.filter((r) => r.matchScore !== null && r.matchScore !== undefined).length;
       const settings = settingsRows[0];
 
       res.json({
         stats: {
-          totalJobs: Number(counts?.totalJobs ?? 0),
-          matchedJobs: Number(counts?.matchedJobs ?? 0),
-          unscoredCount: Number(counts?.unscoredCount ?? 0),
-          indiaJobs: Number(counts?.indiaJobs ?? 0),
-          intlRemoteJobs: Number(counts?.intlRemoteJobs ?? 0),
-          pendingApprovals: Number(counts?.pendingApprovals ?? 0),
-          approvedReady: Number(counts?.approvedReady ?? 0),
-          submittedCount: Number(counts?.submittedCount ?? 0),
-          interviewCount: Number(counts?.interviewCount ?? 0),
-          savedCount: Number(counts?.savedCount ?? 0),
+          totalJobs: eligibleJobs.length,
+          matchedJobs: matchedCount,
+          unscoredCount: eligibleJobs.length - matchedCount,
+          indiaJobs: matchedCount,
+          intlRemoteJobs: 0,
+          pendingApprovals: eligibleJobs.filter((r) => r.status === 'Awaiting Approval').length,
+          approvedReady: eligibleJobs.filter((r) => r.status === 'Approved').length,
+          submittedCount: eligibleJobs.filter((r) => r.status === 'Submitted').length,
+          interviewCount: eligibleJobs.filter((r) => r.status === 'Interview').length,
+          savedCount: eligibleJobs.filter((r) => Number(r.isSaved) === 1).length,
         },
         integrations: {
           geminiConfigured: isGeminiConfigured(),
@@ -389,7 +390,7 @@ export function createJobAssistantRouter() {
           nextScheduledRunAt: settings?.nextScheduledRunAt || '',
           highMatchThreshold: Number(settings?.minMatchScoreNotify ?? DEFAULT_HIGH_MATCH_THRESHOLD),
         },
-        recentJobs: recentJobsRows.map(serializeJob),
+        recentJobs: eligibleJobs.slice(0, 6).map(serializeJob),
         recentNotifications: recentNotifRows.map(serializeNotificationLog),
         recentRuns: recentRunRows.map(serializeSchedulerLog),
         recentAuditLogs: recentAuditRows.map(serializeAuditLog),
@@ -475,15 +476,17 @@ export function createJobAssistantRouter() {
       const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
       const minScore = req.query.minScore ? Number(req.query.minScore) : null;
 
-      const conditions = [];
+      if (regionBucket && regionBucket !== 'India') {
+        res.json({ jobs: [] });
+        return;
+      }
+
+      const conditions = [eq(jobs.regionBucket, 'India')];
       if (status && (VALID_STATUSES as readonly string[]).includes(status)) {
         conditions.push(eq(jobs.status, status));
       }
       if (sourceCategory && (SOURCE_CATEGORIES as readonly string[]).includes(sourceCategory)) {
         conditions.push(eq(jobs.sourceCategory, sourceCategory));
-      }
-      if (regionBucket && (REGION_BUCKETS as readonly string[]).includes(regionBucket)) {
-        conditions.push(eq(jobs.regionBucket, regionBucket));
       }
       if (saved) {
         conditions.push(eq(jobs.isSaved, 1));
@@ -507,7 +510,7 @@ export function createJobAssistantRouter() {
       const rows = await db
         .select()
         .from(jobs)
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .where(and(...conditions))
         .orderBy(
           sql`CASE WHEN ${jobs.matchScore} IS NULL THEN 1 ELSE 0 END ASC`,
           sql`COALESCE(${jobs.isRelevant}, 0) DESC`,
@@ -517,7 +520,7 @@ export function createJobAssistantRouter() {
         )
         .limit(250);
 
-      res.json({ jobs: rows.map(serializeJob) });
+      res.json({ jobs: rows.filter(isRowIndiaEligible).map(serializeJob) });
     }),
   );
 
@@ -571,6 +574,14 @@ export function createJobAssistantRouter() {
           { runAiMatch: runAi, actor: 'owner', notifyWhatsApp: true },
         );
 
+        if (result.outcome === 'location_excluded') {
+          res.status(400).json({
+            error:
+              result.locationReason ||
+              'Only jobs based in India or remote roles explicitly open to India residents are accepted.',
+          });
+          return;
+        }
         if (result.outcome === 'duplicate') {
           res.status(409).json({
             error: 'This job already exists in your tracker (duplicate prevented).',
@@ -608,7 +619,7 @@ export function createJobAssistantRouter() {
       }
       if (!isGeminiConfigured()) {
         res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured in Settings > Secrets. Add your Gemini API key on the server to run AI matching.',
+          error: 'JOB_ASSISTANT_GEMINI_KEY is not configured in Settings > Secrets. Add your Gemini API key on the server to run AI matching.',
         });
         return;
       }
@@ -641,12 +652,21 @@ export function createJobAssistantRouter() {
               : 'Matched'
             : currentStatus;
 
+        const locationCheck = evaluateIndiaJobLocation({
+          location: analysis.location || row.location || '',
+          workMode: analysis.workMode || row.workMode || '',
+          descriptionText: row.descriptionText || '',
+          title: row.title || '',
+        });
+        const effectiveRegionBucket =
+          row.regionBucket === 'India' && locationCheck.eligible ? 'India' : analysis.regionBucket;
+
         await db
           .update(jobs)
           .set({
             matchScore: analysis.matchScore,
             isRelevant: analysis.isRelevant ? 1 : 0,
-            regionBucket: analysis.regionBucket,
+            regionBucket: effectiveRegionBucket,
             experienceRequired: analysis.experienceRequired,
             matchingSkillsJson: JSON.stringify(analysis.matchingSkills),
             missingSkillsJson: JSON.stringify(analysis.missingOrPreferredSkills),
@@ -1088,7 +1108,7 @@ export function createJobAssistantRouter() {
           prepError = err instanceof Error ? err.message : 'Application preparation failed';
         }
       } else if (!alreadyPrepared && !isGeminiConfigured()) {
-        prepError = 'Approved! Add GEMINI_API_KEY in server secrets to auto-draft tailored cover letters and screening answers.';
+        prepError = 'Approved! Add JOB_ASSISTANT_GEMINI_KEY in server secrets to auto-draft tailored cover letters and screening answers.';
       }
 
       await recordAuditLog({
@@ -1128,7 +1148,7 @@ export function createJobAssistantRouter() {
       }
       if (!isGeminiConfigured()) {
         res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured in server secrets. Set it to generate tailored cover letters and screening answers.',
+          error: 'JOB_ASSISTANT_GEMINI_KEY is not configured in server secrets. Set it to generate tailored cover letters and screening answers.',
         });
         return;
       }
@@ -1394,6 +1414,7 @@ export function createJobAssistantRouter() {
       const matchingResults: Array<Record<string, unknown>> = [];
       let duplicates = 0;
       let expired = 0;
+      let locationExcluded = 0;
       let aiNotice = '';
 
       for (const c of parsedResult.candidates) {
@@ -1426,14 +1447,16 @@ export function createJobAssistantRouter() {
           duplicates += 1;
         } else if (outcome.outcome === 'expired') {
           expired += 1;
+        } else if (outcome.outcome === 'location_excluded') {
+          locationExcluded += 1;
         }
       }
 
       await recordAuditLog({
         eventType: 'email_alert_ingest',
         actor: 'owner',
-        summary: `Manual alert email import (${parsedResult.detectedPlatform}): parsed ${parsedResult.candidates.length}, inserted ${insertedJobs.length}, duplicates ${duplicates}, expired ${expired}.`,
-        details: { detectedPlatform: parsedResult.detectedPlatform, parseErrorsCount: parseErrors.length },
+        summary: `Manual alert email import (${parsedResult.detectedPlatform}): parsed ${parsedResult.candidates.length}, inserted ${insertedJobs.length}, duplicates ${duplicates}, non-India skipped ${locationExcluded}, expired ${expired}.`,
+        details: { detectedPlatform: parsedResult.detectedPlatform, parseErrorsCount: parseErrors.length, locationExcluded },
       });
 
       res.json({
@@ -1443,6 +1466,7 @@ export function createJobAssistantRouter() {
         inserted: insertedJobs.length,
         duplicates,
         expired,
+        locationExcluded,
         jobs: insertedJobs,
         matchingResults,
         aiNotice,

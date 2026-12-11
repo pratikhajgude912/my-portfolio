@@ -56,7 +56,7 @@ export function JobsView({
   const [minScore, setMinScore] = useState<number>(0);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [sourceFilter, setSourceFilter] = useState<string>('ALL');
-  const [regionFilter, setRegionFilter] = useState<string>('ALL');
+  const [workModeFilter, setWorkModeFilter] = useState<string>('ALL');
   const [matchedTab, setMatchedTab] = useState<'scored' | 'unscored'>('scored');
   const [selectedId, setSelectedId] = useState<number | null>(initialSelectedJobId);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -97,7 +97,7 @@ export function JobsView({
         if (statusFilter !== 'ALL' && j.status !== statusFilter) return false;
       }
       if (sourceFilter !== 'ALL' && j.source_category !== sourceFilter) return false;
-      if (regionFilter !== 'ALL' && j.region_bucket !== regionFilter) return false;
+      if (workModeFilter !== 'ALL' && !(j.work_mode || '').toLowerCase().includes(workModeFilter.toLowerCase())) return false;
       if (minScore > 0 && (j.match_score === null || j.match_score < minScore)) return false;
       if (search.trim()) {
         const q = search.trim().toLowerCase();
@@ -106,7 +106,7 @@ export function JobsView({
       }
       return true;
     });
-  }, [jobs, mode, matchedTab, statusFilter, sourceFilter, regionFilter, minScore, search]);
+  }, [jobs, mode, matchedTab, statusFilter, sourceFilter, workModeFilter, minScore, search]);
 
   const selectedJob = useMemo(() => {
     if (filtered.length === 0) return null;
@@ -410,16 +410,15 @@ export function JobsView({
           <option value="Manual Entries">Manual Entries</option>
         </select>
         <select
-          aria-label="Location region filter"
-          value={regionFilter}
-          onChange={(e) => setRegionFilter(e.target.value)}
+          aria-label="India work mode filter"
+          value={workModeFilter}
+          onChange={(e) => setWorkModeFilter(e.target.value)}
           className="rounded-lg bg-[#111215] border border-[#23252A] px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-[#E24A1A]"
         >
-          <option value="ALL">All regions</option>
-          <option value="India">India (Primary)</option>
-          <option value="International Remote (India Eligible)">International Remote (India Eligible)</option>
-          <option value="Outside India / Restricted">Outside India / Restricted</option>
-          <option value="Unclassified">Unclassified</option>
+          <option value="ALL">India: All work modes</option>
+          <option value="Remote">Remote (India)</option>
+          <option value="Hybrid">Hybrid (India)</option>
+          <option value="On-site">On-site (India)</option>
         </select>
         {matchedTab === 'scored' && (
           <select

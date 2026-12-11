@@ -53,6 +53,9 @@ export interface DiscoveredCandidate {
   sourceCategory?: SourceCategory;
   sourcePriority?: number;
   sourceId?: number | null;
+  structuredLocation?: string;
+  remoteEligibleLocations?: string[];
+  structuredRemote?: boolean | null;
 }
 
 export interface EmailParseResult {
@@ -175,38 +178,192 @@ export function classifySourceCategory(
   return { category: 'Manual Entries', priority: 5 };
 }
 
+const INDIA_LOCATION_PATTERN =
+  /\b(india|pan[- ]?india|bharat|andhra pradesh|arunachal pradesh|assam|bihar|chhattisgarh|chattisgarh|goa|gujarat|haryana|himachal pradesh|jharkhand|karnataka|kerala|madhya pradesh|maharashtra|manipur|meghalaya|mizoram|nagaland|odisha|orissa|punjab|rajasthan|sikkim|tamil nadu|telangana|tripura|uttar pradesh|uttarakhand|west bengal|andaman and nicobar|chandigarh|dadra and nagar haveli|daman and diu|delhi|new delhi|delhi ncr|jammu and kashmir|jammu & kashmir|ladakh|lakshadweep|puducherry|pondicherry|pune|mumbai|navi mumbai|thane|bengaluru|bangalore|gurgaon|gurugram|noida|greater noida|ghaziabad|faridabad|hyderabad|secunderabad|chennai|kolkata|ahmedabad|gandhinagar|surat|vadodara|rajkot|solapur|nagpur|nashik|aurangabad|kochi|cochin|trivandrum|thiruvananthapuram|jaipur|udaipur|jodhpur|indore|bhopal|mohali|panchkula|ludhiana|coimbatore|madurai|mysuru|mysore|mangaluru|mangalore|visakhapatnam|vizag|vijayawada|bhubaneswar|patna|lucknow|kanpur|varanasi|dehradun|guwahati|srinagar|jammu|leh|ranchi|raipur|shimla)\b/i;
+
+const INDIA_EXCLUSION_PATTERN =
+  /\b(not in india|outside india|excluding india|except india|no india|india excluded|cannot hire(?: candidates)? in india|unable to hire in india|not eligible in india|not open to (?:applicants|candidates) in india|no remote in india|not available in india)\b/i;
+
+const OVERSEAS_LOCATION_PATTERN =
+  /\b(usa|u\.s\.a\.?|u\.s\.|united states|us only|usa only|united kingdom|uk only|uk|england|scotland|wales|london|manchester|ireland|dublin|canada|toronto|vancouver|montreal|ottawa|germany|deutschland|berlin|munich|münchen|hamburg|frankfurt|cologne|stuttgart|france|paris|lyon|netherlands|amsterdam|rotterdam|spain|madrid|barcelona|italy|milan|rome|poland|warsaw|krakow|portugal|lisbon|porto|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|switzerland|zurich|geneva|austria|vienna|belgium|brussels|czechia|prague|romania|bucharest|hungary|budapest|greece|athens|turkey|istanbul|australia|sydney|melbourne|brisbane|perth|new zealand|auckland|singapore|malaysia|kuala lumpur|indonesia|jakarta|thailand|bangkok|vietnam|philippines|manila|japan|tokyo|osaka|south korea|seoul|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|uae|united arab emirates|dubai|abu dhabi|saudi arabia|riyadh|qatar|doha|israel|tel aviv|brazil|sao paulo|mexico|mexico city|argentina|buenos aires|colombia|bogota|chile|santiago|south africa|cape town|nigeria|egypt|cairo|europe|eu only|eea|emea|americas|latam|north america|south america|new york|nyc|san francisco|bay area|los angeles|seattle|austin|chicago|boston|denver|atlanta|miami|california|texas|florida|massachusetts|washington|illinois|new jersey|colorado)\b/i;
+
+const OVERSEAS_ISO_SUFFIX_PATTERN =
+  /(?:^|,\s*)(?:US|USA|UK|GB|DE|FR|CA|AU|SG|NL|IE|ES|IT|PL|PT|SE|CH|AT|BE|JP|KR|CN|HK|TW|AE|BR|MX|NZ|EU)\s*$/;
+
+const GENERIC_REMOTE_LABEL_PATTERN =
+  /^(?:remote|anywhere|worldwide|global|international|work from anywhere|wfh|fully remote|100% remote|apac|asia|all regions|remote\s*[-–—/]\s*(?:worldwide|anywhere|global|international))$/i;
+
+const EXPLICIT_INDIA_REMOTE_TEXT_PATTERN =
+  /\b(remote\s*(?:-|–|—|\(|:|in|from)?\s*india|india\s*(?:-|–|—|\(|:)?\s*remote|open to (?:applicants|candidates|talent)?\s*(?:based |residing |located )?in india|accept(?:s|ing)? (?:applicants|candidates) (?:based |residing |located )?in india|(?:applicants|candidates) (?:must be )?(?:based |residing |located )in india|residents? of india|residing in india|must reside in india|work from anywhere in india|anywhere in india|pan[- ]?india remote|eligible (?:to work )?(?:from|in) india|remote work (?:from|in) india|available to candidates (?:based |residing )?in india)\b/i;
+
+function isIndiaLocationToken(value: string, allowIsoCountryCode = false): boolean {
+  const trimmed = (value || '').trim();
+  if (!trimmed || INDIA_EXCLUSION_PATTERN.test(trimmed)) return false;
+  if (INDIA_LOCATION_PATTERN.test(trimmed)) return true;
+  if (allowIsoCountryCode && !OVERSEAS_LOCATION_PATTERN.test(trimmed)) {
+    return /^(?:IN|IND)$/i.test(trimmed);
+  }
+  return false;
+}
+
+function isOverseasLocationToken(value: string): boolean {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return false;
+  return OVERSEAS_LOCATION_PATTERN.test(trimmed) || OVERSEAS_ISO_SUFFIX_PATTERN.test(trimmed);
+}
+
+function hasPureIndiaSegment(value: string, allowIsoCountryCode = false): boolean {
+  const segments = (value || '')
+    .split(/[;/|]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return segments.some((seg) => isIndiaLocationToken(seg, allowIsoCountryCode) && !isOverseasLocationToken(seg));
+}
+
+export interface LocationEvaluationInput {
+  location?: string;
+  workMode?: string;
+  descriptionText?: string;
+  structuredLocation?: string;
+  remoteEligibleLocations?: string[];
+  structuredRemote?: boolean | null;
+  title?: string;
+}
+
+export interface LocationEvaluationResult {
+  eligible: boolean;
+  regionBucket: RegionBucket;
+  reason: string;
+}
+
+function cleanLocationValue(val: string | undefined): string {
+  const trimmed = (val || '').trim();
+  if (/^(?:not specified|unspecified|n\/a|na|none|-)$/i.test(trimmed)) return '';
+  return trimmed;
+}
+
+export function evaluateIndiaJobLocation(input: LocationEvaluationInput): LocationEvaluationResult {
+  const rawLocation = cleanLocationValue(input.location);
+  const structuredLoc =
+    input.structuredLocation !== undefined ? cleanLocationValue(input.structuredLocation) : rawLocation;
+  const modeLower = (input.workMode || '').toLowerCase();
+  const desc = (input.descriptionText || '').trim();
+  const title = (input.title || '').trim();
+  const eligibleList = (input.remoteEligibleLocations || []).map((v) => cleanLocationValue(v)).filter(Boolean);
+
+  if (INDIA_EXCLUSION_PATTERN.test(structuredLoc) || INDIA_EXCLUSION_PATTERN.test(desc)) {
+    return {
+      eligible: false,
+      regionBucket: 'Outside India / Restricted',
+      reason: 'Posting explicitly excludes India.',
+    };
+  }
+
+  const isExplicitHybridOrOnsite =
+    modeLower.includes('hybrid') ||
+    modeLower.includes('on-site') ||
+    modeLower.includes('onsite') ||
+    /\b(hybrid|on-?site|in-?office)\b/i.test(structuredLoc);
+
+  const isRemote =
+    input.structuredRemote === true ||
+    (!isExplicitHybridOrOnsite &&
+      (modeLower.includes('remote') ||
+        /\b(remote|work from home|wfh)\b/i.test(structuredLoc) ||
+        /\bremote\b/i.test(rawLocation) ||
+        /\b(fully remote|100% remote)\b/i.test(desc)));
+
+  // 1. Check structured eligible location / office / applicantLocationRequirements arrays first
+  if (eligibleList.length > 0) {
+    const hasIndiaInList = eligibleList.some((entry) => hasPureIndiaSegment(entry, true));
+    if (hasIndiaInList && (isRemote || !structuredLoc || hasPureIndiaSegment(structuredLoc, true))) {
+      return {
+        eligible: true,
+        regionBucket: 'India',
+        reason: isRemote
+          ? 'Remote role with structured India eligibility.'
+          : 'Structured job location is in India.',
+      };
+    }
+    const allOverseas = eligibleList.every((entry) => isOverseasLocationToken(entry));
+    if (allOverseas) {
+      return {
+        eligible: false,
+        regionBucket: 'Outside India / Restricted',
+        reason: 'Structured eligible locations are outside India.',
+      };
+    }
+  }
+
+  // 2. Check structured primary location string
+  if (structuredLoc) {
+    if (hasPureIndiaSegment(structuredLoc, false)) {
+      return {
+        eligible: true,
+        regionBucket: 'India',
+        reason: isRemote ? 'Remote role available in India.' : 'Job location is physically in India.',
+      };
+    }
+
+    // Specific non-India city/country/region in structured location (e.g. "Berlin", "USA Only", "London, UK")
+    if (isOverseasLocationToken(structuredLoc)) {
+      return {
+        eligible: false,
+        regionBucket: 'Outside India / Restricted',
+        reason: `Structured location "${structuredLoc}" is outside India.`,
+      };
+    }
+
+    // Generic international remote / unqualified remote label (e.g. "Worldwide", "Anywhere", "Remote")
+    if (isRemote || GENERIC_REMOTE_LABEL_PATTERN.test(structuredLoc)) {
+      if (EXPLICIT_INDIA_REMOTE_TEXT_PATTERN.test(desc) || EXPLICIT_INDIA_REMOTE_TEXT_PATTERN.test(title)) {
+        return {
+          eligible: true,
+          regionBucket: 'India',
+          reason: 'Remote role explicitly states availability for India residents.',
+        };
+      }
+      return {
+        eligible: false,
+        regionBucket: 'Outside India / Restricted',
+        reason: 'International/generic remote role does not explicitly accept India-based candidates.',
+      };
+    }
+
+    // Unrecognized non-India location on non-remote job -> exclude safely
+    return {
+      eligible: false,
+      regionBucket: 'Outside India / Restricted',
+      reason: `Location "${structuredLoc}" is not recognized as India.`,
+    };
+  }
+
+  // 3. No structured location provided: only allow if remote explicitly states India-resident availability
+  if (isRemote) {
+    if (EXPLICIT_INDIA_REMOTE_TEXT_PATTERN.test(desc) || EXPLICIT_INDIA_REMOTE_TEXT_PATTERN.test(title)) {
+      return {
+        eligible: true,
+        regionBucket: 'India',
+        reason: 'Remote role explicitly confirms availability in India.',
+      };
+    }
+    return {
+      eligible: false,
+      regionBucket: 'Outside India / Restricted',
+      reason: 'Remote role lacks explicit confirmation of India residency eligibility.',
+    };
+  }
+
+  // Conservatively reject non-remote jobs with missing or ambiguous location metadata
+  return {
+    eligible: false,
+    regionBucket: OVERSEAS_LOCATION_PATTERN.test(`${title}\n${desc}`) ? 'Outside India / Restricted' : 'Unclassified',
+    reason: 'Missing or ambiguous job location metadata; verified India location required.',
+  };
+}
+
 export function classifyRegionBucket(location: string, workMode: string, descriptionText: string): RegionBucket {
-  const loc = (location || '').toLowerCase();
-  const mode = (workMode || '').toLowerCase();
-  const desc = (descriptionText || '').toLowerCase();
-  const combined = `${loc} ${mode} ${desc}`;
-
-  const indiaPattern =
-    /\b(india|pune|mumbai|bengaluru|bangalore|delhi|new delhi|ncr|gurgaon|gurugram|noida|hyderabad|chennai|kolkata|ahmedabad|solapur|nagpur|nashik|kochi|jaipur|indore|chandigarh|mohali|thiruvananthapuram|pan india|maharashtra|karnataka|tamil nadu|telangana)\b/i;
-
-  if (indiaPattern.test(loc) || (indiaPattern.test(desc) && !/\b(us only|usa only|uk only|eu only)\b/i.test(combined))) {
-    return 'India';
-  }
-
-  const restrictedPattern =
-    /\b(us only|usa only|united states only|u\.s\. only|us citizens|must reside in the us|must be located in the us|uk only|eu only|europe only|canada only|australia only|germany only|emea only|americas only|latam only)\b/i;
-  if (restrictedPattern.test(combined)) {
-    return 'Outside India / Restricted';
-  }
-
-  const isRemote = mode.includes('remote') || /\bremote\b/i.test(loc) || /\b(fully remote|100% remote|work from anywhere)\b/i.test(desc);
-  const intlEligiblePattern =
-    /\b(worldwide|anywhere|global|international|work from anywhere|apac|asia|india accepted|open to india|remote - anywhere)\b/i;
-
-  if (isRemote && intlEligiblePattern.test(combined)) {
-    return 'International Remote (India Eligible)';
-  }
-
-  if (loc && !isRemote) {
-    return 'Outside India / Restricted';
-  }
-
-  return 'Unclassified';
+  return evaluateIndiaJobLocation({ location, workMode, descriptionText }).regionBucket;
 }
 
 function detectWorkMode(raw: string): string {
@@ -258,14 +415,32 @@ function parseRssOrAtom(xml: string, sourceName: string, sourceId: number | null
     if (!companyName) companyName = sourceName;
     if (!isRelevantDesignTitle(title)) continue;
 
+    const xmlLocation = stripHtmlToText(
+      extractXmlTag(item, 'location') ||
+        extractXmlTag(item, 'job:location') ||
+        extractXmlTag(item, 'country') ||
+        extractXmlTag(item, 'region') ||
+        '',
+    );
+    const workMode = detectWorkMode(`${rawTitle} ${xmlLocation} ${desc}`);
+    const locEval = evaluateIndiaJobLocation({
+      location: xmlLocation,
+      workMode,
+      descriptionText: desc,
+      structuredLocation: xmlLocation,
+      structuredRemote: workMode === 'Remote',
+      title,
+    });
+    if (!locEval.eligible) continue;
+
     const { category, priority } = classifySourceCategory(sourceName, link, 'rss_atom');
     results.push({
       externalId: guid,
       companyName,
       title,
       jobUrl: link,
-      location: stripHtmlToText(extractXmlTag(item, 'location') || ''),
-      workMode: detectWorkMode(`${rawTitle} ${desc}`),
+      location: xmlLocation,
+      workMode,
       salaryInfo: '',
       experienceRequired: extractExperienceFromText(desc),
       postedAt: pubDate,
@@ -275,6 +450,8 @@ function parseRssOrAtom(xml: string, sourceName: string, sourceId: number | null
       sourceCategory: category,
       sourcePriority: priority,
       sourceId,
+      structuredLocation: xmlLocation,
+      structuredRemote: workMode === 'Remote',
     });
   }
   return results;
@@ -311,9 +488,41 @@ function extractJsonLdJobPosting(html: string, url: string, sourceName: string):
             const companyName = String(org || '').trim() || new URL(url).hostname;
             const desc = stripHtmlToText(String(node['description'] || ''));
             const jobLoc = node['jobLocation'] as Record<string, unknown> | Array<Record<string, unknown>> | undefined;
-            const locObj = Array.isArray(jobLoc) ? jobLoc[0] : jobLoc;
-            const addr = (locObj?.['address'] as Record<string, unknown> | undefined) || {};
-            const location = [addr['addressLocality'], addr['addressRegion'], addr['addressCountry']].filter(Boolean).join(', ');
+            const locList = Array.isArray(jobLoc) ? jobLoc : jobLoc ? [jobLoc] : [];
+            const structuredLocations: string[] = [];
+            for (const locObj of locList) {
+              const addr = (locObj?.['address'] as Record<string, unknown> | undefined) || {};
+              const countryRaw = addr['addressCountry'];
+              const countryName =
+                typeof countryRaw === 'object' && countryRaw !== null
+                  ? String((countryRaw as Record<string, unknown>)['name'] || '')
+                  : String(countryRaw || '');
+              const formatted = [addr['addressLocality'], addr['addressRegion'], countryName]
+                .map((v) => String(v || '').trim())
+                .filter(Boolean)
+                .join(', ');
+              if (formatted) structuredLocations.push(formatted);
+              if (countryName.trim()) structuredLocations.push(countryName.trim());
+            }
+
+            const appLocReq = node['applicantLocationRequirements'] as
+              | Record<string, unknown>
+              | Array<Record<string, unknown>>
+              | string
+              | undefined;
+            const appReqItems = Array.isArray(appLocReq) ? appLocReq : appLocReq ? [appLocReq] : [];
+            const remoteEligibleLocations: string[] = [];
+            for (const reqItem of appReqItems) {
+              if (typeof reqItem === 'string') {
+                if (reqItem.trim()) remoteEligibleLocations.push(reqItem.trim());
+              } else if (reqItem && typeof reqItem === 'object') {
+                const nameVal = String((reqItem as Record<string, unknown>)['name'] || '').trim();
+                if (nameVal) remoteEligibleLocations.push(nameVal);
+              }
+            }
+
+            const location = structuredLocations[0] || (remoteEligibleLocations.length > 0 ? `Remote (${remoteEligibleLocations.join(', ')})` : '');
+            const isTelecommute = String(node['jobLocationType'] || '').toUpperCase() === 'TELECOMMUTE';
             const salaryObj = node['baseSalary'] as Record<string, unknown> | undefined;
             const salaryVal = salaryObj?.['value'] as Record<string, unknown> | undefined;
             const salaryInfo = salaryVal
@@ -322,13 +531,14 @@ function extractJsonLdJobPosting(html: string, url: string, sourceName: string):
                   .join(' ')
               : '';
             const { category, priority } = classifySourceCategory(sourceName, url, 'career_page_feed');
+            const eligiblePool = [...remoteEligibleLocations, ...structuredLocations];
             return {
               externalId: String(node['identifier'] || url),
               companyName,
               title,
               jobUrl: url,
-              location: location || (node['jobLocationType'] === 'TELECOMMUTE' ? 'Remote' : ''),
-              workMode: node['jobLocationType'] === 'TELECOMMUTE' ? 'Remote' : detectWorkMode(desc),
+              location: location || (isTelecommute ? 'Remote' : ''),
+              workMode: isTelecommute ? 'Remote' : detectWorkMode(desc),
               salaryInfo,
               experienceRequired: extractExperienceFromText(desc),
               postedAt: String(node['datePosted'] || ''),
@@ -338,6 +548,9 @@ function extractJsonLdJobPosting(html: string, url: string, sourceName: string):
               sourceCategory: category,
               sourcePriority: priority,
               sourceId: null,
+              structuredLocation: location || (isTelecommute ? 'Remote' : ''),
+              remoteEligibleLocations: eligiblePool.length > 0 ? eligiblePool : undefined,
+              structuredRemote: isTelecommute,
             };
           }
         }
@@ -402,12 +615,27 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
         if (!title || !isRelevantDesignTitle(title)) continue;
         const desc = stripHtmlToText(String(j['description'] || ''));
         const jobUrl = String(j['url'] || '');
+        const reqLoc = String(j['candidate_required_location'] || '').trim();
+        const remoteEligibleLocations = reqLoc
+          ? reqLoc.split(/[,;/|]+/).map((s) => s.trim()).filter(Boolean)
+          : [];
+        const locEval = evaluateIndiaJobLocation({
+          location: reqLoc || 'Remote',
+          workMode: 'Remote',
+          descriptionText: desc,
+          structuredLocation: reqLoc || 'Remote',
+          remoteEligibleLocations,
+          structuredRemote: true,
+          title,
+        });
+        if (!locEval.eligible) continue;
+
         candidates.push({
           externalId: String(j['id'] || jobUrl),
           companyName: String(j['company_name'] || 'Unknown'),
           title,
           jobUrl,
-          location: String(j['candidate_required_location'] || 'Remote'),
+          location: reqLoc || 'Remote (India)',
           workMode: 'Remote',
           salaryInfo: String(j['salary'] || ''),
           experienceRequired: extractExperienceFromText(desc),
@@ -418,6 +646,9 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
           sourceCategory: 'Public Feeds',
           sourcePriority: 4,
           sourceId,
+          structuredLocation: reqLoc || 'Remote',
+          remoteEligibleLocations,
+          structuredRemote: true,
         });
       }
       return { candidates };
@@ -432,15 +663,27 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
         const title = String(j['title'] || '').trim();
         if (!title || !isRelevantDesignTitle(title, keywords)) continue;
         const remote = Boolean(j['remote']);
+        const locStr = String(j['location'] || '').trim();
         const desc = stripHtmlToText(String(j['description'] || ''));
+        const workMode = remote ? 'Remote' : detectWorkMode(`${locStr} ${desc}`);
+        const locEval = evaluateIndiaJobLocation({
+          location: locStr,
+          workMode,
+          descriptionText: desc,
+          structuredLocation: locStr,
+          structuredRemote: remote,
+          title,
+        });
+        if (!locEval.eligible) continue;
+
         const jobUrl = String(j['url'] || '');
         candidates.push({
           externalId: String(j['slug'] || jobUrl),
           companyName: String(j['company_name'] || 'Unknown'),
           title,
           jobUrl,
-          location: String(j['location'] || ''),
-          workMode: remote ? 'Remote' : detectWorkMode(desc),
+          location: locStr,
+          workMode,
           salaryInfo: '',
           experienceRequired: extractExperienceFromText(desc),
           postedAt: j['created_at'] ? new Date(Number(j['created_at']) * 1000).toISOString() : '',
@@ -450,6 +693,8 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
           sourceCategory: 'Public Feeds',
           sourcePriority: 4,
           sourceId,
+          structuredLocation: locStr,
+          structuredRemote: remote,
         });
         if (candidates.length >= 20) break;
       }
@@ -463,16 +708,32 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
       for (const j of list) {
         const title = String(j['title'] || '').trim();
         if (!title || !isRelevantDesignTitle(title)) continue;
-        const loc = (j['location'] as Record<string, unknown> | undefined)?.['name'];
+        const loc = String((j['location'] as Record<string, unknown> | undefined)?.['name'] || '').trim();
+        const officesRaw = Array.isArray(j['offices']) ? (j['offices'] as Array<Record<string, unknown>>) : [];
+        const officeLocations = officesRaw
+          .flatMap((o) => [String(o?.['location'] || '').trim(), String(o?.['name'] || '').trim()])
+          .filter(Boolean);
         const desc = stripHtmlToText(String(j['content'] || ''));
+        const workMode = detectWorkMode(`${loc} ${desc}`);
+        const locEval = evaluateIndiaJobLocation({
+          location: loc,
+          workMode,
+          descriptionText: desc,
+          structuredLocation: loc,
+          remoteEligibleLocations: officeLocations,
+          structuredRemote: workMode === 'Remote',
+          title,
+        });
+        if (!locEval.eligible) continue;
+
         const jobUrl = String(j['absolute_url'] || '');
         candidates.push({
           externalId: String(j['id'] || jobUrl),
           companyName: sourceName.replace(/\s*greenhouse.*$/i, '').trim() || sourceName,
           title,
           jobUrl,
-          location: String(loc || ''),
-          workMode: detectWorkMode(`${String(loc || '')} ${desc}`),
+          location: loc,
+          workMode,
           salaryInfo: extractSalaryFromText(desc),
           experienceRequired: extractExperienceFromText(desc),
           postedAt: String(j['updated_at'] || ''),
@@ -482,6 +743,9 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
           sourceCategory: 'Company Careers',
           sourcePriority: 3,
           sourceId,
+          structuredLocation: loc,
+          remoteEligibleLocations: officeLocations.length > 0 ? officeLocations : undefined,
+          structuredRemote: workMode === 'Remote',
         });
       }
       return { candidates };
@@ -494,15 +758,33 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
         const title = String(j['text'] || '').trim();
         if (!title || !isRelevantDesignTitle(title)) continue;
         const cats = (j['categories'] as Record<string, unknown> | undefined) || {};
+        const locStr = String(cats['location'] || '').trim();
+        const allLocs = Array.isArray(cats['allLocations'])
+          ? (cats['allLocations'] as unknown[]).map((v) => String(v || '').trim()).filter(Boolean)
+          : [];
         const desc = stripHtmlToText(String(j['descriptionPlain'] || j['description'] || ''));
+        const rawWorkplaceType = String(j['workplaceType'] || '').trim();
+        const workMode = rawWorkplaceType || detectWorkMode(`${locStr} ${desc}`);
+        const isStructuredRemote = rawWorkplaceType.toLowerCase() === 'remote' || workMode === 'Remote';
+        const locEval = evaluateIndiaJobLocation({
+          location: locStr,
+          workMode,
+          descriptionText: desc,
+          structuredLocation: locStr,
+          remoteEligibleLocations: allLocs,
+          structuredRemote: isStructuredRemote,
+          title,
+        });
+        if (!locEval.eligible) continue;
+
         const jobUrl = String(j['hostedUrl'] || j['applyUrl'] || '');
         candidates.push({
           externalId: String(j['id'] || jobUrl),
           companyName: sourceName.replace(/\s*lever.*$/i, '').trim() || sourceName,
           title,
           jobUrl,
-          location: String(cats['location'] || ''),
-          workMode: String(j['workplaceType'] || detectWorkMode(String(cats['location'] || ''))),
+          location: locStr,
+          workMode,
           salaryInfo: extractSalaryFromText(desc),
           experienceRequired: extractExperienceFromText(desc),
           postedAt: j['createdAt'] ? new Date(Number(j['createdAt'])).toISOString() : '',
@@ -512,6 +794,9 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
           sourceCategory: 'Company Careers',
           sourcePriority: 3,
           sourceId,
+          structuredLocation: locStr,
+          remoteEligibleLocations: allLocs.length > 0 ? allLocs : undefined,
+          structuredRemote: isStructuredRemote,
         });
       }
       return { candidates };
@@ -524,6 +809,18 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
     if (sourceType === 'career_page_feed') {
       const extracted = extractJsonLdJobPosting(rawBody, resp.url || validatedUrl.toString(), sourceName);
       if (extracted) {
+        const locEval = evaluateIndiaJobLocation({
+          location: extracted.location,
+          workMode: extracted.workMode,
+          descriptionText: extracted.descriptionText,
+          structuredLocation: extracted.structuredLocation,
+          remoteEligibleLocations: extracted.remoteEligibleLocations,
+          structuredRemote: extracted.structuredRemote,
+          title: extracted.title,
+        });
+        if (!locEval.eligible) {
+          return { candidates: [] };
+        }
         return { candidates: [{ ...extracted, sourceCategory: 'Company Careers', sourcePriority: 3, sourceId }] };
       }
       return {
@@ -851,7 +1148,7 @@ export function parseEmailAlertContent(
             experienceRequired = p;
           } else if (!salaryInfo && /(₹|inr|lpa|lacs?|lakhs?|usd|\$|not disclosed)/i.test(p)) {
             salaryInfo = p;
-          } else if (!location && /\b(india|pune|mumbai|bengaluru|bangalore|delhi|ncr|noida|gurgaon|gurugram|hyderabad|chennai|kolkata|ahmedabad|remote|hybrid|onsite)\b/i.test(p)) {
+          } else if (!location && (INDIA_LOCATION_PATTERN.test(p) || /\b(remote|hybrid|onsite)\b/i.test(p))) {
             location = p.replace(/\s*\((remote|hybrid|on-?site)\)\s*/gi, '').trim() || p;
             if (workMode === 'Not specified') workMode = detectWorkMode(p);
           } else if (title && !companyName && p.length >= 2 && p.length <= 75) {
@@ -1005,7 +1302,7 @@ export async function autoPrepareApplicationDraftForJob(
       prepError = err instanceof Error ? err.message : 'Auto-preparation via Gemini failed';
     }
   } else {
-    prepError = 'GEMINI_API_KEY not configured; verified application fields prepared without AI cover letter.';
+    prepError = 'JOB_ASSISTANT_GEMINI_KEY not configured; verified application fields prepared without AI cover letter.';
   }
 
   let applicationId = 0;
@@ -1096,7 +1393,7 @@ export async function storeCandidateAndMatch(
     notifyWhatsApp: true,
   },
 ): Promise<{
-  outcome: 'inserted' | 'duplicate' | 'expired';
+  outcome: 'inserted' | 'duplicate' | 'expired' | 'location_excluded';
   jobId?: number;
   title: string;
   companyName: string;
@@ -1109,17 +1406,34 @@ export async function storeCandidateAndMatch(
   autoPrepared?: boolean;
   whatsappStatus?: string;
   aiError?: string;
+  locationReason?: string;
 }> {
-  await ensureInitialized();
   const { category: sourceCategory, priority: sourcePriority } = candidate.sourceCategory
     ? { category: candidate.sourceCategory, priority: candidate.sourcePriority ?? 5 }
     : classifySourceCategory(candidate.sourceName, candidate.jobUrl);
 
-  const initialRegionBucket = classifyRegionBucket(
-    candidate.location,
-    candidate.workMode,
-    candidate.descriptionText,
-  );
+  const locationEvaluation = evaluateIndiaJobLocation({
+    location: candidate.location,
+    workMode: candidate.workMode,
+    descriptionText: candidate.descriptionText,
+    structuredLocation: candidate.structuredLocation,
+    remoteEligibleLocations: candidate.remoteEligibleLocations,
+    structuredRemote: candidate.structuredRemote,
+    title: candidate.title,
+  });
+  const initialRegionBucket = locationEvaluation.regionBucket;
+
+  if (!locationEvaluation.eligible) {
+    return {
+      outcome: 'location_excluded',
+      title: candidate.title,
+      companyName: candidate.companyName,
+      sourceName: candidate.sourceName,
+      sourceCategory,
+      regionBucket: initialRegionBucket,
+      locationReason: locationEvaluation.reason,
+    };
+  }
 
   if (isJobExpired(candidate.expiresAt, candidate.descriptionText)) {
     return {
@@ -1131,6 +1445,8 @@ export async function storeCandidateAndMatch(
       regionBucket: initialRegionBucket,
     };
   }
+
+  await ensureInitialized();
 
   const canonicalUrl = normalizeJobUrl(candidate.jobUrl);
   const dedupeKey = buildDedupeKey(candidate.companyName, candidate.title, canonicalUrl);
@@ -1217,7 +1533,7 @@ export async function storeCandidateAndMatch(
       matchScore: null,
       isRelevant: null,
       status: 'New',
-      aiError: !isGeminiConfigured() ? 'GEMINI_API_KEY not configured yet; saved as Unscored (New).' : undefined,
+      aiError: !isGeminiConfigured() ? 'JOB_ASSISTANT_GEMINI_KEY not configured yet; saved as Unscored (New).' : undefined,
     };
   }
 
@@ -1242,13 +1558,14 @@ export async function storeCandidateAndMatch(
 
     const isHighMatch = analysis.isRelevant && analysis.matchScore >= highMatchThreshold;
     const nextStatus = isHighMatch ? 'Awaiting Approval' : 'Matched';
+    const effectiveRegionBucket: RegionBucket = initialRegionBucket === 'India' ? 'India' : analysis.regionBucket;
 
     await db
       .update(jobs)
       .set({
         matchScore: analysis.matchScore,
         isRelevant: analysis.isRelevant ? 1 : 0,
-        regionBucket: analysis.regionBucket,
+        regionBucket: effectiveRegionBucket,
         experienceRequired: analysis.experienceRequired,
         matchingSkillsJson: JSON.stringify(analysis.matchingSkills),
         missingSkillsJson: JSON.stringify(analysis.missingOrPreferredSkills),

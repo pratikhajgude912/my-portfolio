@@ -21,6 +21,7 @@ export interface SchedulerRunResult {
   jobsFound: number;
   duplicatesSkipped: number;
   expiredSkipped: number;
+  locationSkipped: number;
   matchesCreated: number;
   notificationsSent: number;
   status: 'completed' | 'partial_errors' | 'skipped_overlap';
@@ -83,6 +84,7 @@ export async function runDiscoveryAndMatchingCycle(
           jobsFound: 0,
           duplicatesSkipped: 0,
           expiredSkipped: 0,
+          locationSkipped: 0,
           matchesCreated: 0,
           notificationsSent: 0,
           status: 'skipped_overlap',
@@ -116,6 +118,7 @@ export async function runDiscoveryAndMatchingCycle(
       let jobsFound = 0;
       let duplicatesSkipped = 0;
       let expiredSkipped = 0;
+      let locationSkipped = 0;
       let matchesCreated = 0;
       let notificationsSent = 0;
       const errors: string[] = [];
@@ -163,6 +166,10 @@ export async function runDiscoveryAndMatchingCycle(
             actor: runType === 'manual' ? 'owner' : 'scheduler',
             notifyWhatsApp: true,
           });
+          if (stored.outcome === 'location_excluded') {
+            locationSkipped += 1;
+            continue;
+          }
           if (stored.outcome === 'duplicate') {
             duplicatesSkipped += 1;
             continue;
@@ -186,10 +193,11 @@ export async function runDiscoveryAndMatchingCycle(
       const errorDetail = errors.join('; ');
       const summaryParts = [
         `Checked ${sourcesChecked} permitted source(s)`,
-        `${jobsFound} new job(s)`,
+        `${jobsFound} new India-eligible job(s)`,
         `${duplicatesSkipped} duplicate(s) skipped`,
+        locationSkipped > 0 ? `${locationSkipped} non-India skipped` : '',
         expiredSkipped > 0 ? `${expiredSkipped} expired skipped` : '',
-        aiReady ? `${matchesCreated} AI match(es)` : 'AI matching skipped (GEMINI_API_KEY not set)',
+        aiReady ? `${matchesCreated} AI match(es)` : 'AI matching skipped (JOB_ASSISTANT_GEMINI_KEY not set)',
         `${notificationsSent} WhatsApp notification(s) sent`,
         errors.length > 0 ? `Errors: ${errorDetail}` : '',
       ].filter(Boolean);
@@ -228,6 +236,7 @@ export async function runDiscoveryAndMatchingCycle(
           sourcesChecked,
           jobsFound,
           duplicatesSkipped,
+          locationSkipped,
           expiredSkipped,
           matchesCreated,
           notificationsSent,
@@ -243,6 +252,7 @@ export async function runDiscoveryAndMatchingCycle(
         jobsFound,
         duplicatesSkipped,
         expiredSkipped,
+        locationSkipped,
         matchesCreated,
         notificationsSent,
         status,
