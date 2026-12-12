@@ -1,4 +1,4 @@
-import { eq, or } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
 import {
   AI_MODEL_NAME,
   analyzeJobWithGemini,
@@ -100,30 +100,57 @@ export async function fetchWithRetry(
   throw lastError instanceof Error ? lastError : new Error('Network request failed');
 }
 
-const DESIGN_TITLE_KEYWORDS = [
-  'graphic designer',
-  'creative designer',
-  'visual designer',
-  'ui/ux',
-  'ui designer',
-  'ux designer',
-  'product designer',
-  'presentation designer',
-  'powerpoint',
-  'brand designer',
-  'branding',
-  'packaging designer',
-  'social media designer',
-  'communication designer',
-  'visual communication',
-  'illustrator',
-  'design',
+const NON_VISUAL_DESIGN_EXCLUSION_PATTERN =
+  /\b(?:asic|vlsi|rtl|fpga|pcb|cad|cam|cae|rf|analog|mixed[- ]?signal|physical\s+design|circuit|silicon|semiconductor|chip|hardware|mechanical|structural|civil|piping|electrical|hvac|tooling|mold|interior|fashion|textile|apparel|jewelry|jewellery|footwear|automotive|instructional\s+design(?:er)?|learning\s+design(?:er)?|curriculum\s+design(?:er)?|network\s+design(?:er)?|database\s+design(?:er)?|api\s+design(?:er)?|compiler|design\s+verification|design\s+engineer(?:ing)?|ui\s+engineer(?:ing)?|ux\s+engineer(?:ing)?|designated|designation)\b/i;
+
+const DESIGN_TITLE_PATTERNS: ReadonlyArray<RegExp> = [
+  /\b(?:graphic|graphics)\s+(?:design(?:er|ing)?|artist|lead|team\s+lead|manager|head|director|specialist|intern)\b/i,
+  /\bcreative\s+(?:design(?:er)?|director|lead|team\s+lead|head|manager|illustrator|specialist)\b/i,
+  /\bassociate\s+creative\s+director\b/i,
+  /\bvisual\s+(?:design(?:er)?|communication(?:\s+designer)?|artist|lead|specialist)\b/i,
+  /\b(?:visual\s+)?communication\s+designer\b/i,
+  /\bbrand\s+(?:identity\s+)?designer\b/i,
+  /\bbrand\s+design\s+(?:lead|team\s+lead|manager|head|director)\b/i,
+  /\b(?:manager|lead|team\s+lead|head|director)\s*[-–—:]?\s*branding\b/i,
+  /\bbranding\s+(?:designer|lead|manager|specialist)\b/i,
+  /\b(?:marketing|packaging|social\s+media|motion(?:\s+graphics?)?|digital|editorial|publication)\s+designer\b/i,
+  /\bpresentation\s+(?:designer|specialist|lead|manager)\b/i,
+  /\bpowerpoint\s+(?:designer|specialist|expert|lead)\b/i,
+  /\b(?:ui\s*\/\s*ux|ux\s*\/\s*ui)(?:\s+(?:designer|design|lead|manager|head))?\b/i,
+  /\b(?:ui|ux)\s+(?:and|&)\s+(?:ux|ui)\s+(?:designer|design|lead|manager|head)\b/i,
+  /\b(?:ui|ux)\s+(?:designer|design|lead|head|manager|director|architect)\b/i,
+  /\bproduct\s+design(?:er)?\b/i,
+  /\b(?:head|director|vp|vice\s+president)\s+(?:of\s+)?(?:product\s+|visual\s+|graphic\s+|graphics\s+|brand\s+|creative\s+|presentation\s+|ui\s*\/\s*ux\s+|ux\s+)?design\b/i,
+  /\b(?:head|director)\s+of\s+(?:creative|branding|visual|graphics)\b/i,
+  /\bdesign\s+(?:lead|team\s+lead|manager|director|head)\b/i,
+  /\b(?:graphics|creative|visual|brand)\s+(?:team\s+lead|head)\b/i,
+  /\billustrator\b/i,
+  /\bart\s+director\b/i,
+  /^(?:senior|sr\.?|lead|principal|staff|associate|junior|assistant)?\s*designer(?:\s*[-–—(].*)?$/i,
 ];
 
-function isRelevantDesignTitle(title: string, extraKeywords?: string[]): boolean {
-  const lower = title.toLowerCase();
-  const list = extraKeywords && extraKeywords.length > 0 ? extraKeywords : DESIGN_TITLE_KEYWORDS;
-  return list.some((kw) => lower.includes(kw.toLowerCase()));
+function escapeRegexLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function isRelevantDesignTitle(title: string, extraKeywords?: string[]): boolean {
+  const cleaned = (title || '').trim();
+  if (!cleaned) return false;
+  if (NON_VISUAL_DESIGN_EXCLUSION_PATTERN.test(cleaned)) return false;
+
+  if (extraKeywords && extraKeywords.length > 0) {
+    return extraKeywords.some((rawKw) => {
+      const kw = (rawKw || '').trim().toLowerCase();
+      if (!kw) return false;
+      if (kw === 'design') {
+        return /\bdesign(?:er|s)?\b/i.test(cleaned);
+      }
+      const boundaryRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegexLiteral(kw)}(?:$|[^a-z0-9])`, 'i');
+      return boundaryRe.test(cleaned);
+    });
+  }
+
+  return DESIGN_TITLE_PATTERNS.some((re) => re.test(cleaned));
 }
 
 export function classifySourceCategory(
@@ -727,9 +754,13 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
         if (!locEval.eligible) continue;
 
         const jobUrl = String(j['absolute_url'] || '');
+        const companyName =
+          String(config['companyName'] || '').trim() ||
+          sourceName.replace(/\s*greenhouse.*$/i, '').trim() ||
+          sourceName;
         candidates.push({
           externalId: String(j['id'] || jobUrl),
-          companyName: sourceName.replace(/\s*greenhouse.*$/i, '').trim() || sourceName,
+          companyName,
           title,
           jobUrl,
           location: loc,
@@ -778,9 +809,13 @@ export async function fetchFromPermittedSource(sourceRow: SourceRecordInput): Pr
         if (!locEval.eligible) continue;
 
         const jobUrl = String(j['hostedUrl'] || j['applyUrl'] || '');
+        const companyName =
+          String(config['companyName'] || '').trim() ||
+          sourceName.replace(/\s*lever.*$/i, '').trim() ||
+          sourceName;
         candidates.push({
           externalId: String(j['id'] || jobUrl),
-          companyName: sourceName.replace(/\s*lever.*$/i, '').trim() || sourceName,
+          companyName,
           title,
           jobUrl,
           location: locStr,
@@ -1385,6 +1420,241 @@ export async function autoPrepareApplicationDraftForJob(
   return { applicationId, prepError, whatsappStatus };
 }
 
+export interface EligibleBacklogJob {
+  id: number;
+  title: string;
+  companyName: string;
+  jobUrl: string;
+  location: string;
+  workMode: string;
+  salaryInfo: string;
+  experienceRequired: string;
+  sourceName: string;
+  descriptionText: string;
+  regionBucket: string;
+  expiresAt: string;
+  isExpired: number;
+  status: string;
+  matchScore: number | null;
+  createdAt: string;
+}
+
+export function isValidJobUrlSyntax(rawUrl: string): boolean {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function isBacklogJobEligibleForAiScoring(row: {
+  status: string;
+  matchScore: number | null;
+  regionBucket: string;
+  isExpired: number;
+  expiresAt: string;
+  jobUrl: string;
+  title: string;
+  companyName: string;
+  location: string;
+  workMode: string;
+  descriptionText: string;
+}): { eligible: boolean; reason?: string } {
+  if (row.status !== 'New') {
+    return { eligible: false, reason: `Status is "${row.status}", expected "New".` };
+  }
+  if (row.matchScore !== null && row.matchScore !== undefined) {
+    return { eligible: false, reason: 'Job already has a match score.' };
+  }
+  if (row.regionBucket !== 'India') {
+    return { eligible: false, reason: `Region bucket "${row.regionBucket}" is not India.` };
+  }
+  if (Number(row.isExpired) !== 0 || isJobExpired(row.expiresAt, row.descriptionText)) {
+    return { eligible: false, reason: 'Job is expired.' };
+  }
+  if (!isValidJobUrlSyntax(row.jobUrl)) {
+    return { eligible: false, reason: 'Job URL is missing or invalid.' };
+  }
+  if (!(row.title || '').trim() || !(row.companyName || '').trim()) {
+    return { eligible: false, reason: 'Required job title or company name is missing.' };
+  }
+  if (!(row.descriptionText || '').trim() && !(row.location || '').trim()) {
+    return { eligible: false, reason: 'Job location and description are both missing.' };
+  }
+
+  const workModeLower = (row.workMode || '').toLowerCase();
+  const remoteEligibleLocations =
+    workModeLower.includes('remote') && (row.location || '').trim()
+      ? row.location
+          .split(/[,;/|]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined;
+
+  const locEval = evaluateIndiaJobLocation({
+    location: row.location,
+    workMode: row.workMode,
+    descriptionText: row.descriptionText,
+    structuredLocation: row.location,
+    remoteEligibleLocations,
+    structuredRemote: workModeLower.includes('remote') ? true : undefined,
+    title: row.title,
+  });
+
+  if (!locEval.eligible || locEval.regionBucket !== 'India') {
+    return { eligible: false, reason: locEval.reason };
+  }
+
+  return { eligible: true };
+}
+
+export async function scoreSavedJobWithGemini(
+  job: {
+    id: number;
+    title: string;
+    companyName: string;
+    location: string;
+    workMode: string;
+    salaryInfo: string;
+    experienceRequired: string;
+    sourceName: string;
+    descriptionText: string;
+    initialRegionBucket: RegionBucket;
+  },
+  options: {
+    actor?: 'system' | 'owner' | 'webhook' | 'scheduler';
+    notifyWhatsApp?: boolean;
+    auditPrefix?: string;
+    requireUnscoredNew?: boolean;
+  } = {},
+): Promise<{
+  scored: boolean;
+  regionBucket: RegionBucket;
+  matchScore: number | null;
+  isRelevant: boolean | null;
+  status: string;
+  autoPrepared?: boolean;
+  whatsappStatus?: string;
+  aiError?: string;
+}> {
+  if (!isGeminiConfigured()) {
+    return {
+      scored: false,
+      regionBucket: job.initialRegionBucket,
+      matchScore: null,
+      isRelevant: null,
+      status: 'New',
+      aiError: 'JOB_ASSISTANT_GEMINI_KEY not configured yet; saved as Unscored (New).',
+    };
+  }
+
+  try {
+    const profile = await getProfile();
+    const settingsRows = await db.select().from(integrationSettings).where(eq(integrationSettings.id, 1)).limit(1);
+    const highMatchThreshold = Number(settingsRows[0]?.minMatchScoreNotify ?? DEFAULT_HIGH_MATCH_THRESHOLD);
+
+    const analysis = await analyzeJobWithGemini(
+      {
+        title: job.title,
+        companyName: job.companyName,
+        location: job.location,
+        workMode: job.workMode,
+        salaryInfo: job.salaryInfo,
+        experienceRequired: job.experienceRequired,
+        sourceName: job.sourceName,
+        descriptionText: job.descriptionText,
+      },
+      profile,
+    );
+
+    const isHighMatch = analysis.isRelevant && analysis.matchScore >= highMatchThreshold;
+    const nextStatus = isHighMatch ? 'Awaiting Approval' : 'Matched';
+    const effectiveRegionBucket: RegionBucket = job.initialRegionBucket === 'India' ? 'India' : analysis.regionBucket;
+
+    const updateCondition = options.requireUnscoredNew
+      ? and(eq(jobs.id, job.id), eq(jobs.status, 'New'), isNull(jobs.matchScore))
+      : eq(jobs.id, job.id);
+
+    const updatedRows = await db
+      .update(jobs)
+      .set({
+        matchScore: analysis.matchScore,
+        isRelevant: analysis.isRelevant ? 1 : 0,
+        regionBucket: effectiveRegionBucket,
+        experienceRequired: analysis.experienceRequired,
+        matchingSkillsJson: JSON.stringify(analysis.matchingSkills),
+        missingSkillsJson: JSON.stringify(analysis.missingOrPreferredSkills),
+        experienceSuitability: analysis.experienceSuitability,
+        responsibilitiesJson: JSON.stringify(analysis.responsibilities),
+        location: analysis.location,
+        workMode: analysis.workMode,
+        salaryInfo: analysis.salaryInfo,
+        recommendedResume: analysis.recommendedResume,
+        aiRationale: analysis.rationale,
+        aiModel: AI_MODEL_NAME,
+        status: nextStatus,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(updateCondition)
+      .returning({ id: jobs.id });
+
+    if (updatedRows.length === 0) {
+      return {
+        scored: false,
+        regionBucket: job.initialRegionBucket,
+        matchScore: null,
+        isRelevant: null,
+        status: 'New',
+      };
+    }
+
+    await recordAuditLog({
+      eventType: 'ai_match',
+      jobId: job.id,
+      actor: options.actor || 'system',
+      summary: `${options.auditPrefix || 'AI scored'} "${job.title}" at ${job.companyName}: ${analysis.matchScore}% (${analysis.regionBucket}, relevant=${analysis.isRelevant}).`,
+      details: { sourceName: job.sourceName, nextStatus, highMatchThreshold },
+    });
+
+    let autoPrepared = false;
+    let whatsappStatus: string | undefined;
+    let aiError: string | undefined;
+
+    if (isHighMatch) {
+      const prepOutcome = await autoPrepareApplicationDraftForJob(job.id, {
+        notifyWhatsApp: options.notifyWhatsApp !== false,
+        actor: options.actor || 'system',
+      });
+      autoPrepared = true;
+      whatsappStatus = prepOutcome.whatsappStatus;
+      aiError = prepOutcome.prepError;
+    }
+
+    return {
+      scored: true,
+      regionBucket: analysis.regionBucket,
+      matchScore: analysis.matchScore,
+      isRelevant: analysis.isRelevant,
+      status: nextStatus,
+      autoPrepared,
+      whatsappStatus,
+      aiError,
+    };
+  } catch (err) {
+    return {
+      scored: false,
+      regionBucket: job.initialRegionBucket,
+      matchScore: null,
+      isRelevant: null,
+      status: 'New',
+      aiError: err instanceof Error ? err.message : 'AI analysis failed',
+    };
+  }
+}
+
 export async function storeCandidateAndMatch(
   candidate: DiscoveredCandidate,
   options: { runAiMatch: boolean; actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; notifyWhatsApp?: boolean } = {
@@ -1537,101 +1807,40 @@ export async function storeCandidateAndMatch(
     };
   }
 
-  try {
-    const profile = await getProfile();
-    const settingsRows = await db.select().from(integrationSettings).where(eq(integrationSettings.id, 1)).limit(1);
-    const highMatchThreshold = Number(settingsRows[0]?.minMatchScoreNotify ?? DEFAULT_HIGH_MATCH_THRESHOLD);
-
-    const analysis = await analyzeJobWithGemini(
-      {
-        title: candidate.title,
-        companyName: candidate.companyName,
-        location: candidate.location,
-        workMode: candidate.workMode,
-        salaryInfo: candidate.salaryInfo,
-        experienceRequired: candidate.experienceRequired,
-        sourceName: candidate.sourceName,
-        descriptionText: candidate.descriptionText,
-      },
-      profile,
-    );
-
-    const isHighMatch = analysis.isRelevant && analysis.matchScore >= highMatchThreshold;
-    const nextStatus = isHighMatch ? 'Awaiting Approval' : 'Matched';
-    const effectiveRegionBucket: RegionBucket = initialRegionBucket === 'India' ? 'India' : analysis.regionBucket;
-
-    await db
-      .update(jobs)
-      .set({
-        matchScore: analysis.matchScore,
-        isRelevant: analysis.isRelevant ? 1 : 0,
-        regionBucket: effectiveRegionBucket,
-        experienceRequired: analysis.experienceRequired,
-        matchingSkillsJson: JSON.stringify(analysis.matchingSkills),
-        missingSkillsJson: JSON.stringify(analysis.missingOrPreferredSkills),
-        experienceSuitability: analysis.experienceSuitability,
-        responsibilitiesJson: JSON.stringify(analysis.responsibilities),
-        location: analysis.location,
-        workMode: analysis.workMode,
-        salaryInfo: analysis.salaryInfo,
-        recommendedResume: analysis.recommendedResume,
-        aiRationale: analysis.rationale,
-        aiModel: AI_MODEL_NAME,
-        status: nextStatus,
-        updatedAt: new Date().toISOString(),
-      })
-      .where(eq(jobs.id, jobId));
-
-    await recordAuditLog({
-      eventType: 'ai_match',
-      jobId,
+  const scored = await scoreSavedJobWithGemini(
+    {
+      id: jobId,
+      title: candidate.title,
+      companyName: candidate.companyName,
+      location: candidate.location,
+      workMode: candidate.workMode,
+      salaryInfo: candidate.salaryInfo,
+      experienceRequired: candidate.experienceRequired,
+      sourceName: candidate.sourceName,
+      descriptionText: candidate.descriptionText,
+      initialRegionBucket,
+    },
+    {
       actor: options.actor || 'system',
-      summary: `AI scored "${candidate.title}" at ${candidate.companyName}: ${analysis.matchScore}% (${analysis.regionBucket}, relevant=${analysis.isRelevant}).`,
-      details: { sourceName: candidate.sourceName, nextStatus, highMatchThreshold },
-    });
+      notifyWhatsApp: options.notifyWhatsApp,
+      auditPrefix: 'AI scored',
+      requireUnscoredNew: true,
+    },
+  );
 
-    let autoPrepared = false;
-    let whatsappStatus: string | undefined;
-    let aiError: string | undefined;
-
-    if (isHighMatch) {
-      const prepOutcome = await autoPrepareApplicationDraftForJob(jobId, {
-        notifyWhatsApp: options.notifyWhatsApp !== false,
-        actor: options.actor || 'system',
-      });
-      autoPrepared = true;
-      whatsappStatus = prepOutcome.whatsappStatus;
-      aiError = prepOutcome.prepError;
-    }
-
-    return {
-      outcome: 'inserted',
-      jobId,
-      title: candidate.title,
-      companyName: candidate.companyName,
-      sourceName: candidate.sourceName,
-      sourceCategory,
-      regionBucket: analysis.regionBucket,
-      matchScore: analysis.matchScore,
-      isRelevant: analysis.isRelevant,
-      status: nextStatus,
-      autoPrepared,
-      whatsappStatus,
-      aiError,
-    };
-  } catch (err) {
-    return {
-      outcome: 'inserted',
-      jobId,
-      title: candidate.title,
-      companyName: candidate.companyName,
-      sourceName: candidate.sourceName,
-      sourceCategory,
-      regionBucket: initialRegionBucket,
-      matchScore: null,
-      isRelevant: null,
-      status: 'New',
-      aiError: err instanceof Error ? err.message : 'AI analysis failed',
-    };
-  }
+  return {
+    outcome: 'inserted',
+    jobId,
+    title: candidate.title,
+    companyName: candidate.companyName,
+    sourceName: candidate.sourceName,
+    sourceCategory,
+    regionBucket: scored.regionBucket,
+    matchScore: scored.matchScore,
+    isRelevant: scored.isRelevant,
+    status: scored.status,
+    autoPrepared: scored.autoPrepared,
+    whatsappStatus: scored.whatsappStatus,
+    aiError: scored.aiError,
+  };
 }

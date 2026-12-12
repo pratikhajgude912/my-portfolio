@@ -1,4 +1,4 @@
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import { db as drizzleDb, pool } from '../src/db/index.ts';
 import {
   applications,
@@ -94,6 +94,154 @@ export const DEFAULT_PREFERRED_LOCATIONS = [
   'International Remote (India Applicants Accepted)',
 ];
 
+export interface SeedDiscoverySourceInput {
+  name: string;
+  sourceType: string;
+  sourcePlatform: string;
+  endpointUrl: string;
+  configJson: string;
+  enabled: number;
+}
+
+export const PHASE_1_DISCOVERY_SOURCES: ReadonlyArray<SeedDiscoverySourceInput> = [
+  {
+    name: 'Ethos Life Greenhouse',
+    sourceType: 'greenhouse_api',
+    sourcePlatform: 'Company Careers',
+    endpointUrl: 'https://boards-api.greenhouse.io/v1/boards/ethoslife/jobs?content=true',
+    configJson: JSON.stringify({
+      priority: 3,
+      phase: 1,
+      boardToken: 'ethoslife',
+      companyName: 'Ethos Life',
+      careerUrl: 'https://www.ethos.com/careers/',
+    }),
+    enabled: 1,
+  },
+  {
+    name: 'Razorpay Greenhouse',
+    sourceType: 'greenhouse_api',
+    sourcePlatform: 'Company Careers',
+    endpointUrl: 'https://boards-api.greenhouse.io/v1/boards/razorpaysoftwareprivatelimited/jobs?content=true',
+    configJson: JSON.stringify({
+      priority: 3,
+      phase: 1,
+      boardToken: 'razorpaysoftwareprivatelimited',
+      companyName: 'Razorpay',
+      careerUrl: 'https://razorpay.com/careers/',
+    }),
+    enabled: 1,
+  },
+  {
+    name: 'Inizio Greenhouse',
+    sourceType: 'greenhouse_api',
+    sourcePlatform: 'Company Careers',
+    endpointUrl: 'https://boards-api.greenhouse.io/v1/boards/inizio/jobs?content=true',
+    configJson: JSON.stringify({
+      priority: 3,
+      phase: 1,
+      boardToken: 'inizio',
+      companyName: 'Inizio',
+      careerUrl: 'https://inizio.com/our-businesses/medical/careers/',
+    }),
+    enabled: 1,
+  },
+  {
+    name: 'Zeta Global Greenhouse',
+    sourceType: 'greenhouse_api',
+    sourcePlatform: 'Company Careers',
+    endpointUrl: 'https://boards-api.greenhouse.io/v1/boards/zetaglobal/jobs?content=true',
+    configJson: JSON.stringify({
+      priority: 3,
+      phase: 1,
+      boardToken: 'zetaglobal',
+      companyName: 'Zeta Global',
+      careerUrl: 'https://www.zetaglobal.com/about/life-at-zeta/',
+    }),
+    enabled: 1,
+  },
+  {
+    name: 'Paytm Lever',
+    sourceType: 'lever_api',
+    sourcePlatform: 'Company Careers',
+    endpointUrl: 'https://api.lever.co/v0/postings/paytm?mode=json',
+    configJson: JSON.stringify({
+      priority: 3,
+      phase: 1,
+      leverSlug: 'paytm',
+      companyName: 'Paytm',
+      careerUrl: 'https://paytm.com/careers',
+    }),
+    enabled: 1,
+  },
+  {
+    name: 'Mindtickle Lever',
+    sourceType: 'lever_api',
+    sourcePlatform: 'Company Careers',
+    endpointUrl: 'https://api.lever.co/v0/postings/mindtickle?mode=json',
+    configJson: JSON.stringify({
+      priority: 3,
+      phase: 1,
+      leverSlug: 'mindtickle',
+      companyName: 'Mindtickle',
+      careerUrl: 'https://www.mindtickle.com/company/careers/',
+    }),
+    enabled: 1,
+  },
+  {
+    name: 'Meesho Lever',
+    sourceType: 'lever_api',
+    sourcePlatform: 'Company Careers',
+    endpointUrl: 'https://api.lever.co/v0/postings/meesho?mode=json',
+    configJson: JSON.stringify({
+      priority: 3,
+      phase: 1,
+      leverSlug: 'meesho',
+      companyName: 'Meesho',
+      careerUrl: 'https://www.meesho.io/jobs',
+    }),
+    enabled: 1,
+  },
+];
+
+function normalizeSourceEndpointForDedupe(endpointUrl: string): string {
+  return (endpointUrl || '').trim().toLowerCase().replace(/\/+$/, '');
+}
+
+export function findMissingPhase1Sources(existingEndpoints: string[]): SeedDiscoverySourceInput[] {
+  const existingSet = new Set(existingEndpoints.map(normalizeSourceEndpointForDedupe).filter(Boolean));
+  return PHASE_1_DISCOVERY_SOURCES.filter(
+    (src) => !existingSet.has(normalizeSourceEndpointForDedupe(src.endpointUrl)),
+  );
+}
+
+export const PHASE_1_SEED_ADVISORY_LOCK_ID = 95608;
+
+export async function seedPhase1SourcesInTransaction(
+  tx: Pick<typeof drizzleDb, 'execute' | 'select' | 'insert'>,
+  ts = nowIso(),
+): Promise<number> {
+  // Serialize Phase 1 seeding across concurrent Cloud Run instances with a transaction-level advisory lock.
+  // PostgreSQL automatically releases pg_advisory_xact_lock when the transaction commits or rolls back (including errors).
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(CAST(${PHASE_1_SEED_ADVISORY_LOCK_ID} AS bigint))`);
+
+  const currentSources = await tx
+    .select({ endpointUrl: discoverySources.endpointUrl })
+    .from(discoverySources);
+  const missingPhase1 = findMissingPhase1Sources(currentSources.map((s) => s.endpointUrl));
+  if (missingPhase1.length === 0) {
+    return 0;
+  }
+
+  await tx.insert(discoverySources).values(
+    missingPhase1.map((src) => ({
+      ...src,
+      createdAt: ts,
+    })),
+  );
+  return missingPhase1.length;
+}
+
 let initPromise: Promise<void> | null = null;
 
 export async function ensureInitialized(): Promise<void> {
@@ -101,6 +249,7 @@ export async function ensureInitialized(): Promise<void> {
     initPromise = (async () => {
       try {
         await drizzleDb.transaction(async (tx) => {
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(CAST(${PHASE_1_SEED_ADVISORY_LOCK_ID} AS bigint))`);
           const ts = nowIso();
 
           const existingProfiles = await tx
@@ -286,6 +435,9 @@ export async function ensureInitialized(): Promise<void> {
 
           // Non-destructive, idempotent import from legacy SQLite file if present on disk
           await importFromSqliteIfPresent(tx);
+
+          // Idempotently ensure the approved Phase 1 Greenhouse/Lever sources exist under the advisory lock
+          await seedPhase1SourcesInTransaction(tx, ts);
         });
       } catch (error) {
         initPromise = null;
