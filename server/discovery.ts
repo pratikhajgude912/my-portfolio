@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import {
   AI_MODEL_NAME,
   analyzeJobWithGemini,
@@ -9,6 +9,7 @@ import {
 } from './ai.ts';
 import {
   applications,
+  auditLogs,
   db,
   DEFAULT_HIGH_MATCH_THRESHOLD,
   ensureInitialized,
@@ -956,7 +957,64 @@ export async function inspectManualJobUrl(rawUrl: string): Promise<{
 
 
 const NOISE_URL_PATTERN =
-  /(unsubscribe|preferences|manage[-_]alerts|email[-_]settings|privacy|user-agreement|footer|feedback|\.(png|jpg|jpeg|gif|svg|css|js)(\?|$))/i;
+  /(unsubscribe|preferences|manage[-_]alerts|email[-_]settings|privacy|user-agreement|footer|feedback|\.(png|jpg|jpeg|gif|svg|css|js)$)/i;
+
+const TRACKING_REDIRECT_PARAM_NAMES = ['url', 'target', 'redirect', 'dest', 'destination', 'u'];
+
+function isDomainOrSubdomainHost(hostname: string, domain: string): boolean {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
+export function unwrapTrackingJobUrl(rawUrl: string): string {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    return rawUrl;
+  }
+
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+    return rawUrl;
+  }
+
+  const hostname = normalizeHostname(parsedUrl.hostname);
+  const pathname = parsedUrl.pathname.toLowerCase();
+  const isKnownPlatform =
+    isDomainOrSubdomainHost(hostname, 'linkedin.com') || isDomainOrSubdomainHost(hostname, 'naukri.com');
+
+  if (!isKnownPlatform) {
+    return rawUrl;
+  }
+
+  const looksLikeRedirectPath =
+    pathname.startsWith('/redir') ||
+    pathname.startsWith('/e/v2') ||
+    pathname.includes('/click') ||
+    pathname.includes('/track') ||
+    pathname.includes('/ctrk');
+
+  for (const paramName of TRACKING_REDIRECT_PARAM_NAMES) {
+    const candidate = parsedUrl.searchParams.get(paramName);
+    if (!candidate) continue;
+    const trimmed = candidate.trim();
+    if (!/^https?:\/\//i.test(trimmed) && !looksLikeRedirectPath) continue;
+    try {
+      const targetUrl = new URL(trimmed);
+      if (targetUrl.protocol !== 'https:' && targetUrl.protocol !== 'http:') continue;
+      const targetHost = normalizeHostname(targetUrl.hostname);
+      if (
+        isDomainOrSubdomainHost(targetHost, 'linkedin.com') ||
+        isDomainOrSubdomainHost(targetHost, 'naukri.com')
+      ) {
+        return targetUrl.toString();
+      }
+    } catch {
+      // Keep original URL if redirect target cannot be parsed.
+    }
+  }
+
+  return rawUrl;
+}
 
 function isGenuineJobUrl(rawUrl: string): boolean {
   let parsedUrl: URL;
@@ -973,25 +1031,27 @@ function isGenuineJobUrl(rawUrl: string): boolean {
 
   const hostname = normalizeHostname(parsedUrl.hostname);
   const pathname = parsedUrl.pathname.toLowerCase();
-  const urlParts = `${pathname}${parsedUrl.search}`;
 
-  if (NOISE_URL_PATTERN.test(urlParts)) return false;
+  // Check noise patterns only on pathname so tracking parameters (?trk=eml-...footer...) never reject real job links.
+  if (NOISE_URL_PATTERN.test(pathname)) return false;
 
-  const isDomainOrSubdomain = (domain: string) =>
-    hostname === domain || hostname.endsWith(`.${domain}`);
+  const isDomainOrSubdomain = (domain: string) => isDomainOrSubdomainHost(hostname, domain);
 
   if (isDomainOrSubdomain('linkedin.com')) {
     return (
       pathname.startsWith('/jobs/view') ||
       pathname.startsWith('/comm/jobs/view') ||
-      pathname.startsWith('/jobs/collections')
+      pathname.startsWith('/jobs/collections') ||
+      pathname.startsWith('/comm/jobs/collections')
     );
   }
 
   if (isDomainOrSubdomain('naukri.com')) {
     return (
       pathname.startsWith('/job-listings') ||
-      pathname.startsWith('/jd/')
+      pathname.startsWith('/jd/') ||
+      pathname.startsWith('/job-detail') ||
+      pathname.startsWith('/job-details')
     );
   }
 
@@ -1009,16 +1069,115 @@ function isGenuineJobUrl(rawUrl: string): boolean {
 
 
 function preprocessEmailBody(rawInput: string): string {
-  let normalized = String(rawInput || '').replace(/&amp;/gi, '&');
+  let normalized = String(rawInput || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#38;/gi, '&');
   normalized = normalized.replace(
     /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
     (_m, href, label) => {
       const cleanLabel = stripHtmlToText(String(label || '')).replace(/\s+/g, ' ').trim();
-      const cleanHref = String(href || '').trim();
+      const cleanHref = String(href || '').replace(/&amp;/gi, '&').replace(/&#38;/gi, '&').trim();
       return `\n${cleanLabel ? `${cleanLabel}\n` : ''}${cleanHref}\n`;
     },
   );
   return stripHtmlToText(normalized);
+}
+
+const EMAIL_CTA_OR_CHROME_PATTERN =
+  /^(?:view job|apply now|apply on company website|apply|complete your application|finish your application|finish applying|see all jobs|view all jobs|save job|saved|your saved job|job you saved|unsubscribe|manage alerts|manage your alerts|sent via|help|learn more|show more|view more jobs|view similar jobs)$/i;
+
+const EMAIL_DIGEST_OR_REMINDER_BANNER_PATTERN =
+  /^(?:your job alert for\b|recommended jobs for you\b|jobs matching your profile\b|top job picks for you\b|jobs you might be interested in\b|jobs recommended for you\b|you saved this job\b|don't miss out\b|still interested\??\b|application deadline\b|only \d+ days? left\b|closing soon\b|saved on\b|apply before\b|\d+\+?\s+new\s+.*jobs?\s+in\b)/i;
+
+const EMAIL_UI_NOISE_LINE_PATTERN =
+  /^(?:promoted|sponsored|easy apply|actively recruiting|fast responder|you'?re a top applicant|top applicant|be an early applicant|early applicant|featured|just posted|urgent|hot job|be among the first \d+ applicants?|(?:re)?posted\s+\d+\s+(?:minute|hour|day|week|month)s?\s+ago|\d+\s+(?:minute|hour|day|week|month)s?\s+ago|\d+\+?\s+applicants?|full[- ]?time|part[- ]?time|contract|internship|permanent|temporary|\d+(?:\.\d+)?\s*(?:★|⭐|stars?)?(?:\s*\(\s*\d+\+?\s*reviews?\s*\))?|\(\s*\d+\+?\s*reviews?\s*\)|\d+\+?\s*reviews?)$/i;
+
+const EMAIL_EMPLOYMENT_TYPE_TOKEN_PATTERN =
+  /^(?:full[- ]?time|part[- ]?time|contract|temporary|internship|permanent|freelance)$/i;
+
+function cleanEmailInlineNoise(line: string): string {
+  let cleaned = (line || '').trim();
+  if (!cleaned) return '';
+
+  // Remove inline rating/review clutter (e.g., "Razorpay 4.3 ★ (520 Reviews)" -> "Razorpay")
+  cleaned = cleaned
+    .replace(/\s*\(\s*\d+\+?\s*reviews?\s*\)\s*/gi, ' ')
+    .replace(/\s+\d+(?:\.\d+)?\s*(?:★|⭐|stars?\b)/gi, ' ')
+    .replace(/[★⭐]+/g, ' ')
+    .replace(/\b\d+\+?\s*reviews?\b/gi, ' ');
+
+  // Remove inline job-board badges (Promoted, Easy Apply, Actively recruiting, applicants count)
+  cleaned = cleaned
+    .replace(
+      /(?:^|\s*[·|•\-–—]\s*|\s*\(\s*)(?:promoted|sponsored|easy apply|actively recruiting|fast responder|top applicant|early applicant|be an early applicant|be among the first \d+ applicants?|\d+\+?\s+applicants?)(?:\s*\))?(?=$|\s*[·|•\-–—])/gi,
+      ' ',
+    )
+    .replace(/\s*\((?:promoted|easy apply|actively recruiting)\)\s*/gi, ' ');
+
+  // Collapse stray leading/trailing separators created by badge stripping
+  cleaned = cleaned
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[·|•\s]+|[·|•\s]+$/g, '')
+    .trim();
+
+  return cleaned;
+}
+
+function parseSavedReminderPhrase(line: string): { title?: string; companyName?: string; matchedBanner: boolean } {
+  const trimmed = (line || '').trim();
+  if (/^apply before\b/i.test(trimmed) && !/[:\-–—]/.test(trimmed)) {
+    return { matchedBanner: true };
+  }
+  const prefixMatch = trimmed.match(
+    /^(?:reminder:\s*)?(?:your saved job|complete your application(?:\s+for)?|finish your application(?:\s+for)?|you saved(?:\s+the job)?|apply before\s+[^:\-–—]+)(?:[:\-–—]\s*|\s+)(.*)$/i,
+  );
+  if (!prefixMatch) {
+    return { matchedBanner: false };
+  }
+  const rest = cleanEmailInlineNoise((prefixMatch[1] || '').trim());
+  if (!rest) {
+    return { matchedBanner: true };
+  }
+  const atMatch = rest.match(/^(.{3,95}?)\s+at\s+(.{2,75})$/i);
+  if (atMatch) {
+    return {
+      matchedBanner: true,
+      title: atMatch[1].trim(),
+      companyName: atMatch[2].trim(),
+    };
+  }
+  if (!/^(?:for|on|before\b|today\b|soon\b|now\b|this job\b)/i.test(rest)) {
+    return { matchedBanner: true, title: rest };
+  }
+  return { matchedBanner: true };
+}
+
+function isLocationOrWorkModeToken(token: string): boolean {
+  const trimmed = (token || '').trim();
+  if (!trimmed) return false;
+  return (
+    isIndiaLocationToken(trimmed) ||
+    isOverseasLocationToken(trimmed) ||
+    GENERIC_REMOTE_LABEL_PATTERN.test(trimmed) ||
+    /\b(remote|hybrid|on-?site)\b/i.test(trimmed)
+  );
+}
+
+function sanitizeCardContextLines(slice: string[]): string {
+  return slice
+    .filter((line) => {
+      const cleaned = cleanEmailInlineNoise(line);
+      if (!cleaned) return false;
+      if (/^https?:\/\//i.test(cleaned)) return false;
+      if (EMAIL_CTA_OR_CHROME_PATTERN.test(cleaned)) return false;
+      if (EMAIL_UI_NOISE_LINE_PATTERN.test(cleaned)) return false;
+      if (EMAIL_DIGEST_OR_REMINDER_BANNER_PATTERN.test(cleaned)) return false;
+      if (/^(?:from|to|cc|bcc|date|sent|subject|reply-to|mailed-by|signed-by):/i.test(cleaned)) return false;
+      return true;
+    })
+    .map((line) => cleanEmailInlineNoise(line))
+    .filter(Boolean)
+    .join('\n');
 }
 
 export function parseEmailAlertContent(
@@ -1053,13 +1212,13 @@ export function parseEmailAlertContent(
     if (
       senderDomain === 'naukri.com' ||
       senderDomain.endsWith('.naukri.com') ||
-      subjectLower.includes('naukri job alert')
+      subjectLower.includes('naukri')
     ) {
       detectedPlatform = 'Naukri.com Job Alert';
     } else if (
       senderDomain === 'linkedin.com' ||
       senderDomain.endsWith('.linkedin.com') ||
-      subjectLower.includes('linkedin job alert')
+      subjectLower.includes('linkedin')
     ) {
       detectedPlatform = 'LinkedIn Job Alert';
     } else {
@@ -1067,22 +1226,39 @@ export function parseEmailAlertContent(
     }
   }
 
-
   const rawUrlMatches = [...text.matchAll(/https?:\/\/[^\s<>"')\]]+/gi)].map((m) =>
     m[0].replace(/[.,;!?]+$/, ''),
   );
   const validJobUrls: string[] = [];
   const skippedNonJobUrls: string[] = [];
+  const canonicalToRawForms = new Map<string, Set<string>>();
 
   for (const candidateUrl of rawUrlMatches) {
+    const unwrappedUrl = unwrapTrackingJobUrl(candidateUrl);
     try {
-      const parsed = new URL(candidateUrl);
+      const parsed = new URL(unwrappedUrl);
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
         parseErrors.push(`Skipped unsupported URL scheme: ${candidateUrl.slice(0, 80)}`);
         continue;
       }
-      if (isGenuineJobUrl(candidateUrl)) {
-        validJobUrls.push(normalizeJobUrl(candidateUrl));
+      if (isGenuineJobUrl(unwrappedUrl)) {
+        const canonical = normalizeJobUrl(unwrappedUrl);
+        validJobUrls.push(canonical);
+        let formSet = canonicalToRawForms.get(canonical);
+        if (!formSet) {
+          formSet = new Set<string>();
+          canonicalToRawForms.set(canonical, formSet);
+        }
+        for (const form of [
+          candidateUrl,
+          candidateUrl.split('?')[0],
+          unwrappedUrl,
+          unwrappedUrl.split('?')[0],
+          canonical,
+          canonical.split('?')[0],
+        ]) {
+          if (form) formSet.add(form);
+        }
       } else {
         skippedNonJobUrls.push(candidateUrl);
       }
@@ -1110,117 +1286,182 @@ export function parseEmailAlertContent(
     .map((l) => l.trim())
     .filter(Boolean);
 
+  let searchFromLine = 0;
   const urlIndices = uniqueUrls.map((u) => {
-    const base = u.split('?')[0];
-    return lines.findIndex((l) => l.includes(u) || l.includes(base));
+    const forms = [...(canonicalToRawForms.get(u) || new Set([u, u.split('?')[0]]))];
+    let idx = lines.findIndex((l, lineNo) => lineNo >= searchFromLine && forms.some((f) => l.includes(f)));
+    if (idx < 0) {
+      idx = lines.findIndex((l) => forms.some((f) => l.includes(f)));
+    }
+    if (idx >= 0) {
+      searchFromLine = idx + 1;
+    }
+    return idx;
   });
 
   const candidates: DiscoveredCandidate[] = [];
+  let prevConsumedEnd = 0;
+
   for (let i = 0; i < uniqueUrls.length; i++) {
     const jobUrl = uniqueUrls[i];
     const urlIdx = urlIndices[i];
     const prevJobUrlIdx = i > 0 ? urlIndices[i - 1] : -1;
-    const nextJobUrlIdx = i + 1 < urlIndices.length && urlIndices[i + 1] > urlIdx ? urlIndices[i + 1] : lines.length;
+    const nextJobUrlIdx =
+      i + 1 < urlIndices.length && urlIndices[i + 1] > urlIdx ? urlIndices[i + 1] : lines.length;
 
     const sliceStart =
-      urlIdx >= 0 ? Math.max(prevJobUrlIdx >= 0 ? prevJobUrlIdx + 1 : 0, urlIdx - 7) : 0;
-    const beforeLines = urlIdx >= 0 ? lines.slice(sliceStart, urlIdx).filter((l) => !/^https?:\/\//i.test(l)) : [];
+      urlIdx >= 0
+        ? Math.max(prevConsumedEnd, prevJobUrlIdx >= 0 ? prevJobUrlIdx + 1 : 0, urlIdx - 8)
+        : 0;
+    const beforeLines =
+      urlIdx >= 0 ? lines.slice(sliceStart, urlIdx).filter((l) => !/^https?:\/\//i.test(l)) : [];
+    const meaningfulBeforeCount = beforeLines.filter((l) => {
+      const cleaned = cleanEmailInlineNoise(l);
+      return (
+        Boolean(cleaned) &&
+        !EMAIL_CTA_OR_CHROME_PATTERN.test(cleaned) &&
+        !EMAIL_UI_NOISE_LINE_PATTERN.test(cleaned) &&
+        !EMAIL_DIGEST_OR_REMINDER_BANNER_PATTERN.test(cleaned)
+      );
+    }).length;
 
     let sliceEnd = urlIdx >= 0 ? urlIdx + 1 : Math.min(lines.length, 8);
-    if (urlIdx >= 0 && beforeLines.length <= 2) {
-      const maxAfter = nextJobUrlIdx < lines.length ? Math.max(urlIdx + 1, nextJobUrlIdx - 1) : Math.min(lines.length, urlIdx + 4);
-      sliceEnd = Math.min(maxAfter, urlIdx + 4);
+    if (urlIdx >= 0 && meaningfulBeforeCount <= 2) {
+      const maxAfter =
+        nextJobUrlIdx < lines.length
+          ? Math.max(urlIdx + 1, nextJobUrlIdx - 1)
+          : Math.min(lines.length, urlIdx + 6);
+      sliceEnd = Math.min(maxAfter, urlIdx + 6);
+    }
+    if (urlIdx >= 0) {
+      prevConsumedEnd = Math.max(prevConsumedEnd, sliceEnd);
     }
 
     const contextSlice = lines.slice(sliceStart, sliceEnd);
-    const contextText = contextSlice.join('\n');
+    const cleanedCardText = sanitizeCardContextLines(contextSlice);
 
     let title = '';
     let companyName = '';
     let location = '';
     let salaryInfo = '';
     let experienceRequired = '';
-    let workMode = detectWorkMode(contextText);
+    let workMode = detectWorkMode(cleanedCardText);
 
     for (const rawLine of contextSlice) {
       if (/^https?:\/\//i.test(rawLine)) continue;
-      if (/^(view job|apply now|see all jobs|save job|unsubscribe|manage alerts|sent via|help)$/i.test(rawLine)) continue;
       if (/^(from|to|cc|bcc|date|sent|subject|reply-to|mailed-by|signed-by):/i.test(rawLine)) continue;
-      if (/^(your job alert for|recommended jobs for you|jobs matching your profile|\d+\+?\s+new\s+.*jobs?\s+in\b)/i.test(rawLine)) {
-        continue;
-      }
-      if (/^(title|role|position|job title):/i.test(rawLine)) {
-        title = rawLine.replace(/^(title|role|position|job title):/i, '').trim();
-        continue;
-      }
-      if (/^(company|employer|organization):/i.test(rawLine)) {
-        companyName = rawLine.replace(/^(company|employer|organization):/i, '').trim();
-        continue;
-      }
-      if (/^(location|city):/i.test(rawLine)) {
-        const locVal = rawLine.replace(/^(location|city):/i, '').trim();
-        location = locVal;
-        if (workMode === 'Not specified') workMode = detectWorkMode(locVal);
-        continue;
-      }
-      if (/^(salary|ctc|compensation|package):/i.test(rawLine)) {
-        salaryInfo = rawLine.replace(/^(salary|ctc|compensation|package):/i, '').trim();
-        continue;
-      }
-      if (/^(experience|exp):/i.test(rawLine)) {
-        experienceRequired = rawLine.replace(/^(experience|exp):/i, '').trim();
-        continue;
-      }
-      if (/^(work\s*mode|mode):/i.test(rawLine)) {
-        workMode = detectWorkMode(rawLine.replace(/^(work\s*mode|mode):/i, '').trim());
+
+      const reminderParsed = parseSavedReminderPhrase(rawLine);
+      if (reminderParsed.matchedBanner) {
+        if (reminderParsed.title && !title) title = reminderParsed.title;
+        if (reminderParsed.companyName && !companyName) companyName = reminderParsed.companyName;
         continue;
       }
 
-      if (rawLine.includes('·') || rawLine.includes('|')) {
-        const parts = rawLine.split(/[·|]/).map((p) => p.trim()).filter(Boolean);
+      if (EMAIL_DIGEST_OR_REMINDER_BANNER_PATTERN.test(rawLine)) continue;
+      if (EMAIL_CTA_OR_CHROME_PATTERN.test(rawLine)) continue;
+
+      // Skip Naukri / LinkedIn Keyskills clutter before extracting title/company/location
+      if (/^(?:key\s*skills?|skills?|top skills?)\s*:/i.test(rawLine)) continue;
+
+      const line = cleanEmailInlineNoise(rawLine);
+      if (!line) continue;
+      if (EMAIL_CTA_OR_CHROME_PATTERN.test(line)) continue;
+      if (EMAIL_UI_NOISE_LINE_PATTERN.test(line)) continue;
+      if (EMAIL_DIGEST_OR_REMINDER_BANNER_PATTERN.test(line)) continue;
+
+      if (/^(title|role|position|job title):/i.test(line)) {
+        title = cleanEmailInlineNoise(line.replace(/^(title|role|position|job title):/i, '').trim());
+        continue;
+      }
+      if (/^(company|employer|organization):/i.test(line)) {
+        companyName = cleanEmailInlineNoise(line.replace(/^(company|employer|organization):/i, '').trim());
+        continue;
+      }
+      if (/^(location|city):/i.test(line)) {
+        const locVal = cleanEmailInlineNoise(line.replace(/^(location|city):/i, '').trim());
+        location = locVal.replace(/\s*\((remote|hybrid|on-?site)\)\s*/gi, '').trim() || locVal;
+        if (workMode === 'Not specified') workMode = detectWorkMode(locVal);
+        continue;
+      }
+      if (/^(salary|ctc|compensation|package):/i.test(line)) {
+        salaryInfo = line.replace(/^(salary|ctc|compensation|package):/i, '').trim();
+        continue;
+      }
+      if (/^(experience|exp):/i.test(line)) {
+        experienceRequired = line.replace(/^(experience|exp):/i, '').trim();
+        continue;
+      }
+      if (/^(work\s*mode|mode):/i.test(line)) {
+        workMode = detectWorkMode(line.replace(/^(work\s*mode|mode):/i, '').trim());
+        continue;
+      }
+
+      if (line.includes('·') || line.includes('|') || line.includes('•')) {
+        const parts = line
+          .split(/[·|•]/)
+          .map((p) => cleanEmailInlineNoise(p))
+          .filter(Boolean);
         for (const p of parts) {
-          if (!experienceRequired && /\b\d{1,2}\s*(?:-|to|–)\s*\d{1,2}\s*(?:yrs?|years?)\b|\b\d{1,2}\+\s*(?:yrs?|years?)/i.test(p)) {
+          if (EMAIL_UI_NOISE_LINE_PATTERN.test(p) || EMAIL_EMPLOYMENT_TYPE_TOKEN_PATTERN.test(p)) {
+            continue;
+          }
+          if (
+            !experienceRequired &&
+            /\b\d{1,2}\s*(?:-|to|–)\s*\d{1,2}\s*(?:yrs?|years?)\b|\b\d{1,2}\+\s*(?:yrs?|years?)/i.test(p)
+          ) {
             experienceRequired = p;
           } else if (!salaryInfo && /(₹|inr|lpa|lacs?|lakhs?|usd|\$|not disclosed)/i.test(p)) {
             salaryInfo = p;
-          } else if (!location && (INDIA_LOCATION_PATTERN.test(p) || /\b(remote|hybrid|onsite)\b/i.test(p))) {
+          } else if (!location && isLocationOrWorkModeToken(p)) {
             location = p.replace(/\s*\((remote|hybrid|on-?site)\)\s*/gi, '').trim() || p;
             if (workMode === 'Not specified') workMode = detectWorkMode(p);
-          } else if (title && !companyName && p.length >= 2 && p.length <= 75) {
+          } else if (!title && p.length >= 4 && p.length <= 100 && !isLocationOrWorkModeToken(p)) {
+            title = p;
+          } else if (title && !companyName && p.length >= 2 && p.length <= 75 && !isLocationOrWorkModeToken(p)) {
             companyName = p;
+          } else if (!location && p.length <= 80) {
+            location = p.replace(/\s*\((remote|hybrid|on-?site)\)\s*/gi, '').trim() || p;
+            if (workMode === 'Not specified') workMode = detectWorkMode(p);
           }
         }
         continue;
       }
 
       if (!experienceRequired) {
-        const expMatch = extractExperienceFromText(rawLine);
-        if (expMatch && rawLine.length <= 45) {
+        const expMatch = extractExperienceFromText(line);
+        if (expMatch && line.length <= 45) {
           experienceRequired = expMatch;
           continue;
         }
       }
       if (!salaryInfo) {
-        const salMatch = extractSalaryFromText(rawLine);
-        if (salMatch && rawLine.length <= 50) {
+        const salMatch = extractSalaryFromText(line);
+        if (salMatch && line.length <= 50) {
           salaryInfo = salMatch;
           continue;
         }
       }
 
-      if (!title && rawLine.length >= 4 && rawLine.length <= 100) {
-        title = rawLine;
-      } else if (title && !companyName && rawLine.length >= 2 && rawLine.length <= 80) {
-        companyName = rawLine;
-      } else if (title && companyName && !location && rawLine.length <= 80) {
-        location = rawLine.replace(/\s*\((remote|hybrid|on-?site)\)\s*/gi, '').trim() || rawLine;
-        if (workMode === 'Not specified') workMode = detectWorkMode(rawLine);
+      if (!title && line.length >= 4 && line.length <= 100 && !isLocationOrWorkModeToken(line)) {
+        title = line;
+      } else if (title && !companyName && line.length >= 2 && line.length <= 80 && !isLocationOrWorkModeToken(line)) {
+        companyName = line;
+      } else if (!location && line.length <= 80 && (isLocationOrWorkModeToken(line) || (title && companyName))) {
+        location = line.replace(/\s*\((remote|hybrid|on-?site)\)\s*/gi, '').trim() || line;
+        if (workMode === 'Not specified') workMode = detectWorkMode(line);
       }
     }
 
-    if (!experienceRequired) experienceRequired = extractExperienceFromText(contextText);
-    if (!salaryInfo) salaryInfo = extractSalaryFromText(contextText);
+    // For single-job emails (e.g. LinkedIn saved-job reminders), fill title/company from subject if absent in body
+    if (uniqueUrls.length === 1 && emailMeta?.subject && (!title || !companyName)) {
+      const subjectParsed = parseSavedReminderPhrase(emailMeta.subject);
+      if (subjectParsed.title && !title) title = subjectParsed.title;
+      if (subjectParsed.companyName && !companyName) companyName = subjectParsed.companyName;
+    }
 
+    if (!experienceRequired) experienceRequired = extractExperienceFromText(cleanedCardText);
+    if (!salaryInfo) salaryInfo = extractSalaryFromText(cleanedCardText);
 
     let perUrlHostname = '';
     try {
@@ -1250,7 +1491,6 @@ export function parseEmailAlertContent(
       companyName = 'Company not specified in alert';
     }
 
-
     candidates.push({
       externalId: jobUrl,
       companyName,
@@ -1262,7 +1502,7 @@ export function parseEmailAlertContent(
       experienceRequired,
       postedAt: new Date().toISOString(),
       expiresAt: '',
-      descriptionText: contextText || text.slice(0, 4000),
+      descriptionText: cleanedCardText,
       sourceName: rowSourceName,
       sourceCategory: category,
       sourcePriority: priority,
@@ -1275,19 +1515,29 @@ export function parseEmailAlertContent(
 
 export async function autoPrepareApplicationDraftForJob(
   jobId: number,
-  options: { notifyWhatsApp?: boolean; actor?: 'system' | 'owner' | 'webhook' | 'scheduler' } = {},
+  options: {
+    notifyWhatsApp?: boolean;
+    actor?: 'system' | 'owner' | 'webhook' | 'scheduler';
+    aiBudget?: GeminiCallBudget;
+    prepareAppFn?: typeof prepareApplicationWithGemini;
+    isGeminiReady?: () => boolean;
+    ensureInitFn?: () => Promise<void>;
+    getProfileFn?: typeof getProfile;
+    recordAuditFn?: typeof recordAuditLog;
+  } = {},
 ): Promise<{
   applicationId: number;
   prepError?: string;
   whatsappStatus?: string;
+  geminiCallsUsed: number;
 }> {
-  await ensureInitialized();
+  await (options.ensureInitFn ?? ensureInitialized)();
   const jobRows = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
   const row = jobRows[0];
   if (!row) {
     throw new Error('Job record not found for application preparation.');
   }
-  const profile = await getProfile();
+  const profile = await (options.getProfileFn ?? getProfile)();
   const settingsRows = await db.select().from(integrationSettings).where(eq(integrationSettings.id, 1)).limit(1);
   const settings = settingsRows[0];
   const notifyThreshold = Number(settings?.minMatchScoreNotify ?? DEFAULT_HIGH_MATCH_THRESHOLD);
@@ -1310,31 +1560,51 @@ export async function autoPrepareApplicationDraftForJob(
     descriptionText: row.descriptionText || '',
   });
   let prepError: string | undefined;
+  let geminiCallsUsed = 0;
 
-  if (isGeminiConfigured()) {
-    try {
-      const prep = await prepareApplicationWithGemini(
-        {
-          title: row.title,
-          companyName: row.companyName,
-          location: row.location || '',
-          workMode: row.workMode || '',
-          salaryInfo: row.salaryInfo || '',
-          experienceRequired: row.experienceRequired || '',
-          sourceName: row.sourceName,
-          descriptionText: row.descriptionText || '',
-        },
-        profile,
-        [],
-      );
-      recommendedResume = prep.recommendedResume;
-      resumeRationale = prep.resumeRationale;
-      coverLetter = prep.coverLetter;
-      screeningAnswers = prep.screeningAnswers;
-      preparedFields = prep.preparedFields;
-      missingInfo = prep.missingInfo;
-    } catch (err) {
-      prepError = err instanceof Error ? err.message : 'Auto-preparation via Gemini failed';
+  const geminiReady = (options.isGeminiReady ?? isGeminiConfigured)();
+  if (geminiReady) {
+    if (options.aiBudget && !canUseGeminiCall(options.aiBudget)) {
+      prepError = options.aiBudget.quotaExhausted
+        ? 'Gemini quota/key cooldown active; verified application fields prepared without AI cover letter.'
+        : `Batch Gemini budget (${options.aiBudget.maxCalls} calls) reached; verified application fields prepared without AI cover letter.`;
+    } else {
+      if (options.aiBudget) {
+        consumeGeminiCall(options.aiBudget);
+      }
+      geminiCallsUsed += 1;
+      const prepareFn = options.prepareAppFn ?? prepareApplicationWithGemini;
+      try {
+        const prep = await prepareFn(
+          {
+            title: row.title,
+            companyName: row.companyName,
+            location: row.location || '',
+            workMode: row.workMode || '',
+            salaryInfo: row.salaryInfo || '',
+            experienceRequired: row.experienceRequired || '',
+            sourceName: row.sourceName,
+            descriptionText: row.descriptionText || '',
+          },
+          profile,
+          [],
+        );
+        recommendedResume = prep.recommendedResume;
+        resumeRationale = prep.resumeRationale;
+        coverLetter = prep.coverLetter;
+        screeningAnswers = prep.screeningAnswers;
+        preparedFields = prep.preparedFields;
+        missingInfo = prep.missingInfo;
+      } catch (err) {
+        const errMsg = sanitizeAiErrorMessage(
+          err instanceof Error ? err.message : 'Auto-preparation via Gemini failed',
+        );
+        prepError = errMsg;
+        if (options.aiBudget && isGeminiQuotaOrKeyError(errMsg)) {
+          options.aiBudget.quotaExhausted = true;
+          options.aiBudget.quotaErrorMessage = errMsg;
+        }
+      }
     }
   } else {
     prepError = 'JOB_ASSISTANT_GEMINI_KEY not configured; verified application fields prepared without AI cover letter.';
@@ -1389,7 +1659,7 @@ export async function autoPrepareApplicationDraftForJob(
     }
   });
 
-  await recordAuditLog({
+  await (options.recordAuditFn ?? recordAuditLog)({
     eventType: 'auto_prep_ready',
     jobId,
     applicationId,
@@ -1399,6 +1669,7 @@ export async function autoPrepareApplicationDraftForJob(
       recommendedResume,
       missingInfoCount: missingInfo.length,
       prepError: prepError || null,
+      geminiCallsUsed,
     },
   });
 
@@ -1417,7 +1688,7 @@ export async function autoPrepareApplicationDraftForJob(
     whatsappStatus = wa.status;
   }
 
-  return { applicationId, prepError, whatsappStatus };
+  return { applicationId, prepError, whatsappStatus, geminiCallsUsed };
 }
 
 export interface EligibleBacklogJob {
@@ -1529,6 +1800,13 @@ export async function scoreSavedJobWithGemini(
     notifyWhatsApp?: boolean;
     auditPrefix?: string;
     requireUnscoredNew?: boolean;
+    aiBudget?: GeminiCallBudget;
+    analyzeJobFn?: typeof analyzeJobWithGemini;
+    prepareAppFn?: typeof prepareApplicationWithGemini;
+    isGeminiReady?: () => boolean;
+    ensureInitFn?: () => Promise<void>;
+    getProfileFn?: typeof getProfile;
+    recordAuditFn?: typeof recordAuditLog;
   } = {},
 ): Promise<{
   scored: boolean;
@@ -1539,24 +1817,49 @@ export async function scoreSavedJobWithGemini(
   autoPrepared?: boolean;
   whatsappStatus?: string;
   aiError?: string;
+  geminiCallsUsed: number;
 }> {
-  if (!isGeminiConfigured()) {
+  const geminiReady = (options.isGeminiReady ?? isGeminiConfigured)();
+  if (!geminiReady) {
     return {
       scored: false,
       regionBucket: job.initialRegionBucket,
       matchScore: null,
       isRelevant: null,
       status: 'New',
+      geminiCallsUsed: 0,
       aiError: 'JOB_ASSISTANT_GEMINI_KEY not configured yet; saved as Unscored (New).',
     };
   }
 
+  if (options.aiBudget && !canUseGeminiCall(options.aiBudget)) {
+    return {
+      scored: false,
+      regionBucket: job.initialRegionBucket,
+      matchScore: null,
+      isRelevant: null,
+      status: 'New',
+      geminiCallsUsed: 0,
+      aiError: options.aiBudget.quotaExhausted
+        ? options.aiBudget.quotaErrorMessage || 'Gemini quota cooldown active; saved as New.'
+        : `Batch Gemini budget (${options.aiBudget.maxCalls} calls) reached; saved as New.`,
+    };
+  }
+
+  let geminiCallsUsed = 0;
+
   try {
-    const profile = await getProfile();
+    const profile = await (options.getProfileFn ?? getProfile)();
     const settingsRows = await db.select().from(integrationSettings).where(eq(integrationSettings.id, 1)).limit(1);
     const highMatchThreshold = Number(settingsRows[0]?.minMatchScoreNotify ?? DEFAULT_HIGH_MATCH_THRESHOLD);
 
-    const analysis = await analyzeJobWithGemini(
+    if (options.aiBudget) {
+      consumeGeminiCall(options.aiBudget);
+    }
+    geminiCallsUsed += 1;
+
+    const analyzeFn = options.analyzeJobFn ?? analyzeJobWithGemini;
+    const analysis = await analyzeFn(
       {
         title: job.title,
         companyName: job.companyName,
@@ -1608,10 +1911,11 @@ export async function scoreSavedJobWithGemini(
         matchScore: null,
         isRelevant: null,
         status: 'New',
+        geminiCallsUsed,
       };
     }
 
-    await recordAuditLog({
+    await (options.recordAuditFn ?? recordAuditLog)({
       eventType: 'ai_match',
       jobId: job.id,
       actor: options.actor || 'system',
@@ -1627,10 +1931,17 @@ export async function scoreSavedJobWithGemini(
       const prepOutcome = await autoPrepareApplicationDraftForJob(job.id, {
         notifyWhatsApp: options.notifyWhatsApp !== false,
         actor: options.actor || 'system',
+        aiBudget: options.aiBudget,
+        prepareAppFn: options.prepareAppFn,
+        isGeminiReady: options.isGeminiReady,
+        ensureInitFn: options.ensureInitFn,
+        getProfileFn: options.getProfileFn,
+        recordAuditFn: options.recordAuditFn,
       });
       autoPrepared = true;
       whatsappStatus = prepOutcome.whatsappStatus;
       aiError = prepOutcome.prepError;
+      geminiCallsUsed += prepOutcome.geminiCallsUsed;
     }
 
     return {
@@ -1642,22 +1953,37 @@ export async function scoreSavedJobWithGemini(
       autoPrepared,
       whatsappStatus,
       aiError,
+      geminiCallsUsed,
     };
   } catch (err) {
+    const errMsg = sanitizeAiErrorMessage(err instanceof Error ? err.message : 'AI analysis failed');
+    if (options.aiBudget && isGeminiQuotaOrKeyError(errMsg)) {
+      options.aiBudget.quotaExhausted = true;
+      options.aiBudget.quotaErrorMessage = errMsg;
+    }
     return {
       scored: false,
       regionBucket: job.initialRegionBucket,
       matchScore: null,
       isRelevant: null,
       status: 'New',
-      aiError: err instanceof Error ? err.message : 'AI analysis failed',
+      aiError: errMsg,
+      geminiCallsUsed,
     };
   }
 }
 
 export async function storeCandidateAndMatch(
   candidate: DiscoveredCandidate,
-  options: { runAiMatch: boolean; actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; notifyWhatsApp?: boolean } = {
+  options: {
+    runAiMatch: boolean;
+    actor?: 'system' | 'owner' | 'webhook' | 'scheduler';
+    notifyWhatsApp?: boolean;
+    aiBudget?: GeminiCallBudget;
+    analyzeJobFn?: typeof analyzeJobWithGemini;
+    prepareAppFn?: typeof prepareApplicationWithGemini;
+    isGeminiReady?: () => boolean;
+  } = {
     runAiMatch: true,
     actor: 'system',
     notifyWhatsApp: true,
@@ -1677,6 +2003,7 @@ export async function storeCandidateAndMatch(
   whatsappStatus?: string;
   aiError?: string;
   locationReason?: string;
+  geminiCallsUsed?: number;
 }> {
   const { category: sourceCategory, priority: sourcePriority } = candidate.sourceCategory
     ? { category: candidate.sourceCategory, priority: candidate.sourcePriority ?? 5 }
@@ -1702,6 +2029,7 @@ export async function storeCandidateAndMatch(
       sourceCategory,
       regionBucket: initialRegionBucket,
       locationReason: locationEvaluation.reason,
+      geminiCallsUsed: 0,
     };
   }
 
@@ -1713,6 +2041,7 @@ export async function storeCandidateAndMatch(
       sourceName: candidate.sourceName,
       sourceCategory,
       regionBucket: initialRegionBucket,
+      geminiCallsUsed: 0,
     };
   }
 
@@ -1786,12 +2115,14 @@ export async function storeCandidateAndMatch(
       sourceName: candidate.sourceName,
       sourceCategory,
       regionBucket: initialRegionBucket,
+      geminiCallsUsed: 0,
     };
   }
 
   const jobId = insertedJobId!;
 
-  if (!options.runAiMatch || !isGeminiConfigured()) {
+  const geminiReady = (options.isGeminiReady ?? isGeminiConfigured)();
+  if (!options.runAiMatch || !geminiReady || (options.aiBudget && !canUseGeminiCall(options.aiBudget))) {
     return {
       outcome: 'inserted',
       jobId,
@@ -1803,7 +2134,14 @@ export async function storeCandidateAndMatch(
       matchScore: null,
       isRelevant: null,
       status: 'New',
-      aiError: !isGeminiConfigured() ? 'JOB_ASSISTANT_GEMINI_KEY not configured yet; saved as Unscored (New).' : undefined,
+      geminiCallsUsed: 0,
+      aiError: !geminiReady
+        ? 'JOB_ASSISTANT_GEMINI_KEY not configured yet; saved as Unscored (New).'
+        : options.aiBudget?.quotaExhausted
+          ? options.aiBudget.quotaErrorMessage || 'Gemini quota cooldown active; saved as New.'
+          : options.aiBudget && options.aiBudget.usedCalls >= options.aiBudget.maxCalls
+            ? `Batch Gemini budget (${options.aiBudget.maxCalls} calls) reached; saved as New.`
+            : undefined,
     };
   }
 
@@ -1825,6 +2163,10 @@ export async function storeCandidateAndMatch(
       notifyWhatsApp: options.notifyWhatsApp,
       auditPrefix: 'AI scored',
       requireUnscoredNew: true,
+      aiBudget: options.aiBudget,
+      analyzeJobFn: options.analyzeJobFn,
+      prepareAppFn: options.prepareAppFn,
+      isGeminiReady: options.isGeminiReady,
     },
   );
 
@@ -1842,5 +2184,574 @@ export async function storeCandidateAndMatch(
     autoPrepared: scored.autoPrepared,
     whatsappStatus: scored.whatsappStatus,
     aiError: scored.aiError,
+    geminiCallsUsed: scored.geminiCallsUsed,
   };
 }
+
+export const MAX_AI_SCORED_JOBS_PER_EMAIL_BATCH = 8;
+export const MAX_GEMINI_CALLS_PER_EMAIL_BATCH = 8;
+export const DEFAULT_GEMINI_COOLDOWN_MINUTES = 30;
+export const GEMINI_COOLDOWN_SET_EVENT = 'gemini_cooldown_set';
+export const GEMINI_COOLDOWN_CLEARED_EVENT = 'gemini_cooldown_cleared';
+
+export interface GeminiCallBudget {
+  maxCalls: number;
+  usedCalls: number;
+  quotaExhausted: boolean;
+  cooldownTriggered: boolean;
+  quotaErrorMessage: string;
+}
+
+export function createGeminiCallBudget(maxCalls = MAX_GEMINI_CALLS_PER_EMAIL_BATCH): GeminiCallBudget {
+  return {
+    maxCalls: Math.max(0, maxCalls),
+    usedCalls: 0,
+    quotaExhausted: false,
+    cooldownTriggered: false,
+    quotaErrorMessage: '',
+  };
+}
+
+export function canUseGeminiCall(budget?: GeminiCallBudget): boolean {
+  if (!budget) return true;
+  return !budget.quotaExhausted && budget.usedCalls < budget.maxCalls;
+}
+
+export function consumeGeminiCall(budget?: GeminiCallBudget): boolean {
+  if (!budget) return true;
+  if (!canUseGeminiCall(budget)) return false;
+  budget.usedCalls += 1;
+  return true;
+}
+
+export function isGeminiQuotaOrKeyError(message: string | undefined): boolean {
+  const msg = (message || '').trim();
+  if (!msg) return false;
+  return /\b(429|resource_exhausted|quota|rate[- ]?limit|too many requests|api[_ ]?key|permission_denied|unauthenticated|job_assistant_gemini_key)\b/i.test(
+    msg,
+  );
+}
+
+export function sanitizeAiErrorMessage(message: string | undefined): string {
+  const raw = (message || '').trim();
+  if (!raw) return '';
+  return raw
+    .replace(/AIza[0-9A-Za-z\-_]{10,}/g, '[REDACTED_KEY]')
+    .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/(?:api[_-]?key|x-webhook-secret|authorization|token)\s*[:=]\s*[^\s,;]+/gi, '[REDACTED_CREDENTIAL]')
+    .slice(0, 400);
+}
+
+export interface GeminiCooldownState {
+  active: boolean;
+  cooldownUntilIso: string;
+  remainingSeconds: number;
+  reason: string;
+}
+
+export function computeGeminiCooldownMinutes(errorMessage: string): number {
+  const msg = (errorMessage || '').toLowerCase();
+  if (/\b(api[_ ]?key|permission_denied|unauthenticated|job_assistant_gemini_key)\b/.test(msg)) {
+    return 60;
+  }
+  return DEFAULT_GEMINI_COOLDOWN_MINUTES;
+}
+
+export async function getActiveGeminiCooldown(): Promise<GeminiCooldownState> {
+  await ensureInitialized();
+  const rows = await db
+    .select({
+      eventType: auditLogs.eventType,
+      detailsJson: auditLogs.detailsJson,
+      summary: auditLogs.summary,
+    })
+    .from(auditLogs)
+    .where(inArray(auditLogs.eventType, [GEMINI_COOLDOWN_SET_EVENT, GEMINI_COOLDOWN_CLEARED_EVENT]))
+    .orderBy(desc(auditLogs.id))
+    .limit(1);
+
+  const latest = rows[0];
+  if (!latest || latest.eventType === GEMINI_COOLDOWN_CLEARED_EVENT) {
+    return { active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '' };
+  }
+
+  const details = safeJsonValue<{ cooldownUntilIso?: string; reason?: string }>(latest.detailsJson || '{}', {});
+  const untilMs = Date.parse(details.cooldownUntilIso || '');
+  const nowMs = Date.now();
+  if (Number.isNaN(untilMs) || untilMs <= nowMs) {
+    return { active: false, cooldownUntilIso: details.cooldownUntilIso || '', remainingSeconds: 0, reason: '' };
+  }
+
+  return {
+    active: true,
+    cooldownUntilIso: new Date(untilMs).toISOString(),
+    remainingSeconds: Math.max(1, Math.ceil((untilMs - nowMs) / 1000)),
+    reason: sanitizeAiErrorMessage(details.reason || latest.summary || 'Gemini quota/key cooldown active'),
+  };
+}
+
+export async function recordGeminiQuotaCooldown(
+  errorMessage: string,
+  options: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number } = {},
+): Promise<GeminiCooldownState> {
+  await ensureInitialized();
+  const sanitizedReason = sanitizeAiErrorMessage(errorMessage) || 'Gemini quota or key error';
+  const minutes = Math.max(1, options.minutes ?? computeGeminiCooldownMinutes(sanitizedReason));
+  const cooldownUntilIso = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+
+  await recordAuditLog({
+    eventType: GEMINI_COOLDOWN_SET_EVENT,
+    actor: options.actor || 'webhook',
+    summary: `Paused webhook Gemini scoring for ${minutes} min until ${cooldownUntilIso} due to quota/key error.`,
+    details: {
+      cooldownUntilIso,
+      cooldownMinutes: minutes,
+      reason: sanitizedReason,
+    },
+  });
+
+  return {
+    active: true,
+    cooldownUntilIso,
+    remainingSeconds: minutes * 60,
+    reason: sanitizedReason,
+  };
+}
+
+export async function clearGeminiQuotaCooldown(
+  actor: 'owner' | 'system' = 'owner',
+  reason = 'Explicitly cleared by owner.',
+): Promise<void> {
+  await ensureInitialized();
+  await recordAuditLog({
+    eventType: GEMINI_COOLDOWN_CLEARED_EVENT,
+    actor,
+    summary: `Cleared Gemini quota cooldown (${sanitizeAiErrorMessage(reason)}).`,
+    details: {
+      clearedAtIso: new Date().toISOString(),
+      reason: sanitizeAiErrorMessage(reason),
+    },
+  });
+}
+
+export interface EmailBatchIngestionResult {
+  inserted: number;
+  duplicates: number;
+  expired: number;
+  locationExcluded: number;
+  aiAttemptsUsed: number;
+  geminiCallsUsed: number;
+  aiQuotaExhausted: boolean;
+  cooldownActive: boolean;
+  cooldownUntil: string;
+  aiNotice: string;
+  insertedJobIds: number[];
+  matchingResults: Array<Record<string, unknown>>;
+  parseErrors: string[];
+}
+
+export async function ingestEmailCandidatesWithBudget(
+  candidates: DiscoveredCandidate[],
+  options: {
+    actor: 'webhook' | 'owner';
+    runAiMatch: boolean;
+    notifyWhatsApp?: boolean;
+    maxAiAttempts?: number;
+    sharedBudget?: GeminiCallBudget;
+    validateUrl?: (url: string) => Promise<void>;
+    storeCandidate?: typeof storeCandidateAndMatch;
+    isGeminiReady?: () => boolean;
+    checkCooldown?: () => Promise<GeminiCooldownState>;
+    persistCooldown?: (
+      errorMessage: string,
+      opts?: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number },
+    ) => Promise<GeminiCooldownState>;
+    analyzeJobFn?: typeof analyzeJobWithGemini;
+    prepareAppFn?: typeof prepareApplicationWithGemini;
+  },
+): Promise<EmailBatchIngestionResult> {
+  const cap = Math.max(
+    0,
+    Math.min(MAX_GEMINI_CALLS_PER_EMAIL_BATCH, options.maxAiAttempts ?? MAX_GEMINI_CALLS_PER_EMAIL_BATCH),
+  );
+  const geminiReady = (options.isGeminiReady ?? isGeminiConfigured)();
+  const validateUrl = options.validateUrl ?? validateOutboundUrl;
+  const storeCandidate = options.storeCandidate ?? storeCandidateAndMatch;
+
+  const budget = options.sharedBudget ?? createGeminiCallBudget(cap);
+  const isMockedStoreWithoutCooldownHook = Boolean(options.storeCandidate) && !options.checkCooldown;
+  const checkCooldownFn =
+    options.sharedBudget || isMockedStoreWithoutCooldownHook
+      ? undefined
+      : (options.checkCooldown ?? getActiveGeminiCooldown);
+  const persistCooldownFn =
+    options.storeCandidate && !options.persistCooldown
+      ? undefined
+      : (options.persistCooldown ?? recordGeminiQuotaCooldown);
+
+  let cooldownActive = false;
+  let cooldownUntil = '';
+  let aiNotice = '';
+
+  if (options.runAiMatch && geminiReady && checkCooldownFn && !budget.quotaExhausted) {
+    const cooldown = await checkCooldownFn();
+    if (cooldown.active) {
+      cooldownActive = true;
+      cooldownUntil = cooldown.cooldownUntilIso;
+      budget.quotaExhausted = true;
+      budget.cooldownTriggered = true;
+      budget.quotaErrorMessage = `Gemini quota cooldown active until ${cooldown.cooldownUntilIso}; eligible jobs saved as New for automatic scheduler backlog scoring.`;
+      aiNotice = budget.quotaErrorMessage;
+    }
+  } else if (budget.quotaExhausted) {
+    cooldownActive = budget.cooldownTriggered;
+    aiNotice = budget.quotaErrorMessage;
+  }
+
+  let aiAttemptsUsed = 0;
+  let geminiCallsThisInvocation = 0;
+  let inserted = 0;
+  let duplicates = 0;
+  let expired = 0;
+  let locationExcluded = 0;
+  const insertedJobIds: number[] = [];
+  const matchingResults: Array<Record<string, unknown>> = [];
+  const parseErrors: string[] = [];
+
+  for (const c of candidates) {
+    try {
+      await validateUrl(c.jobUrl);
+    } catch (err) {
+      parseErrors.push(`Skipped URL "${c.jobUrl}": ${err instanceof Error ? err.message : 'blocked'}`);
+      continue;
+    }
+
+    const shouldRunAiForCandidate = options.runAiMatch && geminiReady && canUseGeminiCall(budget);
+    const budgetUsedBefore = budget.usedCalls;
+
+    const outcome = await storeCandidate(c, {
+      runAiMatch: shouldRunAiForCandidate,
+      actor: options.actor,
+      notifyWhatsApp: options.notifyWhatsApp ?? true,
+      aiBudget: budget,
+      analyzeJobFn: options.analyzeJobFn,
+      prepareAppFn: options.prepareAppFn,
+    });
+
+    if (outcome.outcome === 'duplicate') {
+      duplicates += 1;
+      continue;
+    }
+    if (outcome.outcome === 'expired') {
+      expired += 1;
+      continue;
+    }
+    if (outcome.outcome === 'location_excluded') {
+      locationExcluded += 1;
+      continue;
+    }
+
+    inserted += 1;
+    if (outcome.jobId) {
+      insertedJobIds.push(outcome.jobId);
+    }
+
+    const sanitizedOutcomeAiError = sanitizeAiErrorMessage(outcome.aiError);
+    let effectiveAiError: string | null = sanitizedOutcomeAiError || null;
+
+    if (shouldRunAiForCandidate) {
+      const unconfigured = Boolean(sanitizedOutcomeAiError) && /not configured/i.test(sanitizedOutcomeAiError);
+      const budgetDelta = budget.usedCalls - budgetUsedBefore;
+      let callsForJob = budgetDelta;
+      if (budgetDelta === 0 && !unconfigured) {
+        const reportedCalls = Math.max(0, Number(outcome.geminiCallsUsed ?? 1));
+        const allowedCalls = Math.min(reportedCalls, Math.max(0, budget.maxCalls - budget.usedCalls));
+        budget.usedCalls += allowedCalls;
+        callsForJob = allowedCalls;
+      }
+      if (callsForJob > 0) {
+        aiAttemptsUsed += 1;
+        geminiCallsThisInvocation += callsForJob;
+      }
+
+      if (sanitizedOutcomeAiError && isGeminiQuotaOrKeyError(sanitizedOutcomeAiError)) {
+        budget.quotaExhausted = true;
+        budget.quotaErrorMessage = sanitizedOutcomeAiError;
+        aiNotice = sanitizedOutcomeAiError;
+        if (!budget.cooldownTriggered && persistCooldownFn) {
+          budget.cooldownTriggered = true;
+          const persisted = await persistCooldownFn(sanitizedOutcomeAiError, { actor: options.actor });
+          cooldownActive = persisted.active;
+          cooldownUntil = persisted.cooldownUntilIso;
+        }
+      } else if (sanitizedOutcomeAiError) {
+        aiNotice = sanitizedOutcomeAiError;
+      }
+    } else if (options.runAiMatch && geminiReady) {
+      if (budget.quotaExhausted) {
+        effectiveAiError = cooldownUntil
+          ? `Gemini quota cooldown active until ${cooldownUntil}; saved as New for automatic scheduler backlog scoring.`
+          : 'AI matching paused due to Gemini quota/cooldown; saved as New for automatic scheduler backlog scoring.';
+        if (!aiNotice) aiNotice = effectiveAiError;
+      } else if (budget.usedCalls >= budget.maxCalls) {
+        effectiveAiError = `Batch Gemini call limit (${budget.maxCalls}) reached; saved as New for automatic scheduler backlog scoring.`;
+        if (!aiNotice) aiNotice = effectiveAiError;
+      }
+    }
+
+    matchingResults.push({
+      id: outcome.jobId,
+      title: outcome.title,
+      company_name: outcome.companyName,
+      source_name: outcome.sourceName,
+      source_category: outcome.sourceCategory,
+      region_bucket: outcome.regionBucket,
+      match_score: outcome.matchScore ?? null,
+      is_relevant: outcome.isRelevant ?? null,
+      status: outcome.status,
+      autoPrepared: Boolean(outcome.autoPrepared),
+      whatsappStatus: outcome.whatsappStatus || null,
+      aiError: effectiveAiError,
+    });
+  }
+
+  return {
+    inserted,
+    duplicates,
+    expired,
+    locationExcluded,
+    aiAttemptsUsed,
+    geminiCallsUsed: geminiCallsThisInvocation,
+    aiQuotaExhausted: budget.quotaExhausted,
+    cooldownActive,
+    cooldownUntil,
+    aiNotice,
+    insertedJobIds,
+    matchingResults,
+    parseErrors,
+  };
+}
+
+export interface EmailBatchInputItem {
+  messageId?: string;
+  threadId?: string;
+  from?: string;
+  subject?: string;
+  html?: string;
+  text?: string;
+  rawEmail?: string;
+  plain?: string;
+  platform?: string;
+}
+
+export interface EmailBatchPerEmailResult {
+  index: number;
+  messageId?: string;
+  threadId?: string;
+  ok: boolean;
+  error?: string;
+  detectedPlatform: string;
+  parsed: number;
+  inserted: number;
+  duplicates: number;
+  expired: number;
+  locationExcluded: number;
+  geminiCallsUsed: number;
+  aiAttemptsUsed: number;
+  parseErrors: string[];
+  matchingResults: Array<Record<string, unknown>>;
+}
+
+export interface MultiEmailBatchIngestionResult {
+  ok: boolean;
+  emailsProcessed: number;
+  emailsSucceeded: number;
+  emailsFailed: number;
+  emailResults: EmailBatchPerEmailResult[];
+  parsed: number;
+  inserted: number;
+  duplicates: number;
+  expired: number;
+  locationExcluded: number;
+  geminiCallsUsed: number;
+  aiAttemptsUsed: number;
+  aiQuotaExhausted: boolean;
+  cooldownActive: boolean;
+  cooldownUntil: string;
+  aiNotice: string;
+  parseErrors: string[];
+  matchingResults: Array<Record<string, unknown>>;
+}
+
+export async function ingestEmailBatchWithBudget(
+  emails: EmailBatchInputItem[],
+  options: {
+    actor: 'webhook' | 'owner';
+    runAiMatch: boolean;
+    notifyWhatsApp?: boolean;
+    maxGeminiCalls?: number;
+    validateUrl?: (url: string) => Promise<void>;
+    storeCandidate?: typeof storeCandidateAndMatch;
+    isGeminiReady?: () => boolean;
+    checkCooldown?: () => Promise<GeminiCooldownState>;
+    persistCooldown?: (
+      errorMessage: string,
+      opts?: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number },
+    ) => Promise<GeminiCooldownState>;
+    analyzeJobFn?: typeof analyzeJobWithGemini;
+    prepareAppFn?: typeof prepareApplicationWithGemini;
+  },
+): Promise<MultiEmailBatchIngestionResult> {
+  const cap = Math.max(
+    0,
+    Math.min(MAX_GEMINI_CALLS_PER_EMAIL_BATCH, options.maxGeminiCalls ?? MAX_GEMINI_CALLS_PER_EMAIL_BATCH),
+  );
+  const sharedBudget = createGeminiCallBudget(cap);
+  const geminiReady = (options.isGeminiReady ?? isGeminiConfigured)();
+  const isMockedStoreWithoutCooldownHook = Boolean(options.storeCandidate) && !options.checkCooldown;
+  const checkCooldownFn = isMockedStoreWithoutCooldownHook
+    ? undefined
+    : (options.checkCooldown ?? getActiveGeminiCooldown);
+  const persistCooldownFn =
+    options.storeCandidate && !options.persistCooldown
+      ? undefined
+      : (options.persistCooldown ?? recordGeminiQuotaCooldown);
+
+  let cooldownActive = false;
+  let cooldownUntil = '';
+  let aiNotice = '';
+
+  if (options.runAiMatch && geminiReady && checkCooldownFn) {
+    const cooldown = await checkCooldownFn();
+    if (cooldown.active) {
+      cooldownActive = true;
+      cooldownUntil = cooldown.cooldownUntilIso;
+      sharedBudget.quotaExhausted = true;
+      sharedBudget.cooldownTriggered = true;
+      sharedBudget.quotaErrorMessage = `Gemini quota cooldown active until ${cooldown.cooldownUntilIso}; eligible jobs saved as New for automatic scheduler backlog scoring.`;
+      aiNotice = sharedBudget.quotaErrorMessage;
+    }
+  }
+
+  const emailResults: EmailBatchPerEmailResult[] = [];
+  const allParseErrors: string[] = [];
+  const allMatchingResults: Array<Record<string, unknown>> = [];
+
+  let emailsSucceeded = 0;
+  let emailsFailed = 0;
+  let totalParsed = 0;
+  let totalInserted = 0;
+  let totalDuplicates = 0;
+  let totalExpired = 0;
+  let totalLocationExcluded = 0;
+  let totalAiAttempts = 0;
+
+  for (let idx = 0; idx < emails.length; idx++) {
+    const item = emails[idx] || {};
+    const messageId = typeof item.messageId === 'string' ? item.messageId : undefined;
+    const threadId = typeof item.threadId === 'string' ? item.threadId : undefined;
+    try {
+      const rawEmail = String(item.rawEmail || item.html || item.text || item.plain || '');
+      const platformHint = typeof item.platform === 'string' ? item.platform : undefined;
+      const subject = typeof item.subject === 'string' ? item.subject : undefined;
+      const from = typeof item.from === 'string' ? item.from : undefined;
+
+      const parsedResult = parseEmailAlertContent(rawEmail, platformHint, { subject, from });
+      const res = await ingestEmailCandidatesWithBudget(parsedResult.candidates, {
+        actor: options.actor,
+        runAiMatch: options.runAiMatch,
+        notifyWhatsApp: options.notifyWhatsApp ?? true,
+        sharedBudget,
+        validateUrl: options.validateUrl,
+        storeCandidate: options.storeCandidate,
+        isGeminiReady: options.isGeminiReady,
+        persistCooldown: async (errMsg, opts) => {
+          if (persistCooldownFn) {
+            const persisted = await persistCooldownFn(errMsg, opts);
+            cooldownActive = persisted.active;
+            cooldownUntil = persisted.cooldownUntilIso;
+            return persisted;
+          }
+          return { active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: errMsg };
+        },
+        analyzeJobFn: options.analyzeJobFn,
+        prepareAppFn: options.prepareAppFn,
+      });
+
+      const emailParseErrors = [...parsedResult.parseErrors, ...res.parseErrors];
+      if (!aiNotice && res.aiNotice) aiNotice = res.aiNotice;
+
+      emailsSucceeded += 1;
+      totalParsed += parsedResult.candidates.length;
+      totalInserted += res.inserted;
+      totalDuplicates += res.duplicates;
+      totalExpired += res.expired;
+      totalLocationExcluded += res.locationExcluded;
+      totalAiAttempts += res.aiAttemptsUsed;
+      allParseErrors.push(...emailParseErrors);
+      allMatchingResults.push(...res.matchingResults);
+
+      emailResults.push({
+        index: idx,
+        messageId,
+        threadId,
+        ok: true,
+        detectedPlatform: parsedResult.detectedPlatform,
+        parsed: parsedResult.candidates.length,
+        inserted: res.inserted,
+        duplicates: res.duplicates,
+        expired: res.expired,
+        locationExcluded: res.locationExcluded,
+        geminiCallsUsed: res.geminiCallsUsed,
+        aiAttemptsUsed: res.aiAttemptsUsed,
+        parseErrors: emailParseErrors,
+        matchingResults: res.matchingResults,
+      });
+    } catch (err) {
+      emailsFailed += 1;
+      const errMsg = sanitizeAiErrorMessage(
+        err instanceof Error ? err.message : 'Failed to process email payload.',
+      );
+      emailResults.push({
+        index: idx,
+        messageId,
+        threadId,
+        ok: false,
+        error: errMsg || 'Failed to process email payload.',
+        detectedPlatform: item.platform || 'Unknown',
+        parsed: 0,
+        inserted: 0,
+        duplicates: 0,
+        expired: 0,
+        locationExcluded: 0,
+        geminiCallsUsed: 0,
+        aiAttemptsUsed: 0,
+        parseErrors: [errMsg || 'Failed to process email payload.'],
+        matchingResults: [],
+      });
+    }
+  }
+
+  return {
+    ok: emailsSucceeded > 0 || emailsFailed === 0,
+    emailsProcessed: emails.length,
+    emailsSucceeded,
+    emailsFailed,
+    emailResults,
+    parsed: totalParsed,
+    inserted: totalInserted,
+    duplicates: totalDuplicates,
+    expired: totalExpired,
+    locationExcluded: totalLocationExcluded,
+    geminiCallsUsed: sharedBudget.usedCalls,
+    aiAttemptsUsed: totalAiAttempts,
+    aiQuotaExhausted: sharedBudget.quotaExhausted,
+    cooldownActive,
+    cooldownUntil,
+    aiNotice: aiNotice || sharedBudget.quotaErrorMessage,
+    parseErrors: allParseErrors,
+    matchingResults: allMatchingResults,
+  };
+}
+
+

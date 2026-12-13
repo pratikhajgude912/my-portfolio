@@ -15,7 +15,13 @@ const TRACKING_PARAMS = new Set([
   'refid',
   'trackingid',
   'trk',
+  'trkemail',
   'lipi',
+  'midtoken',
+  'midsig',
+  'otptoken',
+  'eid',
+  'originalsubdomain',
   'fbclid',
   'gclid',
 ]);
@@ -590,6 +596,35 @@ export function normalizeJobUrl(rawUrl: string): string {
   try {
     const u = new URL(rawUrl.trim());
     u.hash = '';
+    let pathName = u.pathname.replace(/\/+$/, '');
+    if (!pathName) pathName = '/';
+    const host = normalizeHostname(u.hostname);
+
+    const isLinkedIn = host === 'linkedin.com' || host.endsWith('.linkedin.com');
+    if (isLinkedIn) {
+      const currentJobId = (u.searchParams.get('currentJobId') || '').trim();
+      const viewMatch = pathName.match(/^\/(?:comm\/)?jobs\/view\/(?:[^/?#]*-)?(\d+)(?:\/.*)?$/i);
+      const collectionMatch = /^\/(?:comm\/)?jobs\/collections(?:\/|$)/i.test(pathName);
+
+      if (viewMatch) {
+        return `https://www.linkedin.com/jobs/view/${viewMatch[1]}`;
+      }
+      if (collectionMatch && /^\d+$/.test(currentJobId)) {
+        return `https://www.linkedin.com/jobs/view/${currentJobId}`;
+      }
+      if (/^\/comm\/jobs\/view(?:\/|$)/i.test(pathName)) {
+        pathName = pathName.replace(/^\/comm\/jobs\/view/i, '/jobs/view');
+      }
+      if (host === 'linkedin.com' || /^[a-z]{2}\.linkedin\.com$/i.test(host)) {
+        u.hostname = 'www.linkedin.com';
+      } else {
+        u.hostname = host;
+      }
+      u.protocol = 'https:';
+    } else {
+      u.hostname = u.hostname.toLowerCase();
+    }
+
     const kept = new URLSearchParams();
     for (const [k, v] of u.searchParams.entries()) {
       if (!TRACKING_PARAMS.has(k.toLowerCase())) {
@@ -598,10 +633,7 @@ export function normalizeJobUrl(rawUrl: string): string {
     }
     const qs = kept.toString();
     u.search = qs ? `?${qs}` : '';
-    let pathName = u.pathname.replace(/\/+$/, '');
-    if (!pathName) pathName = '/';
     u.pathname = pathName;
-    u.hostname = u.hostname.toLowerCase();
     return u.toString();
   } catch {
     return rawUrl.trim();

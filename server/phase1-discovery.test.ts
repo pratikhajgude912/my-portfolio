@@ -4,6 +4,29 @@ import { EventEmitter } from 'node:events';
 import type { ClientRequest, IncomingMessage } from 'node:http';
 import https from 'node:https';
 import { afterEach, describe, it, mock } from 'node:test';
+import express from 'express';
+import {
+  clearGeminiQuotaCooldown,
+  createGeminiCallBudget,
+  evaluateIndiaJobLocation,
+  fetchFromPermittedSource,
+  getActiveGeminiCooldown,
+  ingestEmailBatchWithBudget,
+  ingestEmailCandidatesWithBudget,
+  isBacklogJobEligibleForAiScoring,
+  isRelevantDesignTitle,
+  MAX_AI_SCORED_JOBS_PER_EMAIL_BATCH,
+  MAX_GEMINI_CALLS_PER_EMAIL_BATCH,
+  parseEmailAlertContent,
+  recordGeminiQuotaCooldown,
+  sanitizeAiErrorMessage,
+  scoreSavedJobWithGemini,
+  storeCandidateAndMatch,
+  classifySourceCategory,
+  type DiscoveredCandidate,
+  type EligibleBacklogJob,
+  type GeminiCooldownState,
+} from './discovery.ts';
 import {
   db,
   findMissingPhase1Sources,
@@ -11,15 +34,8 @@ import {
   PHASE_1_SEED_ADVISORY_LOCK_ID,
   seedPhase1SourcesInTransaction,
 } from './db.ts';
-import {
-  classifySourceCategory,
-  fetchFromPermittedSource,
-  isBacklogJobEligibleForAiScoring,
-  isRelevantDesignTitle,
-  storeCandidateAndMatch,
-  type DiscoveredCandidate,
-  type EligibleBacklogJob,
-} from './discovery.ts';
+import { createWebhookRateLimiter } from './rate-limit.ts';
+import { createEmailAlertWebhookRouter, MAX_EMAILS_PER_WEBHOOK_BATCH } from './email-webhook.ts';
 import {
   isGeminiQuotaOrKeyError,
   MAX_AI_SCORED_JOBS_PER_RUN,
@@ -1174,3 +1190,1249 @@ describe('Concurrent-Safe Phase 1 Source Seeding', () => {
     assert.equal(customEthos.lastError, 'manual pause');
   });
 });
+
+describe('Phase A LinkedIn & Naukri Email Integration', () => {
+  it('parses LinkedIn saved-job reminder emails including ?trk=...footer... parameters and /comm/jobs/view links', () => {
+    const savedReminderHtml = `
+      <div>
+        <p>Your saved job</p>
+        <p>Complete your application before it closes</p>
+        <p>Apply before 20 Dec 2026</p>
+        <a href="https://www.linkedin.com/comm/jobs/view/3987654321?trk=eml-job-saved-reminder-footer-cta&midToken=AQE123&eid=xyz">
+          Senior Graphic Designer
+        </a>
+        <p>Razorpay · Bengaluru, Karnataka, India (Hybrid) · Easy Apply · Actively recruiting</p>
+        <p>5-8 years</p>
+        <a href="https://www.linkedin.com/comm/jobs/view/3987654321?trk=eml-apply-btn">Apply now</a>
+        <a href="https://www.linkedin.com/psettings/email-preferences">Unsubscribe</a>
+      </div>
+    `;
+
+    const parsed = parseEmailAlertContent(savedReminderHtml, 'auto', {
+      from: 'LinkedIn <jobs-noreply@linkedin.com>',
+      subject: 'Your saved job: Senior Graphic Designer at Razorpay',
+    });
+
+    assert.equal(parsed.detectedPlatform, 'LinkedIn Job Alert');
+    assert.equal(parsed.candidates.length, 1);
+    const job = parsed.candidates[0];
+    assert.equal(job.jobUrl, 'https://www.linkedin.com/jobs/view/3987654321');
+    assert.equal(job.title, 'Senior Graphic Designer');
+    assert.equal(job.companyName, 'Razorpay');
+    assert.equal(job.location, 'Bengaluru, Karnataka, India');
+    assert.equal(job.workMode, 'Hybrid');
+    assert.equal(job.sourceName, 'LinkedIn Job Alert');
+    assert.equal(job.sourceCategory, 'LinkedIn');
+    assert.equal(job.sourcePriority, 1);
+
+    // Subject-based saved-job reminder fallback when body only contains CTA & URL
+    const minimalSavedReminder = `
+      Your saved job
+      Complete your application
+      Pune, Maharashtra, India
+      https://in.linkedin.com/comm/jobs/view/senior-visual-designer-at-paytm-4123456789?trk=eml-footer-cta
+    `;
+    const minimalParsed = parseEmailAlertContent(minimalSavedReminder, 'auto', {
+      from: 'LinkedIn <jobs-noreply@linkedin.com>',
+      subject: 'Complete your application for Senior Visual Designer at Paytm',
+    });
+    assert.equal(minimalParsed.candidates.length, 1);
+    assert.equal(minimalParsed.candidates[0].jobUrl, 'https://www.linkedin.com/jobs/view/4123456789');
+    assert.equal(minimalParsed.candidates[0].title, 'Senior Visual Designer');
+    assert.equal(minimalParsed.candidates[0].companyName, 'Paytm');
+    assert.equal(minimalParsed.candidates[0].location, 'Pune, Maharashtra, India');
+  });
+
+  it('parses LinkedIn digest alerts, collections URLs, and Naukri alerts while stripping UI noise and preserving India-only rules', () => {
+    const mixedAlertHtml = `
+      <p>Your job alert for Graphic Designer in India</p>
+      <div class="card">
+        <a href="https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4012345678&trk=eml-footer">
+          Creative Designer
+        </a>
+        <p>Ethos Life · Promoted · Easy Apply</p>
+        <p>Bengaluru, India (Remote)</p>
+      </div>
+      <div class="card">
+        <a href="https://www.naukri.com/job-listings-presentation-designer-zeta-global-pune-3-to-6-years-55667788?src=jobAlert&utm_source=email">
+          Presentation Designer
+        </a>
+        <p>Zeta Global 4.2 ★ (180 Reviews)</p>
+        <p>Pune, Maharashtra · 3-6 Yrs · 12-16 LPA</p>
+        <p>Keyskills: PowerPoint, Keynote, Brand Guidelines, Graphic Design</p>
+      </div>
+      <div class="card">
+        <a href="https://www.naukri.com/jd/brand-identity-designer-studio-uk-998877?utm_medium=email">
+          Brand Identity Designer
+        </a>
+        <p>Studio North · London, United Kingdom · Full-time</p>
+      </div>
+    `;
+
+    const parsed = parseEmailAlertContent(mixedAlertHtml, 'auto', {
+      from: 'Job Alerts <alerts@naukri.com>',
+      subject: 'New jobs for you',
+    });
+
+    assert.equal(parsed.candidates.length, 3);
+
+    const [c1, c2, c3] = parsed.candidates;
+    assert.equal(c1.jobUrl, 'https://www.linkedin.com/jobs/view/4012345678');
+    assert.equal(c1.title, 'Creative Designer');
+    assert.equal(c1.companyName, 'Ethos Life');
+    assert.equal(c1.location, 'Bengaluru, India');
+    assert.equal(c1.workMode, 'Remote');
+
+    assert.equal(
+      c2.jobUrl,
+      'https://www.naukri.com/job-listings-presentation-designer-zeta-global-pune-3-to-6-years-55667788?src=jobAlert',
+    );
+    assert.equal(c2.title, 'Presentation Designer');
+    assert.equal(c2.companyName, 'Zeta Global');
+    assert.equal(c2.location, 'Pune, Maharashtra');
+    assert.equal(c2.experienceRequired, '3-6 Yrs');
+    assert.equal(c2.salaryInfo, '12-16 LPA');
+    assert.equal(c2.sourceName, 'Naukri.com Job Alert');
+    assert.equal(c2.sourceCategory, 'Naukri');
+
+    // Overseas job must NOT inherit "India" from the top email header ("Your job alert for Graphic Designer in India")
+    assert.equal(c3.jobUrl, 'https://www.naukri.com/jd/brand-identity-designer-studio-uk-998877');
+    assert.equal(c3.location, 'London, United Kingdom');
+    const c3IndiaEval = evaluateIndiaJobLocation({
+      location: c3.location,
+      workMode: c3.workMode,
+      descriptionText: c3.descriptionText,
+      title: c3.title,
+    });
+    assert.equal(c3IndiaEval.eligible, false);
+    assert.equal(c3IndiaEval.regionBucket, 'Outside India / Restricted');
+  });
+
+  it('normalizes equivalent LinkedIn job URLs into identical canonical URLs and dedupe keys', () => {
+    const variants = [
+      'https://www.linkedin.com/jobs/view/3999111222/?utm_source=email&trk=abc',
+      'https://www.linkedin.com/comm/jobs/view/3999111222?midToken=xyz&trkEmail=eml-footer',
+      'https://in.linkedin.com/jobs/view/senior-graphic-designer-at-razorpay-3999111222?originalsubdomain=in',
+      'https://www.linkedin.com/jobs/collections/recommended/?currentJobId=3999111222&trk=eml',
+    ];
+
+    const normalized = variants.map((u) => normalizeJobUrl(u));
+    for (const u of normalized) {
+      assert.equal(u, 'https://www.linkedin.com/jobs/view/3999111222');
+      assert.equal(
+        buildDedupeKey('Razorpay', 'Senior Graphic Designer', u),
+        buildDedupeKey('Razorpay', 'Senior Graphic Designer', normalized[0]),
+      );
+    }
+  });
+
+  it('caps email batch Gemini scoring at 8 attempts, ignores duplicates/non-India in budget, and activates quota circuit breaker', async () => {
+    assert.equal(MAX_AI_SCORED_JOBS_PER_EMAIL_BATCH, 8);
+
+    // 2 non-India + 2 duplicates + 11 eligible new India jobs = 15 parsed -> only 8 AI attempts used, 3 saved as New
+    const batchCandidates: DiscoveredCandidate[] = [
+      ...Array.from({ length: 2 }, (_, i) => ({
+        ...makeCandidate(10 + i, 'Overseas Co'),
+        jobUrl: `https://www.linkedin.com/jobs/view/${1000 + i}`,
+        location: 'London, United Kingdom',
+        sourceName: 'LinkedIn Job Alert',
+        sourceCategory: 'LinkedIn' as const,
+        sourcePriority: 1,
+      })),
+      ...Array.from({ length: 2 }, (_, i) => ({
+        ...makeCandidate(20 + i, 'Dup Co'),
+        jobUrl: `https://www.linkedin.com/jobs/view/${2000 + i}`,
+        location: 'Mumbai, India',
+        sourceName: 'LinkedIn Job Alert',
+        sourceCategory: 'LinkedIn' as const,
+        sourcePriority: 1,
+      })),
+      ...Array.from({ length: 11 }, (_, i) => ({
+        ...makeCandidate(30 + i, 'India Co'),
+        jobUrl: `https://www.linkedin.com/jobs/view/${3000 + i}`,
+        location: 'Pune, India',
+        sourceName: 'LinkedIn Job Alert',
+        sourceCategory: 'LinkedIn' as const,
+        sourcePriority: 1,
+      })),
+    ];
+
+    const aiFlagsForEligible: boolean[] = [];
+    const batchRes = await ingestEmailCandidatesWithBudget(batchCandidates, {
+      actor: 'webhook',
+      runAiMatch: true,
+      validateUrl: async () => {},
+      isGeminiReady: () => true,
+      storeCandidate: async (candidate, opts) => {
+        if (candidate.location === 'London, United Kingdom') {
+          return {
+            outcome: 'location_excluded',
+            title: candidate.title,
+            companyName: candidate.companyName,
+            sourceName: candidate.sourceName,
+            sourceCategory: 'LinkedIn',
+            regionBucket: 'Outside India / Restricted',
+          };
+        }
+        if (candidate.companyName === 'Dup Co') {
+          return {
+            outcome: 'duplicate',
+            jobId: 90,
+            title: candidate.title,
+            companyName: candidate.companyName,
+            sourceName: candidate.sourceName,
+            sourceCategory: 'LinkedIn',
+            regionBucket: 'India',
+          };
+        }
+        aiFlagsForEligible.push(Boolean(opts?.runAiMatch));
+        return {
+          outcome: 'inserted',
+          jobId: 300 + aiFlagsForEligible.length,
+          title: candidate.title,
+          companyName: candidate.companyName,
+          sourceName: candidate.sourceName,
+          sourceCategory: 'LinkedIn',
+          regionBucket: 'India',
+          matchScore: opts?.runAiMatch ? 90 : null,
+          isRelevant: opts?.runAiMatch ? true : null,
+          status: opts?.runAiMatch ? 'Matched' : 'New',
+        };
+      },
+    });
+
+    assert.equal(batchRes.locationExcluded, 2);
+    assert.equal(batchRes.duplicates, 2);
+    assert.equal(batchRes.inserted, 11);
+    assert.equal(batchRes.aiAttemptsUsed, 8);
+    assert.equal(batchRes.aiQuotaExhausted, false);
+    assert.deepEqual(aiFlagsForEligible, [true, true, true, true, true, true, true, true, false, false, false]);
+
+    // Quota circuit breaker: 1st eligible job hits 429 quota -> remaining 4 saved as New with 0 extra Gemini calls
+    const quotaCandidates = Array.from({ length: 5 }, (_, i) => ({
+      ...makeCandidate(50 + i, 'Paytm'),
+      jobUrl: `https://www.naukri.com/jd/designer-${5000 + i}`,
+      location: 'Bengaluru, India',
+      sourceName: 'Naukri.com Job Alert',
+      sourceCategory: 'Naukri' as const,
+      sourcePriority: 2,
+    }));
+
+    const quotaAiFlags: boolean[] = [];
+    const quotaRes = await ingestEmailCandidatesWithBudget(quotaCandidates, {
+      actor: 'owner',
+      runAiMatch: true,
+      validateUrl: async () => {},
+      isGeminiReady: () => true,
+      storeCandidate: async (candidate, opts) => {
+        quotaAiFlags.push(Boolean(opts?.runAiMatch));
+        return {
+          outcome: 'inserted',
+          jobId: 500 + quotaAiFlags.length,
+          title: candidate.title,
+          companyName: candidate.companyName,
+          sourceName: candidate.sourceName,
+          sourceCategory: 'Naukri',
+          regionBucket: 'India',
+          matchScore: null,
+          isRelevant: null,
+          status: 'New',
+          aiError: opts?.runAiMatch ? '429 RESOURCE_EXHAUSTED: Quota exceeded' : undefined,
+        };
+      },
+    });
+
+    assert.equal(quotaRes.inserted, 5);
+    assert.equal(quotaRes.aiAttemptsUsed, 1);
+    assert.equal(quotaRes.aiQuotaExhausted, true);
+    assert.deepEqual(quotaAiFlags, [true, false, false, false, false]);
+  });
+});
+
+describe('Phase A.1 Batch Webhook, Combined 8-Call Gemini Budget & Cooldown Security', () => {
+  it('shares a single 8-call Gemini budget across multiple emails and leaves overflow eligible jobs as New for scheduler backlog', async () => {
+    const email1 = {
+      messageId: 'msg-1',
+      threadId: 'thread-1',
+      from: 'LinkedIn <jobs-noreply@linkedin.com>',
+      subject: 'Your job alert for Graphic Designer in India',
+      html: Array.from(
+        { length: 5 },
+        (_, i) => `
+        <div>
+          <a href="https://www.linkedin.com/jobs/view/710000${i}">Senior Graphic Designer ${i}</a>
+          <p>Razorpay · Bengaluru, India (Hybrid)</p>
+        </div>`,
+      ).join('\n'),
+    };
+    const email2 = {
+      messageId: 'msg-2',
+      threadId: 'thread-2',
+      from: 'LinkedIn <jobs-noreply@linkedin.com>',
+      subject: 'Your saved jobs reminder',
+      html: Array.from(
+        { length: 4 },
+        (_, i) => `
+        <div>
+          <a href="https://www.linkedin.com/comm/jobs/view/720000${i}?trk=eml-footer">Visual Designer ${i}</a>
+          <p>Paytm · Pune, India (On-site)</p>
+        </div>`,
+      ).join('\n'),
+    };
+    const email3 = {
+      messageId: 'msg-3',
+      threadId: 'thread-3',
+      from: 'Naukri Alerts <alerts@naukri.com>',
+      subject: 'Recommended jobs for you',
+      html: Array.from(
+        { length: 4 },
+        (_, i) => `
+        <div>
+          <a href="https://www.naukri.com/jd/brand-designer-meesho-${730000 + i}">Brand Designer ${i}</a>
+          <p>Meesho · Bengaluru, Maharashtra</p>
+        </div>`,
+      ).join('\n'),
+    };
+
+    const storedRows = new Map<string, EligibleBacklogJob>();
+    let nextId = 1;
+    let totalGeminiCalls = 0;
+
+    const batchRes = await ingestEmailBatchWithBudget([email1, email2, email3], {
+      actor: 'webhook',
+      runAiMatch: true,
+      isGeminiReady: () => true,
+      validateUrl: async () => {},
+      checkCooldown: async () => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '' }),
+      persistCooldown: async (errMsg) => ({
+        active: true,
+        cooldownUntilIso: '2026-12-12T12:00:00Z',
+        remainingSeconds: 1800,
+        reason: errMsg,
+      }),
+      storeCandidate: async (candidate, opts) => {
+        const canonical = normalizeJobUrl(candidate.jobUrl);
+        const existing = storedRows.get(canonical);
+        if (existing) {
+          return {
+            outcome: 'duplicate',
+            jobId: existing.id,
+            title: candidate.title,
+            companyName: candidate.companyName,
+            sourceName: candidate.sourceName,
+            sourceCategory: candidate.sourceCategory || 'LinkedIn',
+            regionBucket: 'India',
+            geminiCallsUsed: 0,
+          };
+        }
+
+        const id = nextId++;
+        const budget = opts?.aiBudget;
+        let geminiCallsForJob = 0;
+        let scoredStatus = 'New';
+        let matchScore: number | null = null;
+
+        if (opts?.runAiMatch && budget && budget.usedCalls < budget.maxCalls) {
+          // 1st Gemini call: analyzeJobWithGemini
+          budget.usedCalls += 1;
+          geminiCallsForJob += 1;
+          totalGeminiCalls += 1;
+          // Every 2nd scored job is a high match requiring prepareApplicationWithGemini when budget allows
+          const isHighMatch = id % 2 === 0;
+          if (isHighMatch && budget.usedCalls < budget.maxCalls) {
+            budget.usedCalls += 1;
+            geminiCallsForJob += 1;
+            totalGeminiCalls += 1;
+            scoredStatus = 'Awaiting Approval';
+            matchScore = 91;
+          } else {
+            scoredStatus = isHighMatch ? 'Awaiting Approval' : 'Matched';
+            matchScore = isHighMatch ? 91 : 76;
+          }
+        }
+
+        const row = makeBacklogRow(id, {
+          id,
+          title: candidate.title,
+          companyName: candidate.companyName,
+          jobUrl: canonical,
+          location: candidate.location,
+          workMode: candidate.workMode,
+          status: scoredStatus,
+          matchScore,
+          regionBucket: 'India',
+        });
+        storedRows.set(canonical, row);
+
+        return {
+          outcome: 'inserted',
+          jobId: id,
+          title: row.title,
+          companyName: row.companyName,
+          sourceName: row.sourceName,
+          sourceCategory: candidate.sourceCategory || 'LinkedIn',
+          regionBucket: 'India',
+          matchScore,
+          isRelevant: matchScore !== null ? true : null,
+          status: scoredStatus,
+          geminiCallsUsed: geminiCallsForJob,
+        };
+      },
+    });
+
+    assert.equal(MAX_GEMINI_CALLS_PER_EMAIL_BATCH, 8);
+    assert.equal(batchRes.ok, true);
+    assert.equal(batchRes.emailsProcessed, 3);
+    assert.equal(batchRes.emailsSucceeded, 3);
+    assert.equal(batchRes.emailsFailed, 0);
+    assert.equal(batchRes.parsed, 13);
+    assert.equal(batchRes.inserted, 13);
+    assert.equal(batchRes.geminiCallsUsed, 8);
+    assert.equal(totalGeminiCalls, 8);
+
+    // Every overflow unscored job remains status='New', matchScore=null and passes scheduler backlog eligibility
+    const unscoredBacklog = [...storedRows.values()].filter((r) => r.status === 'New' && r.matchScore === null);
+    assert.ok(unscoredBacklog.length >= 5);
+    for (const row of unscoredBacklog) {
+      assert.equal(isBacklogJobEligibleForAiScoring(row).eligible, true);
+    }
+
+    // Scheduler subsequently picks up unscored email-overflow jobs
+    const backlogScoredIds: number[] = [];
+    const schedResult = await runDiscoveryAndMatchingCycle('scheduled', {
+      ensureInitialized: async () => {},
+      isGeminiConfigured: () => true,
+      acquireAdvisoryLock: async () => ({ acquired: true, release: async () => {} }),
+      getScheduleIntervalMinutes: async () => 120,
+      getEnabledSources: async () => [],
+      getUnscoredIndiaBacklogJobs: async (limit) => unscoredBacklog.slice(0, limit),
+      scoreBacklogJob: async (job) => {
+        backlogScoredIds.push(job.id);
+        return { scored: true, matchScore: 86, isRelevant: true, status: 'Matched' };
+      },
+      insertSchedulerLog: async () => {},
+      updateIntegrationRunTimestamps: async () => {},
+      recordAuditLog: async () => {},
+    });
+    assert.equal(schedResult.backlogMatchesCreated, unscoredBacklog.length);
+    assert.equal(backlogScoredIds.length, unscoredBacklog.length);
+  });
+
+  it('counts BOTH analyzeJobWithGemini and prepareApplicationWithGemini in the real 8-call ceiling', async () => {
+    // Wire lightweight in-memory db mocks to run real scoreSavedJobWithGemini + autoPrepareApplicationDraftForJob
+    const jobStore = new Map<
+      number,
+      {
+        id: number;
+        title: string;
+        companyName: string;
+        jobUrl: string;
+        location: string;
+        workMode: string;
+        salaryInfo: string;
+        experienceRequired: string;
+        sourceName: string;
+        descriptionText: string;
+        recommendedResume: string;
+        aiRationale: string;
+        matchScore: number | null;
+        isRelevant: number | null;
+        status: string;
+      }
+    >();
+    const appStore = new Map<number, { id: number; jobId: number; coverLetter: string; notes: string }>();
+
+    for (let id = 1; id <= 6; id++) {
+      jobStore.set(id, {
+        id,
+        title: `Senior Graphic Designer ${id}`,
+        companyName: 'Razorpay',
+        jobUrl: `https://www.linkedin.com/jobs/view/88000${id}`,
+        location: 'Bengaluru, India',
+        workMode: 'Hybrid',
+        salaryInfo: '',
+        experienceRequired: '5+ yrs',
+        sourceName: 'LinkedIn Job Alert',
+        descriptionText: 'Senior Graphic Designer in Bengaluru, India.',
+        recommendedResume: 'Brand & Visual Design Resume',
+        aiRationale: '',
+        matchScore: null,
+        isRelevant: null,
+        status: 'New',
+      });
+    }
+
+    // Intercept db.select / db.update / db.insert / db.transaction minimally on db object
+    let selectPhase = 0;
+    let activeJobId = 1;
+    mock.method(db, 'select', () => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => {
+            selectPhase += 1;
+            // Odd selects inside scoreSavedJobWithGemini read integrationSettings; autoPrepare reads job then integrationSettings
+            if (selectPhase % 3 === 1) {
+              return [{ minMatchScoreNotify: 80, whatsappTemplateApproval: 'tpl_approval' }];
+            }
+            if (selectPhase % 3 === 2) {
+              const j = jobStore.get(activeJobId);
+              return j ? [j] : [];
+            }
+            return [{ minMatchScoreNotify: 80, whatsappTemplateApproval: 'tpl_approval' }];
+          },
+        }),
+      }),
+    }) as unknown as ReturnType<typeof db.select>);
+
+    mock.method(db, 'update', () => ({
+      set: (values: Record<string, unknown>) => ({
+        where: () => ({
+          returning: async () => {
+            const j = jobStore.get(activeJobId);
+            if (!j) return [];
+            j.matchScore = (values['matchScore'] as number) ?? j.matchScore;
+            j.isRelevant = (values['isRelevant'] as number) ?? j.isRelevant;
+            j.status = (values['status'] as string) ?? j.status;
+            return [{ id: j.id }];
+          },
+        }),
+      }),
+    }) as unknown as ReturnType<typeof db.update>);
+
+    mock.method(db, 'transaction', async (fn: (tx: unknown) => Promise<void>) => {
+      const tx = {
+        select: () => ({
+          from: () => ({
+            where: () => ({
+              limit: async () => {
+                const a = appStore.get(activeJobId);
+                return a ? [a] : [];
+              },
+            }),
+          }),
+        }),
+        insert: () => ({
+          values: (vals: Record<string, unknown>) => ({
+            returning: async () => {
+              const appId = 500 + activeJobId;
+              appStore.set(activeJobId, {
+                id: appId,
+                jobId: activeJobId,
+                coverLetter: String(vals['coverLetter'] || ''),
+                notes: String(vals['notes'] || ''),
+              });
+              return [{ id: appId }];
+            },
+          }),
+        }),
+        update: () => ({
+          set: () => ({
+            where: async () => {},
+          }),
+        }),
+      };
+      await fn(tx);
+    });
+
+    // Also satisfy ensureInitialized / getProfile / recordAuditLog via db table queries (profile/settings/auditLogs)
+    // Bypass ensureInitialized & auditLogs cleanly by letting select/insert handle profile + auditLogs too:
+    let analyzeCalls = 0;
+    let prepareCalls = 0;
+    const budget = createGeminiCallBudget(8);
+
+    const fakeProfile = {
+      full_name: 'Pratik Hajgude',
+      headline: 'Senior Graphic & Presentation Designer',
+      email: 'pratik@example.com',
+      phone: '+919999999999',
+      location: 'Pune, India',
+      linkedin_url: 'https://linkedin.com/in/test',
+      behance_url: 'https://behance.net/test',
+      portfolio_url: 'https://prarts.in',
+      years_experience: 8,
+      target_roles: ['Senior Graphic Designer'],
+      skills: ['Graphic Design', 'Branding'],
+      tools: ['Illustrator', 'Photoshop'],
+      preferred_locations: ['Pune', 'Bengaluru'],
+      work_modes: ['Hybrid', 'Remote'],
+      salary_expectation: '20 LPA',
+      experience_summary: '8+ years graphic & presentation design.',
+      education_summary: 'B.Des',
+      resume_versions: [{ id: 'brand', name: 'Brand & Visual Design Resume', focus: 'Branding', fileRef: 'resume-brand.pdf' }],
+      updated_at: '2026-12-12T00:00:00Z',
+    };
+
+    // 4 high-match jobs (4 analyze + 4 prepare = 8 calls) -> 5th job must use 0 calls!
+    const results = [];
+    for (let id = 1; id <= 5; id++) {
+      activeJobId = id;
+      selectPhase = 0;
+      const job = jobStore.get(id)!;
+      const res = await scoreSavedJobWithGemini(
+        {
+          id: job.id,
+          title: job.title,
+          companyName: job.companyName,
+          location: job.location,
+          workMode: job.workMode,
+          salaryInfo: job.salaryInfo,
+          experienceRequired: job.experienceRequired,
+          sourceName: job.sourceName,
+          descriptionText: job.descriptionText,
+          initialRegionBucket: 'India',
+        },
+        {
+          actor: 'webhook',
+          notifyWhatsApp: false,
+          aiBudget: budget,
+          isGeminiReady: () => true,
+          ensureInitFn: async () => {},
+          getProfileFn: async () => fakeProfile,
+          recordAuditFn: async () => {},
+          analyzeJobFn: async () => {
+            analyzeCalls += 1;
+            return {
+              matchScore: 92,
+              isRelevant: true,
+              regionBucket: 'India',
+              location: 'Bengaluru, India',
+              workMode: 'Hybrid',
+              salaryInfo: '',
+              experienceRequired: '5+ yrs',
+              matchingSkills: ['Graphic Design'],
+              missingOrPreferredSkills: [],
+              experienceSuitability: 'Strong match',
+              responsibilities: ['Visual design'],
+              recommendedResume: 'Brand & Visual Design Resume',
+              rationale: 'Strong portfolio match.',
+            };
+          },
+          prepareAppFn: async () => {
+            prepareCalls += 1;
+            return {
+              recommendedResume: 'Brand & Visual Design Resume',
+              resumeRationale: 'Best fit',
+              coverLetter: 'Prepared cover letter',
+              screeningAnswers: [],
+              preparedFields: [],
+              missingInfo: [],
+            };
+          },
+        },
+      );
+      results.push(res);
+    }
+
+    assert.equal(results.length, 5);
+    assert.equal(analyzeCalls, 4);
+    assert.equal(prepareCalls, 4);
+    assert.equal(analyzeCalls + prepareCalls, 8);
+    assert.equal(budget.usedCalls, 8);
+    assert.equal(results[4].scored, false);
+    assert.equal(results[4].status, 'New');
+    assert.equal(results[4].geminiCallsUsed, 0);
+
+    // Edge case: 7 regular calls used (usedCalls=7), 1 slot left ->
+    // 1 analyze call allowed (usedCalls becomes 8), then prepareApplicationWithGemini sees !canUseGeminiCall -> blocked cleanly!
+    const edgeBudget = createGeminiCallBudget(8);
+    edgeBudget.usedCalls = 7;
+    activeJobId = 6;
+    selectPhase = 0;
+    let edgeAnalyze = 0;
+    let edgePrepare = 0;
+    const edgeRes = await scoreSavedJobWithGemini(
+      {
+        id: 6,
+        title: jobStore.get(6)!.title,
+        companyName: 'Razorpay',
+        location: 'Bengaluru, India',
+        workMode: 'Hybrid',
+        salaryInfo: '',
+        experienceRequired: '5+ yrs',
+        sourceName: 'LinkedIn Job Alert',
+        descriptionText: 'Senior Graphic Designer in Bengaluru, India.',
+        initialRegionBucket: 'India',
+      },
+      {
+        actor: 'webhook',
+        notifyWhatsApp: false,
+        aiBudget: edgeBudget,
+        isGeminiReady: () => true,
+        ensureInitFn: async () => {},
+        getProfileFn: async () => fakeProfile,
+        recordAuditFn: async () => {},
+        analyzeJobFn: async () => {
+          edgeAnalyze += 1;
+          return {
+            matchScore: 95,
+            isRelevant: true,
+            regionBucket: 'India',
+            location: 'Bengaluru, India',
+            workMode: 'Hybrid',
+            salaryInfo: '',
+            experienceRequired: '5+ yrs',
+            matchingSkills: ['Graphic Design'],
+            missingOrPreferredSkills: [],
+            experienceSuitability: 'Strong match',
+            responsibilities: ['Visual design'],
+            recommendedResume: 'Brand & Visual Design Resume',
+            rationale: 'Strong portfolio match.',
+          };
+        },
+        prepareAppFn: async () => {
+          edgePrepare += 1;
+          return {
+            recommendedResume: 'Brand & Visual Design Resume',
+            resumeRationale: 'Best fit',
+            coverLetter: 'Should not execute when 8th slot already used by analyze',
+            screeningAnswers: [],
+            preparedFields: [],
+            missingInfo: [],
+          };
+        },
+      },
+    );
+    assert.equal(edgeAnalyze, 1);
+    assert.equal(edgePrepare, 0);
+    assert.equal(edgeBudget.usedCalls, 8);
+    assert.equal(edgeRes.geminiCallsUsed, 1);
+    assert.equal(edgeRes.autoPrepared, true);
+    assert.match(edgeRes.aiError || '', /budget.*reached/i);
+  });
+
+  it('activates persistent cooldown on quota error across separate batches and stops further Gemini calls until reset', async () => {
+    let persistedCooldown: GeminiCooldownState = {
+      active: false,
+      cooldownUntilIso: '',
+      remainingSeconds: 0,
+      reason: '',
+    };
+    let persistCount = 0;
+    let geminiCallsBatch1 = 0;
+    let geminiCallsBatch2 = 0;
+
+    const batch1Email1 = {
+      messageId: 'q-1',
+      threadId: 'qt-1',
+      from: 'LinkedIn <jobs-noreply@linkedin.com>',
+      subject: 'Your job alert',
+      html: `<a href="https://www.linkedin.com/jobs/view/910001">Senior Designer</a><p>Razorpay · Bengaluru, India</p>`,
+    };
+    const batch1Email2 = {
+      messageId: 'q-2',
+      threadId: 'qt-2',
+      from: 'Naukri Alerts <alerts@naukri.com>',
+      subject: 'New jobs',
+      html: `<a href="https://www.naukri.com/jd/visual-designer-paytm-910002">Visual Designer</a><p>Paytm · Pune, India</p>`,
+    };
+
+    const res1 = await ingestEmailBatchWithBudget([batch1Email1, batch1Email2], {
+      actor: 'webhook',
+      runAiMatch: true,
+      isGeminiReady: () => true,
+      validateUrl: async () => {},
+      checkCooldown: async () => persistedCooldown,
+      persistCooldown: async (errMsg) => {
+        persistCount += 1;
+        persistedCooldown = {
+          active: true,
+          cooldownUntilIso: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+          remainingSeconds: 1800,
+          reason: sanitizeAiErrorMessage(errMsg),
+        };
+        return persistedCooldown;
+      },
+      storeCandidate: async (candidate, opts) => {
+        if (opts?.runAiMatch) {
+          geminiCallsBatch1 += 1;
+          return {
+            outcome: 'inserted',
+            jobId: 1,
+            title: candidate.title,
+            companyName: candidate.companyName,
+            sourceName: candidate.sourceName,
+            sourceCategory: 'LinkedIn',
+            regionBucket: 'India',
+            matchScore: null,
+            status: 'New',
+            aiError: '429 RESOURCE_EXHAUSTED with key AIzaSySecretKey1234567890',
+            geminiCallsUsed: 1,
+          };
+        }
+        return {
+          outcome: 'inserted',
+          jobId: 2,
+          title: candidate.title,
+          companyName: candidate.companyName,
+          sourceName: candidate.sourceName,
+          sourceCategory: 'Naukri',
+          regionBucket: 'India',
+          matchScore: null,
+          status: 'New',
+          geminiCallsUsed: 0,
+        };
+      },
+    });
+
+    assert.equal(geminiCallsBatch1, 1);
+    assert.equal(persistCount, 1);
+    assert.equal(res1.aiQuotaExhausted, true);
+    assert.equal(res1.cooldownActive, true);
+    assert.ok(!res1.aiNotice.includes('AIzaSySecretKey'));
+    assert.ok(persistedCooldown.reason.includes('[REDACTED_KEY]'));
+
+    // Separate second webhook batch while cooldown is active: MUST make 0 Gemini calls and still save jobs as New
+    const batch2Email = {
+      messageId: 'q-3',
+      threadId: 'qt-3',
+      from: 'LinkedIn <jobs-noreply@linkedin.com>',
+      subject: 'Your job alert',
+      html: `<a href="https://www.linkedin.com/jobs/view/910003">Presentation Designer</a><p>Meesho · Bengaluru, India</p>`,
+    };
+
+    const res2 = await ingestEmailBatchWithBudget([batch2Email], {
+      actor: 'webhook',
+      runAiMatch: true,
+      isGeminiReady: () => true,
+      validateUrl: async () => {},
+      checkCooldown: async () => persistedCooldown,
+      persistCooldown: async () => persistedCooldown,
+      storeCandidate: async (candidate, opts) => {
+        if (opts?.runAiMatch) geminiCallsBatch2 += 1;
+        return {
+          outcome: 'inserted',
+          jobId: 3,
+          title: candidate.title,
+          companyName: candidate.companyName,
+          sourceName: candidate.sourceName,
+          sourceCategory: 'LinkedIn',
+          regionBucket: 'India',
+          matchScore: null,
+          status: 'New',
+          geminiCallsUsed: 0,
+        };
+      },
+    });
+
+    assert.equal(geminiCallsBatch2, 0);
+    assert.equal(res2.inserted, 1);
+    assert.equal(res2.cooldownActive, true);
+    assert.equal(res2.aiQuotaExhausted, true);
+    assert.match(res2.aiNotice, /cooldown active/i);
+
+    // Once cooldown expires or is cleared, scoring resumes cleanly
+    persistedCooldown = { active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '' };
+    const res3 = await ingestEmailBatchWithBudget(
+      [
+        {
+          messageId: 'q-4',
+          threadId: 'qt-4',
+          from: 'LinkedIn <jobs-noreply@linkedin.com>',
+          subject: 'Your job alert',
+          html: `<a href="https://www.linkedin.com/jobs/view/910004">Graphic Designer</a><p>Razorpay · Pune, India</p>`,
+        },
+      ],
+      {
+        actor: 'webhook',
+        runAiMatch: true,
+        isGeminiReady: () => true,
+        validateUrl: async () => {},
+        checkCooldown: async () => persistedCooldown,
+        persistCooldown: async () => persistedCooldown,
+        storeCandidate: async (candidate, opts) => {
+          assert.equal(Boolean(opts?.runAiMatch), true);
+          return {
+            outcome: 'inserted',
+            jobId: 4,
+            title: candidate.title,
+            companyName: candidate.companyName,
+            sourceName: candidate.sourceName,
+            sourceCategory: 'LinkedIn',
+            regionBucket: 'India',
+            matchScore: 88,
+            status: 'Awaiting Approval',
+            geminiCallsUsed: 1,
+          };
+        },
+      },
+    );
+
+    assert.equal(res3.geminiCallsUsed, 1);
+    assert.equal(res3.cooldownActive, false);
+    assert.equal(res3.aiQuotaExhausted, false);
+  });
+
+  it('ignores duplicate emails and LinkedIn URL variants so duplicates consume zero budget calls', async () => {
+    const email1 = {
+      messageId: 'd-1',
+      threadId: 'dt-1',
+      from: 'LinkedIn <jobs-noreply@linkedin.com>',
+      subject: 'Your job alert',
+      html: `<a href="https://www.linkedin.com/jobs/view/950001?trk=eml1">Senior Designer</a><p>Razorpay · Bengaluru, India</p>`,
+    };
+    const email2DuplicateVariant = {
+      messageId: 'd-2',
+      threadId: 'dt-2',
+      from: 'LinkedIn <jobs-noreply@linkedin.com>',
+      subject: 'Your saved job',
+      html: `<a href="https://in.linkedin.com/comm/jobs/view/senior-designer-at-razorpay-950001?midToken=xyz">Senior Designer</a><p>Razorpay · Bengaluru, India</p>`,
+    };
+
+    const seenKeys = new Set<string>();
+    const res = await ingestEmailBatchWithBudget([email1, email2DuplicateVariant], {
+      actor: 'webhook',
+      runAiMatch: true,
+      isGeminiReady: () => true,
+      validateUrl: async () => {},
+      checkCooldown: async () => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '' }),
+      persistCooldown: async (m) => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: m }),
+      storeCandidate: async (candidate, opts) => {
+        const canonical = normalizeJobUrl(candidate.jobUrl);
+        const key = buildDedupeKey(candidate.companyName, candidate.title, canonical);
+        if (seenKeys.has(key)) {
+          return {
+            outcome: 'duplicate',
+            jobId: 1,
+            title: candidate.title,
+            companyName: candidate.companyName,
+            sourceName: candidate.sourceName,
+            sourceCategory: 'LinkedIn',
+            regionBucket: 'India',
+            geminiCallsUsed: 0,
+          };
+        }
+        seenKeys.add(key);
+        if (opts?.aiBudget) opts.aiBudget.usedCalls += 1;
+        return {
+          outcome: 'inserted',
+          jobId: 1,
+          title: candidate.title,
+          companyName: candidate.companyName,
+          sourceName: candidate.sourceName,
+          sourceCategory: 'LinkedIn',
+          regionBucket: 'India',
+          matchScore: 84,
+          status: 'Matched',
+          geminiCallsUsed: 1,
+        };
+      },
+    });
+
+    assert.equal(res.inserted, 1);
+    assert.equal(res.duplicates, 1);
+    assert.equal(res.geminiCallsUsed, 1);
+  });
+
+  it('isolates per-email failures inside a batch so only successful emails are marked ok', async () => {
+    const res = await ingestEmailBatchWithBudget(
+      [
+        {
+          messageId: 'ok-1',
+          threadId: 't-ok-1',
+          from: 'LinkedIn <jobs-noreply@linkedin.com>',
+          subject: 'Your job alert',
+          html: `<a href="https://www.linkedin.com/jobs/view/960001">Graphic Designer</a><p>Razorpay · Bengaluru, India</p>`,
+        },
+        {
+          messageId: 'fail-2',
+          threadId: 't-fail-2',
+          from: 'LinkedIn <jobs-noreply@linkedin.com>',
+          subject: 'Broken email payload',
+          html: `<a href="https://www.linkedin.com/jobs/view/960002">Visual Designer</a><p>Paytm · Pune, India</p>`,
+        },
+      ],
+      {
+        actor: 'webhook',
+        runAiMatch: false,
+        isGeminiReady: () => false,
+        validateUrl: async () => {},
+        checkCooldown: async () => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '' }),
+        persistCooldown: async (m) => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: m }),
+        storeCandidate: async (candidate) => {
+          if (candidate.jobUrl.includes('960002')) {
+            throw new Error('Simulated DB transient error');
+          }
+          return {
+            outcome: 'inserted',
+            jobId: 1,
+            title: candidate.title,
+            companyName: candidate.companyName,
+            sourceName: candidate.sourceName,
+            sourceCategory: 'LinkedIn',
+            regionBucket: 'India',
+            matchScore: null,
+            status: 'New',
+            geminiCallsUsed: 0,
+          };
+        },
+      },
+    );
+
+    assert.equal(res.ok, true);
+    assert.equal(res.emailsProcessed, 2);
+    assert.equal(res.emailsSucceeded, 1);
+    assert.equal(res.emailsFailed, 1);
+    assert.equal(res.emailResults[0].ok, true);
+    assert.equal(res.emailResults[0].threadId, 't-ok-1');
+    assert.equal(res.emailResults[1].ok, false);
+    assert.equal(res.emailResults[1].threadId, 't-fail-2');
+    assert.match(res.emailResults[1].error || '', /Simulated DB transient error/);
+  });
+
+  it('enforces webhook auth (503/401), rate limit (429), single & batch compatibility, and zero secret exposure over HTTP', async () => {
+    const prevWebhookSecret = process.env['JOB_ALERT_WEBHOOK_SECRET'];
+    const limiter = createWebhookRateLimiter(3, 60_000);
+
+    let batchCalls = 0;
+    let singleCalls = 0;
+
+    const app = express();
+    app.use(express.json({ limit: '5mb' }));
+    app.use(
+      '/api/job-assistant',
+      createEmailAlertWebhookRouter({
+        ensureInit: async () => {},
+        recordAudit: async () => {},
+        checkCooldown: async () => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '' }),
+        persistCooldown: async (m) => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: m }),
+        isGeminiReady: () => false,
+        webhookLimiter: limiter,
+        ingestBatch: async (emails) => {
+          batchCalls += 1;
+          return {
+            ok: true,
+            emailsProcessed: emails.length,
+            emailsSucceeded: emails.length,
+            emailsFailed: 0,
+            emailResults: emails.map((e, index) => ({
+              index,
+              messageId: e.messageId,
+              threadId: e.threadId,
+              ok: true,
+              detectedPlatform: 'LinkedIn Job Alert',
+              parsed: 1,
+              inserted: 1,
+              duplicates: 0,
+              expired: 0,
+              locationExcluded: 0,
+              geminiCallsUsed: 0,
+              aiAttemptsUsed: 0,
+              parseErrors: [],
+              matchingResults: [],
+            })),
+            parsed: emails.length,
+            inserted: emails.length,
+            duplicates: 0,
+            expired: 0,
+            locationExcluded: 0,
+            geminiCallsUsed: 0,
+            aiAttemptsUsed: 0,
+            aiQuotaExhausted: false,
+            cooldownActive: false,
+            cooldownUntil: '',
+            aiNotice: '',
+            parseErrors: [],
+            matchingResults: [],
+          };
+        },
+        ingestSingle: async (candidates) => {
+          singleCalls += 1;
+          return {
+            inserted: candidates.length,
+            duplicates: 0,
+            expired: 0,
+            locationExcluded: 0,
+            aiAttemptsUsed: 0,
+            geminiCallsUsed: 0,
+            aiQuotaExhausted: false,
+            cooldownActive: false,
+            cooldownUntil: '',
+            aiNotice: '',
+            insertedJobIds: [],
+            matchingResults: [],
+            parseErrors: [],
+          };
+        },
+      }),
+    );
+
+    const server = await new Promise<import('node:http').Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+
+    try {
+      const address = server.address();
+      assert.ok(address && typeof address === 'object');
+      const baseUrl = `http://127.0.0.1:${address.port}/api/job-assistant`;
+      const secretValue = 'super-secret-webhook-value-test-only';
+
+      // 1. Missing server secret -> 503 fail closed (does not burn rate limit slots below? Wait: middleware runs before auth; keep total checks cleanly ordered)
+      delete process.env['JOB_ALERT_WEBHOOK_SECRET'];
+      const rMissingSecret = await fetch(`${baseUrl}/ingest/email-alert-webhook`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-webhook-secret': secretValue },
+        body: JSON.stringify({ emails: [] }),
+      });
+      assert.equal(rMissingSecret.status, 503);
+      const rMissingText = await rMissingSecret.text();
+      assert.ok(!rMissingText.includes(secretValue));
+
+      // 2. Wrong secret -> 401
+      process.env['JOB_ALERT_WEBHOOK_SECRET'] = secretValue;
+      const rWrongSecret = await fetch(`${baseUrl}/ingest/email-alert-webhook/batch`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-webhook-secret': 'wrong-secret' },
+        body: JSON.stringify({ emails: [] }),
+      });
+      assert.equal(rWrongSecret.status, 401);
+      const rWrongText = await rWrongSecret.text();
+      assert.ok(!rWrongText.includes(secretValue));
+
+      // 3. Valid single-email payload (backwards compatibility) -> 200
+      const rSingle = await fetch(`${baseUrl}/ingest/email-alert-webhook`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-webhook-secret': secretValue },
+        body: JSON.stringify({
+          from: 'LinkedIn <jobs-noreply@linkedin.com>',
+          subject: 'Your saved job',
+          html: '<a href="https://www.linkedin.com/jobs/view/970001">Designer</a><p>Razorpay · Bengaluru, India</p>',
+        }),
+      });
+      assert.equal(rSingle.status, 200);
+      const singleJson = (await rSingle.json()) as Record<string, unknown>;
+      assert.equal(singleJson['ok'], true);
+      assert.equal(singleCalls, 1);
+
+      // 4. Excessive requests exceed webhook rate limit (limit = 3 above -> 4th request returns 429)
+      const r429 = await fetch(`${baseUrl}/ingest/email-alert-webhook`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-webhook-secret': secretValue },
+        body: JSON.stringify({ emails: [] }),
+      });
+      assert.equal(r429.status, 429);
+      const r429Json = (await r429.json()) as Record<string, unknown>;
+      assert.match(String(r429Json['error'] || ''), /too many webhook requests/i);
+
+      // Fresh router with higher limit for batch + oversized validation checks
+      const batchApp = express();
+      batchApp.use(express.json({ limit: '5mb' }));
+      batchApp.use(
+        '/api/job-assistant',
+        createEmailAlertWebhookRouter({
+          ensureInit: async () => {},
+          recordAudit: async () => {},
+          checkCooldown: async () => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '' }),
+          persistCooldown: async (m) => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: m }),
+          isGeminiReady: () => false,
+          webhookLimiter: createWebhookRateLimiter(20, 60_000),
+          ingestBatch: async (emails) => {
+            batchCalls += 1;
+            return {
+              ok: true,
+              emailsProcessed: emails.length,
+              emailsSucceeded: emails.length,
+              emailsFailed: 0,
+              emailResults: emails.map((e, index) => ({
+                index,
+                messageId: e.messageId,
+                threadId: e.threadId,
+                ok: true,
+                detectedPlatform: 'LinkedIn Job Alert',
+                parsed: 1,
+                inserted: 1,
+                duplicates: 0,
+                expired: 0,
+                locationExcluded: 0,
+                geminiCallsUsed: 0,
+                aiAttemptsUsed: 0,
+                parseErrors: [],
+                matchingResults: [],
+              })),
+              parsed: emails.length,
+              inserted: emails.length,
+              duplicates: 0,
+              expired: 0,
+              locationExcluded: 0,
+              geminiCallsUsed: 0,
+              aiAttemptsUsed: 0,
+              aiQuotaExhausted: false,
+              cooldownActive: false,
+              cooldownUntil: '',
+              aiNotice: '',
+              parseErrors: [],
+              matchingResults: [],
+            };
+          },
+        }),
+      );
+
+      const batchServer = await new Promise<import('node:http').Server>((resolve) => {
+        const s = batchApp.listen(0, '127.0.0.1', () => resolve(s));
+      });
+      try {
+        const bAddr = batchServer.address();
+        assert.ok(bAddr && typeof bAddr === 'object');
+        const bUrl = `http://127.0.0.1:${bAddr.port}/api/job-assistant`;
+
+        // Valid batch payload on /ingest/email-alert-webhook -> 200
+        const rBatch1 = await fetch(`${bUrl}/ingest/email-alert-webhook`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-webhook-secret': secretValue },
+          body: JSON.stringify({
+            emails: [
+              { messageId: 'm1', threadId: 't1', html: 'a' },
+              { messageId: 'm2', threadId: 't2', html: 'b' },
+            ],
+          }),
+        });
+        assert.equal(rBatch1.status, 200);
+        const batchJson1 = (await rBatch1.json()) as Record<string, unknown>;
+        assert.equal(batchJson1['ok'], true);
+        assert.equal(batchJson1['emailsProcessed'], 2);
+
+        // Valid batch payload on /ingest/email-alert-webhook/batch -> 200
+        const rBatch2 = await fetch(`${bUrl}/ingest/email-alert-webhook/batch`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', Authorization: `Bearer ${secretValue}` },
+          body: JSON.stringify({
+            emails: [{ messageId: 'm3', threadId: 't3', html: 'c' }],
+          }),
+        });
+        assert.equal(rBatch2.status, 200);
+        assert.equal(batchCalls, 2);
+
+        // Over-limit batch (> 50 emails) -> 400
+        const rTooMany = await fetch(`${bUrl}/ingest/email-alert-webhook/batch`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-webhook-secret': secretValue },
+          body: JSON.stringify({
+            emails: Array.from({ length: MAX_EMAILS_PER_WEBHOOK_BATCH + 1 }, (_, i) => ({ messageId: `m-${i}` })),
+          }),
+        });
+        assert.equal(rTooMany.status, 400);
+      } finally {
+        await new Promise<void>((resolve) => batchServer.close(() => resolve()));
+      }
+    } finally {
+      if (prevWebhookSecret === undefined) {
+        delete process.env['JOB_ALERT_WEBHOOK_SECRET'];
+      } else {
+        process.env['JOB_ALERT_WEBHOOK_SECRET'] = prevWebhookSecret;
+      }
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('exports cooldown persistence helpers and redacts credentials safely', () => {
+    assert.equal(typeof getActiveGeminiCooldown, 'function');
+    assert.equal(typeof recordGeminiQuotaCooldown, 'function');
+    assert.equal(typeof clearGeminiQuotaCooldown, 'function');
+    const redacted = sanitizeAiErrorMessage(
+      'Error 401 api_key=AIzaSyTest1234567890abcdef token=secret_abc Authorization: Bearer my-jwt-token',
+    );
+    assert.ok(!redacted.includes('AIzaSyTest'));
+    assert.ok(!redacted.includes('secret_abc'));
+    assert.ok(!redacted.includes('my-jwt-token'));
+  });
+});
+

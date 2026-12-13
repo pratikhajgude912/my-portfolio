@@ -39,6 +39,7 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
   const [settings, setSettings] = useState<IntegrationSettings | null>(null);
   const [envStatus, setEnvStatus] = useState<{
     geminiConfigured: boolean;
+    geminiCooldown?: { active: boolean; cooldownUntilIso: string; remainingSeconds: number; reason: string };
     whatsapp: { accessTokenConfigured: boolean; phoneNumberIdConfigured: boolean; ready: boolean };
     emailWebhookConfigured: boolean;
     cronSecretConfigured: boolean;
@@ -57,6 +58,7 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
         settings: IntegrationSettings;
         envStatus: {
           geminiConfigured: boolean;
+          geminiCooldown?: { active: boolean; cooldownUntilIso: string; remainingSeconds: number; reason: string };
           whatsapp: { accessTokenConfigured: boolean; phoneNumberIdConfigured: boolean; ready: boolean };
           emailWebhookConfigured: boolean;
           cronSecretConfigured: boolean;
@@ -214,6 +216,23 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
     } catch (err) {
       await loadExtras();
       onNotify(err instanceof Error ? err.message : 'WhatsApp test send failed.', true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResetGeminiCooldown() {
+    setBusy(true);
+    try {
+      await apiRequest('/settings/reset-gemini-cooldown', {
+        method: 'POST',
+        token,
+        onUnauthorized,
+      });
+      await loadExtras();
+      onNotify('Cleared Gemini email-webhook cooldown.');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Failed to reset Gemini cooldown.', true);
     } finally {
       setBusy(false);
     }
@@ -495,6 +514,26 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
                 )}
                 WhatsApp Cloud API Credentials: {envStatus?.whatsapp.ready ? 'Configured' : 'Not set'}
               </p>
+              {envStatus?.geminiCooldown?.active && (
+                <div className="mt-2 pt-2 border-t border-[#1D1F24] space-y-1.5">
+                  <p className="flex items-center gap-1.5 text-amber-400 font-medium">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    Webhook Gemini Cooldown Active until{' '}
+                    {new Date(envStatus.geminiCooldown.cooldownUntilIso).toLocaleTimeString()}
+                  </p>
+                  {envStatus.geminiCooldown.reason && (
+                    <p className="text-[#A1A1AA] text-[11px] break-words">{envStatus.geminiCooldown.reason}</p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleResetGeminiCooldown}
+                    className="inline-flex items-center px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-[11px] font-medium text-amber-300 cursor-pointer"
+                  >
+                    Reset Cooldown
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="space-y-3">
@@ -625,25 +664,91 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
                   </p>
                 </div>
                 <div>
-                  <p className="font-semibold text-white">2. Zero-Password Gmail Alert Forwarding (LinkedIn &amp; Naukri)</p>
+                  <p className="font-semibold text-white">2. Zero-Password Gmail Alert Batch Forwarding (LinkedIn &amp; Naukri · Not Activated)</p>
                   <p className="text-[#A1A1AA] mt-0.5">
-                    Deploy this Google Apps Script in your Gmail account (15-minute time trigger) to forward genuine LinkedIn/Naukri alert emails automatically without storing platform passwords:
+                    Ready-to-use Google Apps Script for your existing Gmail account. Store <span className="font-mono text-white">WEBHOOK_URL</span> and{' '}
+                    <span className="font-mono text-white">WEBHOOK_SECRET</span> in Apps Script &rarr; Project Settings &rarr; Script Properties. It bundles unprocessed alert emails into{' '}
+                    <span className="font-semibold text-white">one shared batch request</span> capped at 8 Gemini calls, applies{' '}
+                    <span className="font-mono text-white">JobAssistant/Processed</span> only to threads whose messages succeed, stores zero passwords, and never auto-activates or sends applications:
                   </p>
                   <pre className="mt-1.5 p-2.5 rounded bg-[#111215] border border-[#1D1F24] font-mono text-[11px] text-zinc-300 overflow-x-auto">{`function forwardJobAlerts() {
-  var q = 'is:unread (from:linkedin.com OR from:naukri.com) (subject:"job alert" OR subject:"jobs")';
-  var threads = GmailApp.search(q, 0, 10);
-  threads.forEach(function(t) {
-    t.getMessages().forEach(function(m) {
-      if (!m.isUnread()) return;
-      UrlFetchApp.fetch('<YOUR_PUBLISHED_URL>/api/job-assistant/ingest/email-alert-webhook', {
-        method: 'post',
-        contentType: 'application/json',
-        headers: { 'x-webhook-secret': '<JOB_ALERT_WEBHOOK_SECRET>' },
-        payload: JSON.stringify({ from: m.getFrom(), subject: m.getSubject(), html: m.getBody(), text: m.getPlainBody() })
+  var props = PropertiesService.getScriptProperties();
+  var webhookUrl = props.getProperty('WEBHOOK_URL') || '<YOUR_PUBLISHED_URL>/api/job-assistant/ingest/email-alert-webhook';
+  var webhookSecret = props.getProperty('WEBHOOK_SECRET') || '<JOB_ALERT_WEBHOOK_SECRET>';
+  var labelName = 'JobAssistant/Processed';
+  var label = GmailApp.getUserLabelByName(labelName) || GmailApp.createLabel(labelName);
+
+  var q = 'in:anywhere -label:"' + labelName + '" (from:linkedin.com OR from:naukri.com) ' +
+    '(subject:"job alert" OR subject:"jobs" OR subject:"saved job" OR subject:"recommended" OR subject:"complete your application" OR subject:"job opportunity" OR subject:"hiring")';
+
+  var threads = GmailApp.search(q, 0, 15);
+  var batch = [];
+  var threadMap = {};
+  var threadSubmittedCount = {};
+
+  for (var t = 0; t < threads.length; t++) {
+    var thread = threads[t];
+    var threadId = thread.getId();
+    threadMap[threadId] = thread;
+    threadSubmittedCount[threadId] = 0;
+    var msgs = thread.getMessages();
+    for (var i = 0; i < msgs.length; i++) {
+      if (batch.length >= 40) break;
+      var m = msgs[i];
+      var html = m.getBody() || '';
+      batch.push({
+        messageId: m.getId(),
+        threadId: threadId,
+        from: m.getFrom(),
+        subject: m.getSubject(),
+        html: html,
+        text: html.length > 40000 ? '' : m.getPlainBody()
       });
-      m.markRead();
-    });
+      threadSubmittedCount[threadId] += 1;
+    }
+    if (batch.length >= 40) break;
+  }
+
+  if (batch.length === 0) {
+    Logger.log('JobAssistant Gmail sync: no new matching emails.');
+    return;
+  }
+
+  var res = UrlFetchApp.fetch(webhookUrl, {
+    method: 'post',
+    contentType: 'application/json',
+    muteHttpExceptions: true,
+    headers: { 'x-webhook-secret': webhookSecret },
+    payload: JSON.stringify({ emails: batch })
   });
+
+  var code = res.getResponseCode();
+  var body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
+  if (code !== 200 || !body.ok || !Array.isArray(body.emailResults)) {
+    Logger.log('Batch failed HTTP ' + code + ': ' + res.getContentText());
+    return;
+  }
+
+  var okCountByThread = {};
+  var failedThread = {};
+  body.emailResults.forEach(function(item) {
+    if (!item || !item.threadId) return;
+    if (item.ok) {
+      okCountByThread[item.threadId] = (okCountByThread[item.threadId] || 0) + 1;
+    } else {
+      failedThread[item.threadId] = true;
+      Logger.log('Message failed (' + item.messageId + '): ' + (item.error || 'unknown error'));
+    }
+  });
+
+  Object.keys(threadMap).forEach(function(tid) {
+    if (!failedThread[tid] && okCountByThread[tid] === threadSubmittedCount[tid] && threadSubmittedCount[tid] > 0) {
+      threadMap[tid].addLabel(label);
+    }
+  });
+
+  Logger.log('JobAssistant Gmail batch complete: emails=' + body.emailsSucceeded + '/' + body.emailsProcessed + ', inserted=' + (body.inserted || 0) + ', geminiCalls=' + (body.geminiCallsUsed || 0));
 }`}</pre>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { and, asc, desc, eq, gte, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, or, sql } from 'drizzle-orm';
 import {
   AI_MODEL_NAME,
   analyzeJobWithGemini,
@@ -11,6 +11,7 @@ import {
 } from './ai.ts';
 import type { MissingInfoItem, PreparedFormField } from './ai.ts';
 import { constantTimeHeaderMatch, verifyCloudSchedulerOidcToken } from './auth.ts';
+import { createEmailAlertWebhookRouter } from './email-webhook.ts';
 import { cronRateLimiter, ownerRateLimiter } from './rate-limit.ts';
 import {
   applications,
@@ -35,9 +36,14 @@ import {
 import type { JobStatus } from './db.ts';
 import {
   autoPrepareApplicationDraftForJob,
+  clearGeminiQuotaCooldown,
   evaluateIndiaJobLocation,
+  getActiveGeminiCooldown,
+  ingestEmailCandidatesWithBudget,
   inspectManualJobUrl,
   parseEmailAlertContent,
+  recordGeminiQuotaCooldown,
+  sanitizeAiErrorMessage,
   storeCandidateAndMatch,
 } from './discovery.ts';
 import { runDiscoveryAndMatchingCycle, updateSchedulerNextRunMetadata } from './scheduler.ts';
@@ -185,101 +191,7 @@ export function createJobAssistantRouter() {
   });
 
   // ---- External Secret-Authenticated Ingestion / Cloud Scheduler Webhooks (Fail-Closed) ----
-  router.post(
-    '/ingest/email-alert-webhook',
-    asyncHandler(async (req: Request, res: Response) => {
-      const secret = process.env['JOB_ALERT_WEBHOOK_SECRET'];
-      if (!secret || !secret.trim()) {
-        res.status(503).json({ error: 'JOB_ALERT_WEBHOOK_SECRET is not configured on the server.' });
-        return;
-      }
-      const headerSecret =
-        typeof req.headers['x-webhook-secret'] === 'string' ? req.headers['x-webhook-secret'] : undefined;
-      const authBearer =
-        typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')
-          ? req.headers.authorization.slice(7).trim()
-          : undefined;
-      const provided = headerSecret || authBearer;
-      if (!constantTimeHeaderMatch(provided, secret)) {
-        res.status(401).json({ error: 'Unauthorized webhook request.' });
-        return;
-      }
-
-      await ensureInitialized();
-
-      const rawEmail = String(
-        req.body?.rawEmail || req.body?.html || req.body?.text || req.body?.plain || '',
-      );
-      const platformHint = typeof req.body?.platform === 'string' ? req.body.platform : undefined;
-      const subject = typeof req.body?.subject === 'string' ? req.body.subject : undefined;
-      const from = typeof req.body?.from === 'string' ? req.body.from : undefined;
-
-      const parsedResult = parseEmailAlertContent(rawEmail, platformHint, { subject, from });
-      const parseErrors = [...parsedResult.parseErrors];
-
-      let inserted = 0;
-      let duplicates = 0;
-      let expired = 0;
-      let locationExcluded = 0;
-      const matchingResults: Array<Record<string, unknown>> = [];
-
-      for (const c of parsedResult.candidates) {
-        try {
-          await validateOutboundUrl(c.jobUrl);
-        } catch (err) {
-          parseErrors.push(`Skipped invalid URL "${c.jobUrl}": ${err instanceof Error ? err.message : 'blocked'}`);
-          continue;
-        }
-        const outcome = await storeCandidateAndMatch(c, {
-          runAiMatch: isGeminiConfigured(),
-          actor: 'webhook',
-          notifyWhatsApp: true,
-        });
-        if (outcome.outcome === 'inserted') {
-          inserted += 1;
-          matchingResults.push({
-            id: outcome.jobId,
-            title: outcome.title,
-            company_name: outcome.companyName,
-            source_name: outcome.sourceName,
-            source_category: outcome.sourceCategory,
-            region_bucket: outcome.regionBucket,
-            match_score: outcome.matchScore ?? null,
-            is_relevant: outcome.isRelevant ?? null,
-            status: outcome.status,
-            autoPrepared: Boolean(outcome.autoPrepared),
-            whatsappStatus: outcome.whatsappStatus || null,
-            aiError: outcome.aiError || null,
-          });
-        } else if (outcome.outcome === 'duplicate') {
-          duplicates += 1;
-        } else if (outcome.outcome === 'expired') {
-          expired += 1;
-        } else if (outcome.outcome === 'location_excluded') {
-          locationExcluded += 1;
-        }
-      }
-
-      await recordAuditLog({
-        eventType: 'email_alert_ingest',
-        actor: 'webhook',
-        summary: `Webhook ingested ${parsedResult.detectedPlatform}: parsed ${parsedResult.candidates.length}, inserted ${inserted}, duplicates ${duplicates}, non-India skipped ${locationExcluded}, expired ${expired}.`,
-        details: { detectedPlatform: parsedResult.detectedPlatform, parseErrorsCount: parseErrors.length, locationExcluded },
-      });
-
-      res.json({
-        ok: true,
-        detectedPlatform: parsedResult.detectedPlatform,
-        parsed: parsedResult.candidates.length,
-        parseErrors,
-        inserted,
-        duplicates,
-        expired,
-        locationExcluded,
-        matchingResults,
-      });
-    }),
-  );
+  router.use(createEmailAlertWebhookRouter());
 
   router.post(
   '/scheduler/cron',
@@ -1399,77 +1311,71 @@ export function createJobAssistantRouter() {
       }
 
       const parsedResult = parseEmailAlertContent(rawEmail, platform, { subject, from });
-      const parseErrors = [...parsedResult.parseErrors];
 
       if (parsedResult.candidates.length === 0) {
         res.status(400).json({
-          error: parseErrors[0] || 'No valid job URLs found in the pasted alert email content.',
+          error: parsedResult.parseErrors[0] || 'No valid job URLs found in the pasted alert email content.',
           detectedPlatform: parsedResult.detectedPlatform,
-          parseErrors,
+          parseErrors: parsedResult.parseErrors,
         });
         return;
       }
 
-      const insertedJobs: unknown[] = [];
-      const matchingResults: Array<Record<string, unknown>> = [];
-      let duplicates = 0;
-      let expired = 0;
-      let locationExcluded = 0;
-      let aiNotice = '';
+      const batchResult = await ingestEmailCandidatesWithBudget(parsedResult.candidates, {
+        actor: 'owner',
+        runAiMatch: runAi,
+        notifyWhatsApp: true,
+        isGeminiReady: isGeminiConfigured,
+        checkCooldown: getActiveGeminiCooldown,
+        persistCooldown: recordGeminiQuotaCooldown,
+      });
+      const parseErrors = [...parsedResult.parseErrors, ...batchResult.parseErrors];
 
-      for (const c of parsedResult.candidates) {
-        try {
-          await validateOutboundUrl(c.jobUrl);
-        } catch (err) {
-          parseErrors.push(`Skipped URL "${c.jobUrl}": ${err instanceof Error ? err.message : 'blocked'}`);
-          continue;
-        }
-        const outcome = await storeCandidateAndMatch(c, { runAiMatch: runAi, actor: 'owner', notifyWhatsApp: true });
-        if (outcome.outcome === 'inserted' && outcome.jobId) {
-          const [row] = await db.select().from(jobs).where(eq(jobs.id, outcome.jobId)).limit(1);
-          insertedJobs.push(serializeJob(row));
-          matchingResults.push({
-            id: outcome.jobId,
-            title: outcome.title,
-            company_name: outcome.companyName,
-            source_name: outcome.sourceName,
-            source_category: outcome.sourceCategory,
-            region_bucket: outcome.regionBucket,
-            match_score: outcome.matchScore ?? null,
-            is_relevant: outcome.isRelevant ?? null,
-            status: outcome.status,
-            autoPrepared: Boolean(outcome.autoPrepared),
-            whatsappStatus: outcome.whatsappStatus || null,
-            aiError: outcome.aiError || null,
-          });
-          if (outcome.aiError) aiNotice = outcome.aiError;
-        } else if (outcome.outcome === 'duplicate') {
-          duplicates += 1;
-        } else if (outcome.outcome === 'expired') {
-          expired += 1;
-        } else if (outcome.outcome === 'location_excluded') {
-          locationExcluded += 1;
-        }
+      let insertedJobs: unknown[] = [];
+      if (batchResult.insertedJobIds.length > 0) {
+        const rows = await db
+          .select()
+          .from(jobs)
+          .where(inArray(jobs.id, batchResult.insertedJobIds));
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        insertedJobs = batchResult.insertedJobIds
+          .map((id) => byId.get(id))
+          .filter((r): r is NonNullable<typeof r> => Boolean(r))
+          .map((r) => serializeJob(r));
       }
 
       await recordAuditLog({
         eventType: 'email_alert_ingest',
         actor: 'owner',
-        summary: `Manual alert email import (${parsedResult.detectedPlatform}): parsed ${parsedResult.candidates.length}, inserted ${insertedJobs.length}, duplicates ${duplicates}, non-India skipped ${locationExcluded}, expired ${expired}.`,
-        details: { detectedPlatform: parsedResult.detectedPlatform, parseErrorsCount: parseErrors.length, locationExcluded },
+        summary: `Manual alert email import (${parsedResult.detectedPlatform}): parsed ${parsedResult.candidates.length}, inserted ${batchResult.inserted}, duplicates ${batchResult.duplicates}, non-India skipped ${batchResult.locationExcluded}, expired ${batchResult.expired}, Gemini calls ${batchResult.geminiCallsUsed}.`,
+        details: {
+          detectedPlatform: parsedResult.detectedPlatform,
+          parseErrorsCount: parseErrors.length,
+          locationExcluded: batchResult.locationExcluded,
+          aiAttemptsUsed: batchResult.aiAttemptsUsed,
+          geminiCallsUsed: batchResult.geminiCallsUsed,
+          aiQuotaExhausted: batchResult.aiQuotaExhausted,
+          cooldownActive: batchResult.cooldownActive,
+          cooldownUntil: batchResult.cooldownUntil || null,
+        },
       });
 
       res.json({
         detectedPlatform: parsedResult.detectedPlatform,
         parsed: parsedResult.candidates.length,
         parseErrors,
-        inserted: insertedJobs.length,
-        duplicates,
-        expired,
-        locationExcluded,
+        inserted: batchResult.inserted,
+        duplicates: batchResult.duplicates,
+        expired: batchResult.expired,
+        locationExcluded: batchResult.locationExcluded,
         jobs: insertedJobs,
-        matchingResults,
-        aiNotice,
+        matchingResults: batchResult.matchingResults,
+        aiNotice: sanitizeAiErrorMessage(batchResult.aiNotice),
+        aiAttemptsUsed: batchResult.aiAttemptsUsed,
+        geminiCallsUsed: batchResult.geminiCallsUsed,
+        aiQuotaExhausted: batchResult.aiQuotaExhausted,
+        cooldownActive: batchResult.cooldownActive,
+        cooldownUntil: batchResult.cooldownUntil,
       });
     }),
   );
@@ -1581,9 +1487,10 @@ export function createJobAssistantRouter() {
   router.get(
     '/settings',
     asyncHandler(async (_req: Request, res: Response) => {
-      const [settingsRows, logs] = await Promise.all([
+      const [settingsRows, logs, geminiCooldown] = await Promise.all([
         db.select().from(integrationSettings).where(eq(integrationSettings.id, 1)).limit(1),
         db.select().from(notificationLogs).orderBy(desc(notificationLogs.id)).limit(20),
+        getActiveGeminiCooldown(),
       ]);
       const s = settingsRows[0];
       res.json({
@@ -1603,6 +1510,7 @@ export function createJobAssistantRouter() {
         },
         envStatus: {
           geminiConfigured: isGeminiConfigured(),
+          geminiCooldown,
           whatsapp: getWhatsAppEnvStatus(),
           emailWebhookConfigured: Boolean(process.env['JOB_ALERT_WEBHOOK_SECRET']?.trim()),
           cronSecretConfigured: Boolean(process.env['SCHEDULER_CRON_SECRET']?.trim()),
@@ -1611,6 +1519,14 @@ export function createJobAssistantRouter() {
         },
         notificationLogs: logs.map(serializeNotificationLog),
       });
+    }),
+  );
+
+  router.post(
+    '/settings/reset-gemini-cooldown',
+    asyncHandler(async (_req: Request, res: Response) => {
+      await clearGeminiQuotaCooldown('owner', 'Explicitly reset by owner from Settings.');
+      res.json({ ok: true, geminiCooldown: await getActiveGeminiCooldown() });
     }),
   );
 

@@ -14,22 +14,17 @@ import {
 import {
   fetchFromPermittedSource,
   isBacklogJobEligibleForAiScoring,
+  isGeminiQuotaOrKeyError,
   scoreSavedJobWithGemini,
   storeCandidateAndMatch,
   type EligibleBacklogJob,
 } from './discovery.ts';
 
+export { isGeminiQuotaOrKeyError };
+
 let activeRunPromise: Promise<SchedulerRunResult> | null = null;
 const ADVISORY_LOCK_ID = 95607;
 export const MAX_AI_SCORED_JOBS_PER_RUN = 8;
-
-export function isGeminiQuotaOrKeyError(message: string | undefined): boolean {
-  const msg = (message || '').trim();
-  if (!msg) return false;
-  return /\b(429|resource_exhausted|quota|rate[- ]?limit|too many requests|api[_ ]?key|permission_denied|unauthenticated|job_assistant_gemini_key)\b/i.test(
-    msg,
-  );
-}
 
 export interface SchedulerCycleDeps {
   ensureInitialized: typeof ensureInitialized;

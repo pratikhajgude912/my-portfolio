@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Link as LinkIcon, Mail, Search } from 'lucide-react';
+import { X, Link as LinkIcon, Mail, Search, Sparkles } from 'lucide-react';
 import { apiRequest } from '../api.ts';
 
 interface AddJobModalProps {
@@ -7,6 +7,206 @@ interface AddJobModalProps {
   onClose: () => void;
   onAdded: (message: string) => void;
   onUnauthorized: () => void;
+}
+
+const SMART_NOISE_LINE_RE =
+  /^(?:promoted|sponsored|easy apply|actively recruiting|fast responder|top applicant|you'?re a top applicant|be an early applicant|save|saved|apply|apply now|share|show more|show less|report this job|set alert for similar jobs|about the job|job description|people you can reach out to|\d+\+?\s+applicants?|be among the first \d+ applicants?|(?:re)?posted\s+\d+\s+(?:minute|hour|day|week|month)s?\s+ago(?:\s*·.*)?|\d+(?:\.\d+)?\s*(?:★|⭐|stars?)?(?:\s*\(\s*\d+\+?\s*reviews?\s*\))?|\(\s*\d+\+?\s*reviews?\s*\)|\d+\+?\s*reviews?)$/i;
+
+const SMART_LOCATION_HINT_RE =
+  /\b(india|pune|mumbai|navi mumbai|thane|bengaluru|bangalore|hyderabad|secunderabad|chennai|delhi|new delhi|delhi ncr|gurgaon|gurugram|noida|greater noida|faridabad|ghaziabad|kolkata|ahmedabad|surat|vadodara|jaipur|indore|kochi|chandigarh|mohali|coimbatore|nagpur|nashik|bhopal|lucknow|bhubaneswar|mysuru|mysore|maharashtra|karnataka|telangana|tamil nadu|haryana|uttar pradesh|gujarat|west bengal|kerala|rajasthan|london|united kingdom|uk|usa|united states|singapore|dubai|uae|canada|germany|australia|remote)\b/i;
+
+function cleanSmartPasteLine(raw: string): string {
+  return (raw || '')
+    .replace(/\s*\(\s*\d+\+?\s*reviews?\s*\)\s*/gi, ' ')
+    .replace(/\s+\d+(?:\.\d+)?\s*(?:★|⭐|stars?\b)/gi, ' ')
+    .replace(/[★⭐]+/g, ' ')
+    .replace(/\b\d+\+?\s*reviews?\b/gi, ' ')
+    .replace(
+      /(?:^|\s*[·|•\-–—]\s*|\s*\(\s*)(?:promoted|sponsored|easy apply|actively recruiting|fast responder|be an early applicant|\d+\+?\s+applicants?)(?:\s*\))?(?=$|\s*[·|•\-–—])/gi,
+      ' ',
+    )
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[·|•\s]+|[·|•\s]+$/g, '')
+    .trim();
+}
+
+function detectWorkModeClient(raw: string): string {
+  const lower = (raw || '').toLowerCase();
+  if (lower.includes('remote') || lower.includes('work from home') || /\bwfh\b/.test(lower)) return 'Remote';
+  if (lower.includes('hybrid')) return 'Hybrid';
+  if (lower.includes('on-site') || lower.includes('onsite') || lower.includes('in-office')) return 'On-site';
+  return 'Not specified';
+}
+
+function extractUrlSlugHints(rawUrl: string): {
+  title?: string;
+  companyName?: string;
+  location?: string;
+  experienceRequired?: string;
+} {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname;
+
+    if (host === 'naukri.com' || host.endsWith('.naukri.com')) {
+      // e.g. /job-listings-senior-graphic-designer-razorpay-bengaluru-3-to-6-years-123456
+      const expMatch = path.match(/-(\d{1,2}-to-\d{1,2}-years?|\d{1,2}-\d{1,2}-years?)/i);
+      const experienceRequired = expMatch ? expMatch[1].replace(/-/g, ' ') : undefined;
+      const cleanedSlug = path
+        .replace(/^\/job-listings-?/i, '')
+        .replace(/^\/jd\//i, '')
+        .replace(/-\d{6,}$/, '')
+        .replace(/-(\d{1,2}-to-\d{1,2}-years?|\d{1,2}-\d{1,2}-years?).*$/i, '');
+      const knownCityMatch = cleanedSlug.match(
+        /-(pune|mumbai|navi-mumbai|bengaluru|bangalore|hyderabad|chennai|delhi|new-delhi|gurugram|gurgaon|noida|kolkata|ahmedabad|india)(?:-[a-z-]+)*$/i,
+      );
+      const location = knownCityMatch
+        ? knownCityMatch[1]
+            .split('-')
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(' ')
+        : undefined;
+      const roleAndCompanySlug = knownCityMatch
+        ? cleanedSlug.slice(0, knownCityMatch.index)
+        : cleanedSlug;
+      const words = roleAndCompanySlug
+        .split('-')
+        .filter(Boolean)
+        .map((w) => (/^(ui|ux)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)));
+
+      const title = words.length > 0 ? words.slice(0, Math.min(words.length, 5)).join(' ') : undefined;
+      return { title, location, experienceRequired };
+    }
+  } catch {
+    // Ignore invalid URL syntax while typing.
+  }
+  return {};
+}
+
+function parseSmartJobText(
+  rawText: string,
+  currentUrl: string,
+): {
+  title: string;
+  companyName: string;
+  location: string;
+  workMode: string;
+  experienceRequired: string;
+  salaryInfo: string;
+  descriptionText: string;
+} {
+  const urlHints = extractUrlSlugHints(currentUrl);
+  const rawLines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  let title = '';
+  let companyName = '';
+  let location = '';
+  let workMode = 'Not specified';
+  let experienceRequired = '';
+  let salaryInfo = '';
+  const keptDescLines: string[] = [];
+
+  for (const rawLine of rawLines) {
+    if (/^https?:\/\//i.test(rawLine)) continue;
+    const line = cleanSmartPasteLine(rawLine);
+    if (!line) continue;
+    if (SMART_NOISE_LINE_RE.test(line)) continue;
+
+    keptDescLines.push(line);
+
+    if (/^(?:title|role|position|job title):/i.test(line) && !title) {
+      title = cleanSmartPasteLine(line.replace(/^(?:title|role|position|job title):/i, ''));
+      continue;
+    }
+    if (/^(?:company|employer|organization):/i.test(line) && !companyName) {
+      companyName = cleanSmartPasteLine(line.replace(/^(?:company|employer|organization):/i, ''));
+      continue;
+    }
+    if (/^(?:location|city):/i.test(line) && !location) {
+      const val = cleanSmartPasteLine(line.replace(/^(?:location|city):/i, ''));
+      location = val.replace(/\s*\((remote|hybrid|on-?site)\)\s*/gi, '').trim() || val;
+      if (workMode === 'Not specified') workMode = detectWorkModeClient(val);
+      continue;
+    }
+    if (/^(?:experience|exp):/i.test(line) && !experienceRequired) {
+      experienceRequired = line.replace(/^(?:experience|exp):/i, '').trim();
+      continue;
+    }
+    if (/^(?:salary|ctc|compensation|package):/i.test(line) && !salaryInfo) {
+      salaryInfo = line.replace(/^(?:salary|ctc|compensation|package):/i, '').trim();
+      continue;
+    }
+
+    if (line.includes('·') || line.includes('|') || line.includes('•')) {
+      const parts = line
+        .split(/[·|•]/)
+        .map((p) => cleanSmartPasteLine(p))
+        .filter(Boolean);
+      for (const part of parts) {
+        if (SMART_NOISE_LINE_RE.test(part)) continue;
+        if (/^(?:full[- ]?time|part[- ]?time|contract|internship|permanent)$/i.test(part)) continue;
+        if (
+          !experienceRequired &&
+          /\b\d{1,2}\s*(?:-|to|–)\s*\d{1,2}\s*(?:yrs?|years?)\b|\b\d{1,2}\+\s*(?:yrs?|years?)/i.test(part)
+        ) {
+          experienceRequired = part;
+        } else if (!salaryInfo && /(₹|inr|lpa|lacs?|lakhs?|usd|\$|not disclosed)/i.test(part)) {
+          salaryInfo = part;
+        } else if (!location && (SMART_LOCATION_HINT_RE.test(part) || /\b(remote|hybrid|on-?site)\b/i.test(part))) {
+          location = part.replace(/\s*\((remote|hybrid|on-?site)\)\s*/gi, '').trim() || part;
+          if (workMode === 'Not specified') workMode = detectWorkModeClient(part);
+        } else if (!title && part.length >= 4 && part.length <= 100) {
+          title = part;
+        } else if (title && !companyName && part.length >= 2 && part.length <= 75) {
+          companyName = part;
+        }
+      }
+      continue;
+    }
+
+    if (
+      !experienceRequired &&
+      /\b\d{1,2}\s*(?:-|to|–)\s*\d{1,2}\s*(?:yrs?|years?)\b|\b\d{1,2}\+\s*(?:yrs?|years?)/i.test(line) &&
+      line.length <= 45
+    ) {
+      experienceRequired = line;
+      continue;
+    }
+    if (!salaryInfo && /(₹|inr|lpa|lacs?|lakhs?|not disclosed)/i.test(line) && line.length <= 50) {
+      salaryInfo = line;
+      continue;
+    }
+    if (/^(?:key\s*skills?|skills?):/i.test(line)) {
+      continue;
+    }
+
+    if (!title && line.length >= 4 && line.length <= 100 && !SMART_LOCATION_HINT_RE.test(line)) {
+      title = line;
+    } else if (title && !companyName && line.length >= 2 && line.length <= 80 && !SMART_LOCATION_HINT_RE.test(line)) {
+      companyName = line;
+    } else if (!location && line.length <= 90 && (SMART_LOCATION_HINT_RE.test(line) || /\b(remote|hybrid|on-?site)\b/i.test(line))) {
+      location = line.replace(/\s*\((remote|hybrid|on-?site)\)\s*/gi, '').trim() || line;
+      if (workMode === 'Not specified') workMode = detectWorkModeClient(line);
+    }
+  }
+
+  if (workMode === 'Not specified') {
+    workMode = detectWorkModeClient(`${location}\n${keptDescLines.slice(0, 8).join('\n')}`);
+  }
+
+  return {
+    title: title || urlHints.title || '',
+    companyName: companyName || urlHints.companyName || '',
+    location: location || urlHints.location || '',
+    workMode,
+    experienceRequired: experienceRequired || urlHints.experienceRequired || '',
+    salaryInfo,
+    descriptionText: keptDescLines.join('\n').slice(0, 15000),
+  };
 }
 
 export function AddJobModal({ token, onClose, onAdded, onUnauthorized }: AddJobModalProps) {
@@ -22,6 +222,8 @@ export function AddJobModal({ token, onClose, onAdded, onUnauthorized }: AddJobM
   const [experienceRequired, setExperienceRequired] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [descriptionText, setDescriptionText] = useState('');
+  const [smartPasteText, setSmartPasteText] = useState('');
+  const [smartPasteNotice, setSmartPasteNotice] = useState('');
   const [inspectNotice, setInspectNotice] = useState('');
   const [inspecting, setInspecting] = useState(false);
 
@@ -81,13 +283,19 @@ export function AddJobModal({ token, onClose, onAdded, onUnauthorized }: AddJobM
         onUnauthorized,
       });
 
-      setJobUrl(data.canonicalUrl || jobUrl);
-      if (data.extracted.title && !title) setTitle(data.extracted.title);
+      const resolvedUrl = data.canonicalUrl || jobUrl;
+      setJobUrl(resolvedUrl);
+      const slugHints = extractUrlSlugHints(resolvedUrl);
+      const extractedTitle = data.extracted.title || slugHints.title;
+      const extractedLocation = data.extracted.location || slugHints.location;
+      const extractedExp = data.extracted.experienceRequired || slugHints.experienceRequired;
+
+      if (extractedTitle && !title) setTitle(extractedTitle);
       if (data.extracted.companyName && !companyName) setCompanyName(data.extracted.companyName);
-      if (data.extracted.location && !location) setLocation(data.extracted.location);
+      if (extractedLocation && !location) setLocation(extractedLocation);
       if (data.extracted.workMode) setWorkMode(data.extracted.workMode);
       if (data.extracted.salaryInfo && !salaryInfo) setSalaryInfo(data.extracted.salaryInfo);
-      if (data.extracted.experienceRequired && !experienceRequired) setExperienceRequired(data.extracted.experienceRequired);
+      if (extractedExp && !experienceRequired) setExperienceRequired(extractedExp);
       if (data.extracted.expiresAt && !expiresAt) setExpiresAt(data.extracted.expiresAt.slice(0, 10));
       if (data.extracted.descriptionText && !descriptionText) setDescriptionText(data.extracted.descriptionText);
       setInspectNotice(data.fetchNotice);
@@ -96,6 +304,50 @@ export function AddJobModal({ token, onClose, onAdded, onUnauthorized }: AddJobM
     } finally {
       setInspecting(false);
     }
+  }
+
+  function handleSmartPasteFill() {
+    setError('');
+    setSmartPasteNotice('');
+    if (!smartPasteText.trim()) {
+      setError('Paste copied job text from LinkedIn, Naukri, or a career page first.');
+      return;
+    }
+    const parsed = parseSmartJobText(smartPasteText, jobUrl);
+    const populated: string[] = [];
+    if (parsed.title) {
+      setTitle(parsed.title);
+      populated.push('Title');
+    }
+    if (parsed.companyName) {
+      setCompanyName(parsed.companyName);
+      populated.push('Company');
+    }
+    if (parsed.location) {
+      setLocation(parsed.location);
+      populated.push('Location');
+    }
+    if (parsed.workMode && parsed.workMode !== 'Not specified') {
+      setWorkMode(parsed.workMode);
+      populated.push('Work Mode');
+    }
+    if (parsed.experienceRequired) {
+      setExperienceRequired(parsed.experienceRequired);
+      populated.push('Experience');
+    }
+    if (parsed.salaryInfo) {
+      setSalaryInfo(parsed.salaryInfo);
+      populated.push('Salary');
+    }
+    if (parsed.descriptionText) {
+      setDescriptionText(parsed.descriptionText);
+      populated.push('Description');
+    }
+    setSmartPasteNotice(
+      populated.length > 0
+        ? `Auto-filled ${populated.join(', ')}. Review the fields below before saving.`
+        : 'Copied text did not contain recognizable fields; please verify manually.',
+    );
   }
 
   async function handleManualSubmit(e: React.FormEvent) {
@@ -234,7 +486,7 @@ export function AddJobModal({ token, onClose, onAdded, onUnauthorized }: AddJobM
                     required
                     value={jobUrl}
                     onChange={(e) => setJobUrl(e.target.value)}
-                    placeholder="https://company.com/careers/graphic-designer"
+                    placeholder="https://www.linkedin.com/jobs/view/... or https://www.naukri.com/job-listings-..."
                     className="flex-1 rounded-lg bg-[#09090B] border border-[#27272A] px-3 py-2 text-sm text-white placeholder:text-[#52525B] focus:outline-none focus:border-[#E24A1A]"
                   />
                   <button
@@ -248,6 +500,30 @@ export function AddJobModal({ token, onClose, onAdded, onUnauthorized }: AddJobM
                   </button>
                 </div>
                 {inspectNotice && <p className="text-xs text-[#FFD985] mt-1.5">{inspectNotice}</p>}
+              </div>
+
+              <div className="rounded-lg border border-[#23252A] bg-[#0D0E12] p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-medium text-[#D4D4D8]">
+                    Smart Paste Job Text (LinkedIn / Naukri / Career Post)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSmartPasteFill}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2F323A] bg-[#181A1F] text-xs font-medium text-[#FFD985] hover:bg-[#22252C] cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Auto-Fill Fields from Text
+                  </button>
+                </div>
+                <textarea
+                  rows={3}
+                  value={smartPasteText}
+                  onChange={(e) => setSmartPasteText(e.target.value)}
+                  placeholder="Paste copied job header & description from LinkedIn or Naukri (no website fetching needed)..."
+                  className="w-full rounded-lg bg-[#09090B] border border-[#27272A] px-3 py-2 text-xs text-white placeholder:text-[#52525B] focus:outline-none focus:border-[#E24A1A]"
+                />
+                {smartPasteNotice && <p className="text-xs text-[#FFD985]">{smartPasteNotice}</p>}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

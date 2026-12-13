@@ -23,3 +23,15 @@ export const ownerRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many requests. Please try again later.' },
 });
+
+export function createWebhookRateLimiter(limit = 30, windowMs = 15 * 60 * 1000) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many webhook requests. Please try again later.' },
+  });
+}
+
+export const webhookRateLimiter = createWebhookRateLimiter();

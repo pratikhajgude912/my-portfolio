@@ -12,7 +12,7 @@ const DIST_DIR = path.join(ROOT_DIR, 'dist');
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '5mb' }));
 
   app.use('/api/job-assistant', createJobAssistantRouter());
 
