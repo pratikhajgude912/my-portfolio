@@ -59,8 +59,8 @@ function asyncHandler(
     Promise.resolve(fn(req, res, next)).catch((err) => {
       console.error('Job Assistant route error:', err);
       if (res.headersSent) return;
-      const msg = err instanceof Error ? err.message : 'Internal server error.';
-      res.status(500).json({ error: msg });
+      const msg = sanitizeAiErrorMessage(err instanceof Error ? err.message : 'Internal server error.');
+      res.status(500).json({ error: msg || 'Internal server error.' });
     });
   };
 }
@@ -509,7 +509,7 @@ export function createJobAssistantRouter() {
         const rows = await db.select().from(jobs).where(eq(jobs.id, result.jobId!)).limit(1);
         res.status(201).json({
           job: serializeJob(rows[0]),
-          aiError: result.aiError,
+          aiError: sanitizeAiErrorMessage(result.aiError) || undefined,
           autoPrepared: Boolean(result.autoPrepared),
           whatsappStatus: result.whatsappStatus,
         });
@@ -619,11 +619,14 @@ export function createJobAssistantRouter() {
           job: serializeJob(updatedJob),
           application: updatedAppRows[0] ? serializeApplication(updatedAppRows[0]) : undefined,
           autoPrepared: Boolean(prepResult),
-          prepError: prepResult?.prepError,
+          prepError: sanitizeAiErrorMessage(prepResult?.prepError) || undefined,
           whatsappStatus: prepResult?.whatsappStatus,
         });
       } catch (err) {
-        res.status(502).json({ error: err instanceof Error ? err.message : 'Gemini AI matching request failed.' });
+        const msg = sanitizeAiErrorMessage(
+          err instanceof Error ? err.message : 'Gemini AI matching request failed.',
+        );
+        res.status(502).json({ error: msg || 'Gemini AI matching request failed.' });
       }
     }),
   );
@@ -1017,7 +1020,9 @@ export function createJobAssistantRouter() {
             })
             .where(eq(applications.id, applicationId));
         } catch (err) {
-          prepError = err instanceof Error ? err.message : 'Application preparation failed';
+          prepError =
+            sanitizeAiErrorMessage(err instanceof Error ? err.message : 'Application preparation failed') ||
+            'Application preparation failed';
         }
       } else if (!alreadyPrepared && !isGeminiConfigured()) {
         prepError = 'Approved! Add JOB_ASSISTANT_GEMINI_KEY in server secrets to auto-draft tailored cover letters and screening answers.';
@@ -1136,7 +1141,10 @@ export function createJobAssistantRouter() {
         const [updatedApp] = await db.select().from(applications).where(eq(applications.id, applicationId)).limit(1);
         res.json({ application: serializeApplication(updatedApp) });
       } catch (err) {
-        res.status(502).json({ error: err instanceof Error ? err.message : 'Application preparation failed.' });
+        const msg = sanitizeAiErrorMessage(
+          err instanceof Error ? err.message : 'Application preparation failed.',
+        );
+        res.status(502).json({ error: msg || 'Application preparation failed.' });
       }
     }),
   );
@@ -1356,6 +1364,7 @@ export function createJobAssistantRouter() {
           geminiCallsUsed: batchResult.geminiCallsUsed,
           aiQuotaExhausted: batchResult.aiQuotaExhausted,
           cooldownActive: batchResult.cooldownActive,
+          cooldownPersisted: batchResult.cooldownPersisted,
           cooldownUntil: batchResult.cooldownUntil || null,
         },
       });
@@ -1375,6 +1384,7 @@ export function createJobAssistantRouter() {
         geminiCallsUsed: batchResult.geminiCallsUsed,
         aiQuotaExhausted: batchResult.aiQuotaExhausted,
         cooldownActive: batchResult.cooldownActive,
+        cooldownPersisted: batchResult.cooldownPersisted,
         cooldownUntil: batchResult.cooldownUntil,
       });
     }),

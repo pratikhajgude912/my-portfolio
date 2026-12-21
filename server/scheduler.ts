@@ -12,12 +12,22 @@ import {
   schedulerLogs,
 } from './db.ts';
 import {
+  acquireDbGeminiLease,
+  canUseGeminiCall,
+  createGeminiCallBudget,
+  DEFAULT_GEMINI_LEASE_TTL_SECONDS,
   fetchFromPermittedSource,
+  getActiveGeminiCooldown,
   isBacklogJobEligibleForAiScoring,
   isGeminiQuotaOrKeyError,
+  recordGeminiQuotaCooldown,
+  sanitizeAiErrorMessage,
   scoreSavedJobWithGemini,
   storeCandidateAndMatch,
   type EligibleBacklogJob,
+  type GeminiCallBudget,
+  type GeminiCooldownState,
+  type GeminiExecutionLease,
 } from './discovery.ts';
 
 export { isGeminiQuotaOrKeyError };
@@ -32,6 +42,15 @@ export interface SchedulerCycleDeps {
   fetchFromPermittedSource: typeof fetchFromPermittedSource;
   storeCandidateAndMatch: typeof storeCandidateAndMatch;
   recordAuditLog: typeof recordAuditLog;
+  checkGeminiCooldown: () => Promise<GeminiCooldownState>;
+  persistGeminiCooldown: (
+    errorMessage: string,
+    opts?: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number; expectedMaxEventId?: number },
+  ) => Promise<GeminiCooldownState>;
+  acquireGeminiLease: (opts: {
+    actor: 'webhook' | 'owner' | 'scheduler' | 'system';
+    ttlSeconds?: number;
+  }) => Promise<GeminiExecutionLease>;
   acquireAdvisoryLock: () => Promise<{ acquired: boolean; release: () => Promise<void> }>;
   getScheduleIntervalMinutes: () => Promise<number>;
   getEnabledSources: () => Promise<
@@ -47,7 +66,7 @@ export interface SchedulerCycleDeps {
   getUnscoredIndiaBacklogJobs: (limit: number) => Promise<EligibleBacklogJob[]>;
   scoreBacklogJob: (
     job: EligibleBacklogJob,
-    options: { actor: 'owner' | 'scheduler'; notifyWhatsApp: boolean },
+    options: { actor: 'owner' | 'scheduler'; notifyWhatsApp: boolean; aiBudget?: GeminiCallBudget },
   ) => Promise<{
     scored: boolean;
     matchScore: number | null;
@@ -55,6 +74,7 @@ export interface SchedulerCycleDeps {
     status: string;
     whatsappStatus?: string;
     aiError?: string;
+    geminiCallsUsed?: number;
   }>;
   insertSchedulerLog: (values: typeof schedulerLogs.$inferInsert) => Promise<void>;
   updateIntegrationRunTimestamps: (startedAt: string, nextRunAt: string) => Promise<void>;
@@ -66,6 +86,9 @@ const defaultDeps: SchedulerCycleDeps = {
   fetchFromPermittedSource,
   storeCandidateAndMatch,
   recordAuditLog,
+  checkGeminiCooldown: getActiveGeminiCooldown,
+  persistGeminiCooldown: recordGeminiQuotaCooldown,
+  acquireGeminiLease: acquireDbGeminiLease,
   acquireAdvisoryLock: async () => {
     const lockClient = await pool.connect();
     let lockAcquired = false;
@@ -186,6 +209,7 @@ const defaultDeps: SchedulerCycleDeps = {
         notifyWhatsApp: options.notifyWhatsApp,
         auditPrefix: 'AI scored backlog job',
         requireUnscoredNew: true,
+        aiBudget: options.aiBudget,
       },
     );
     return {
@@ -195,6 +219,7 @@ const defaultDeps: SchedulerCycleDeps = {
       status: res.status,
       whatsappStatus: res.whatsappStatus,
       aiError: res.aiError,
+      geminiCallsUsed: res.geminiCallsUsed,
     };
   },
   insertSchedulerLog: async (values) => {
@@ -221,6 +246,9 @@ export interface SchedulerRunResult {
   locationSkipped: number;
   matchesCreated: number;
   backlogMatchesCreated?: number;
+  geminiCallsUsed?: number;
+  cooldownActive?: boolean;
+  cooldownPersisted?: boolean;
   notificationsSent: number;
   status: 'completed' | 'partial_errors' | 'skipped_overlap';
   summary: string;
@@ -237,7 +265,44 @@ export async function runDiscoveryAndMatchingCycle(
     return activeRunPromise;
   }
 
-  const d: SchedulerCycleDeps = { ...defaultDeps, ...(depsOverrides || {}) };
+  const hasMockedScoring = Boolean(depsOverrides?.scoreBacklogJob || depsOverrides?.storeCandidateAndMatch);
+  const d: SchedulerCycleDeps = {
+    ...defaultDeps,
+    ...(hasMockedScoring && !depsOverrides?.checkGeminiCooldown
+      ? {
+          checkGeminiCooldown: async () => ({
+            active: false,
+            cooldownUntilIso: '',
+            remainingSeconds: 0,
+            reason: '',
+            latestEventId: 0,
+          }),
+        }
+      : {}),
+    ...(hasMockedScoring && !depsOverrides?.persistGeminiCooldown
+      ? {
+          persistGeminiCooldown: async (errorMessage) => ({
+            active: true,
+            cooldownUntilIso: '',
+            remainingSeconds: 0,
+            reason: sanitizeAiErrorMessage(errorMessage),
+            persisted: false,
+          }),
+        }
+      : {}),
+    ...(hasMockedScoring && !depsOverrides?.acquireGeminiLease
+      ? {
+          acquireGeminiLease: async () => ({
+            acquired: true,
+            leaseId: 'mock-scheduler-lease',
+            holder: 'scheduler',
+            expiresAtIso: '',
+            release: async () => {},
+          }),
+        }
+      : {}),
+    ...(depsOverrides || {}),
+  };
 
   const runPromise: Promise<SchedulerRunResult> = (async (): Promise<SchedulerRunResult> => {
     await d.ensureInitialized();
@@ -246,7 +311,7 @@ export async function runDiscoveryAndMatchingCycle(
     const intervalMinutes = await d.getScheduleIntervalMinutes();
     const nextRunAt = new Date(Date.now() + intervalMinutes * 60 * 1000).toISOString();
 
-    // Acquire PostgreSQL session-level advisory lock to prevent overlapping executions across Cloud Run instances
+    // Acquire PostgreSQL session-level advisory lock to prevent overlapping scheduler executions across Cloud Run instances
     const lock = await d.acquireAdvisoryLock();
     try {
       if (!lock.acquired) {
@@ -293,96 +358,175 @@ export async function runDiscoveryAndMatchingCycle(
       const errors: string[] = [];
 
       const aiReady = d.isGeminiConfigured();
-      let aiBudgetRemaining = MAX_AI_SCORED_JOBS_PER_RUN;
+      const sharedBudget = createGeminiCallBudget(MAX_AI_SCORED_JOBS_PER_RUN);
       let aiQuotaExhausted = false;
       let aiQuotaMessage = '';
+      let cooldownActive = false;
+      let cooldownPersisted = false;
+      let leaseBlocked = false;
+      let baselineCooldownEventId: number | undefined;
       const actor: 'owner' | 'scheduler' = runType === 'manual' ? 'owner' : 'scheduler';
 
-      // Process older eligible unscored India backlog jobs first within the shared 8-job AI budget
-      if (aiReady && !aiQuotaExhausted && aiBudgetRemaining > 0) {
-        const backlogCandidates = await d.getUnscoredIndiaBacklogJobs(50);
-        for (const backlogJob of backlogCandidates) {
-          if (aiQuotaExhausted || aiBudgetRemaining <= 0) {
-            break;
-          }
-          const eligibility = isBacklogJobEligibleForAiScoring(backlogJob);
-          if (!eligibility.eligible) {
-            continue;
-          }
-
-          aiBudgetRemaining -= 1;
-          const scoredBacklog = await d.scoreBacklogJob(backlogJob, {
-            actor,
-            notifyWhatsApp: true,
-          });
-
-          if (scoredBacklog.scored && scoredBacklog.matchScore !== null && scoredBacklog.matchScore !== undefined) {
-            matchesCreated += 1;
-            backlogMatchesCreated += 1;
-          }
-          if (scoredBacklog.aiError && isGeminiQuotaOrKeyError(scoredBacklog.aiError)) {
-            aiQuotaExhausted = true;
-            aiQuotaMessage = scoredBacklog.aiError;
-            break;
-          }
-          if (scoredBacklog.whatsappStatus === 'sent') {
-            notificationsSent += 1;
-          }
+      if (aiReady) {
+        const cooldown = await d.checkGeminiCooldown();
+        baselineCooldownEventId = cooldown.latestEventId;
+        if (cooldown.active) {
+          cooldownActive = true;
+          cooldownPersisted = true;
+          aiQuotaExhausted = true;
+          sharedBudget.quotaExhausted = true;
+          sharedBudget.cooldownTriggered = true;
+          aiQuotaMessage = sanitizeAiErrorMessage(
+            `Gemini quota cooldown active until ${cooldown.cooldownUntilIso}; eligible jobs saved as New for automatic backlog scoring.`,
+          );
+          sharedBudget.quotaErrorMessage = aiQuotaMessage;
         }
       }
 
-      for (const src of sources) {
-        sourcesChecked += 1;
-        const fetched = await d.fetchFromPermittedSource({
-          id: src.id,
-          name: src.name,
-          sourceType: src.sourceType,
-          endpointUrl: src.endpointUrl,
-          configJson: src.configJson,
-        });
-        const checkedAt = new Date().toISOString();
+      const handleSchedulerQuotaError = async (rawError: string): Promise<void> => {
+        const sanitized = sanitizeAiErrorMessage(rawError) || 'Gemini quota or key error';
+        aiQuotaExhausted = true;
+        sharedBudget.quotaExhausted = true;
+        sharedBudget.quotaErrorMessage = sanitized;
+        aiQuotaMessage = sanitized;
+        if (!sharedBudget.cooldownTriggered) {
+          sharedBudget.cooldownTriggered = true;
+          const persisted = await d.persistGeminiCooldown(sanitized, {
+            actor,
+            expectedMaxEventId: baselineCooldownEventId,
+          });
+          cooldownActive = Boolean(persisted.active);
+          cooldownPersisted = Boolean(persisted.persisted ?? persisted.active);
+          if (!cooldownPersisted && persisted.reason) {
+            aiQuotaMessage = persisted.reason;
+          }
+        }
+      };
 
-        if (fetched.error) {
-          errors.push(`${src.name}: ${fetched.error}`);
-          await d.markSourceChecked(src.id, checkedAt, 'error', fetched.error);
-          continue;
+      let geminiLease: GeminiExecutionLease | null = null;
+      if (aiReady && !aiQuotaExhausted) {
+        geminiLease = await d.acquireGeminiLease({
+          actor,
+          ttlSeconds: DEFAULT_GEMINI_LEASE_TTL_SECONDS,
+        });
+        if (!geminiLease.acquired) {
+          leaseBlocked = true;
+          aiQuotaExhausted = true;
+          sharedBudget.quotaExhausted = true;
+          aiQuotaMessage = sanitizeAiErrorMessage(
+            geminiLease.error
+              ? `Unable to verify cross-request AI lock (${geminiLease.error}); eligible jobs saved as New for automatic backlog scoring.`
+              : `Another Gemini AI scoring run (${geminiLease.holder}) is currently active; eligible jobs saved as New for automatic backlog scoring.`,
+          );
+          sharedBudget.quotaErrorMessage = aiQuotaMessage;
+        }
+      }
+
+      try {
+        // Process older eligible unscored India backlog jobs first within the shared 8-call Gemini budget
+        if (aiReady && !aiQuotaExhausted && canUseGeminiCall(sharedBudget)) {
+          const backlogCandidates = await d.getUnscoredIndiaBacklogJobs(50);
+          for (const backlogJob of backlogCandidates) {
+            if (aiQuotaExhausted || !canUseGeminiCall(sharedBudget)) {
+              break;
+            }
+            const eligibility = isBacklogJobEligibleForAiScoring(backlogJob);
+            if (!eligibility.eligible) {
+              continue;
+            }
+
+            const budgetUsedBefore = sharedBudget.usedCalls;
+            const scoredBacklog = await d.scoreBacklogJob(backlogJob, {
+              actor,
+              notifyWhatsApp: true,
+              aiBudget: sharedBudget,
+            });
+            const sanitizedBacklogErr = sanitizeAiErrorMessage(scoredBacklog.aiError);
+            const unconfigured = Boolean(sanitizedBacklogErr) && /not configured/i.test(sanitizedBacklogErr);
+            if (sharedBudget.usedCalls === budgetUsedBefore && !unconfigured) {
+              const reportedCalls = Math.max(0, Number(scoredBacklog.geminiCallsUsed ?? 1));
+              const allowed = Math.min(reportedCalls, Math.max(0, sharedBudget.maxCalls - sharedBudget.usedCalls));
+              sharedBudget.usedCalls += allowed;
+            }
+
+            if (scoredBacklog.scored && scoredBacklog.matchScore !== null && scoredBacklog.matchScore !== undefined) {
+              matchesCreated += 1;
+              backlogMatchesCreated += 1;
+            }
+            if (sanitizedBacklogErr && isGeminiQuotaOrKeyError(sanitizedBacklogErr)) {
+              await handleSchedulerQuotaError(sanitizedBacklogErr);
+              break;
+            }
+            if (scoredBacklog.whatsappStatus === 'sent') {
+              notificationsSent += 1;
+            }
+          }
         }
 
-        await d.markSourceChecked(src.id, checkedAt, 'ok', '');
-
-        for (const candidate of fetched.candidates) {
-          const shouldAnalyze = aiReady && !aiQuotaExhausted && aiBudgetRemaining > 0;
-          const stored = await d.storeCandidateAndMatch(candidate, {
-            runAiMatch: shouldAnalyze,
-            actor,
-            notifyWhatsApp: true,
+        for (const src of sources) {
+          sourcesChecked += 1;
+          const fetched = await d.fetchFromPermittedSource({
+            id: src.id,
+            name: src.name,
+            sourceType: src.sourceType,
+            endpointUrl: src.endpointUrl,
+            configJson: src.configJson,
           });
-          if (stored.outcome === 'location_excluded') {
-            locationSkipped += 1;
+          const checkedAt = new Date().toISOString();
+
+          if (fetched.error) {
+            errors.push(`${src.name}: ${fetched.error}`);
+            await d.markSourceChecked(src.id, checkedAt, 'error', fetched.error);
             continue;
           }
-          if (stored.outcome === 'duplicate') {
-            duplicatesSkipped += 1;
-            continue;
-          }
-          if (stored.outcome === 'expired') {
-            expiredSkipped += 1;
-            continue;
-          }
-          jobsFound += 1;
-          if (shouldAnalyze) {
-            aiBudgetRemaining -= 1;
-            if (stored.matchScore !== null && stored.matchScore !== undefined) {
-              matchesCreated += 1;
+
+          await d.markSourceChecked(src.id, checkedAt, 'ok', '');
+
+          for (const candidate of fetched.candidates) {
+            const shouldAnalyze = aiReady && !aiQuotaExhausted && canUseGeminiCall(sharedBudget);
+            const budgetUsedBefore = sharedBudget.usedCalls;
+            const stored = await d.storeCandidateAndMatch(candidate, {
+              runAiMatch: shouldAnalyze,
+              actor,
+              notifyWhatsApp: true,
+              aiBudget: sharedBudget,
+            });
+            if (stored.outcome === 'location_excluded') {
+              locationSkipped += 1;
+              continue;
             }
-            if (stored.aiError && isGeminiQuotaOrKeyError(stored.aiError)) {
-              aiQuotaExhausted = true;
-              aiQuotaMessage = stored.aiError;
+            if (stored.outcome === 'duplicate') {
+              duplicatesSkipped += 1;
+              continue;
+            }
+            if (stored.outcome === 'expired') {
+              expiredSkipped += 1;
+              continue;
+            }
+            jobsFound += 1;
+            if (shouldAnalyze) {
+              const sanitizedStoredErr = sanitizeAiErrorMessage(stored.aiError);
+              const unconfigured = Boolean(sanitizedStoredErr) && /not configured/i.test(sanitizedStoredErr);
+              if (sharedBudget.usedCalls === budgetUsedBefore && !unconfigured) {
+                const reportedCalls = Math.max(0, Number(stored.geminiCallsUsed ?? 1));
+                const allowed = Math.min(reportedCalls, Math.max(0, sharedBudget.maxCalls - sharedBudget.usedCalls));
+                sharedBudget.usedCalls += allowed;
+              }
+              if (stored.matchScore !== null && stored.matchScore !== undefined) {
+                matchesCreated += 1;
+              }
+              if (sanitizedStoredErr && isGeminiQuotaOrKeyError(sanitizedStoredErr)) {
+                await handleSchedulerQuotaError(sanitizedStoredErr);
+              }
+            }
+            if (stored.whatsappStatus === 'sent') {
+              notificationsSent += 1;
             }
           }
-          if (stored.whatsappStatus === 'sent') {
-            notificationsSent += 1;
-          }
+        }
+      } finally {
+        if (geminiLease?.acquired) {
+          await geminiLease.release();
         }
       }
 
@@ -390,12 +534,13 @@ export async function runDiscoveryAndMatchingCycle(
       const errorDetail = [errors.join('; '), aiQuotaMessage ? `AI Quota: ${aiQuotaMessage}` : '']
         .filter(Boolean)
         .join(' | ');
+      const aiPauseReason = leaseBlocked ? 'active AI run lock' : 'Gemini quota';
       const aiSummaryPart = !aiReady
         ? 'AI matching skipped (JOB_ASSISTANT_GEMINI_KEY not set)'
         : aiQuotaExhausted
           ? backlogMatchesCreated > 0
-            ? `${matchesCreated} AI match(es) (${backlogMatchesCreated} from backlog); AI matching paused due to Gemini quota (eligible jobs saved as New)`
-            : `${matchesCreated} AI match(es); AI matching paused due to Gemini quota (eligible jobs saved as New)`
+            ? `${matchesCreated} AI match(es) (${backlogMatchesCreated} from backlog); AI matching paused due to ${aiPauseReason} (eligible jobs saved as New)`
+            : `${matchesCreated} AI match(es); AI matching paused due to ${aiPauseReason} (eligible jobs saved as New)`
           : backlogMatchesCreated > 0
             ? `${matchesCreated} AI match(es) (${backlogMatchesCreated} from backlog)`
             : `${matchesCreated} AI match(es)`;
@@ -441,8 +586,12 @@ export async function runDiscoveryAndMatchingCycle(
           expiredSkipped,
           matchesCreated,
           backlogMatchesCreated,
+          geminiCallsUsed: sharedBudget.usedCalls,
           notificationsSent,
           aiQuotaExhausted,
+          cooldownActive,
+          cooldownPersisted,
+          leaseBlocked,
           status,
           nextRunAt,
           errorDetail: errorDetail || null,
@@ -458,6 +607,9 @@ export async function runDiscoveryAndMatchingCycle(
         locationSkipped,
         matchesCreated,
         backlogMatchesCreated,
+        geminiCallsUsed: sharedBudget.usedCalls,
+        cooldownActive,
+        cooldownPersisted,
         notificationsSent,
         status,
         summary,

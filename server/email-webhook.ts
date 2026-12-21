@@ -4,6 +4,7 @@ import { isGeminiConfigured } from './ai.ts';
 import { constantTimeHeaderMatch } from './auth.ts';
 import { ensureInitialized, recordAuditLog } from './db.ts';
 import {
+  acquireDbGeminiLease,
   getActiveGeminiCooldown,
   ingestEmailBatchWithBudget,
   ingestEmailCandidatesWithBudget,
@@ -22,6 +23,7 @@ export interface EmailWebhookRouterDeps {
   recordAudit?: typeof recordAuditLog;
   checkCooldown?: typeof getActiveGeminiCooldown;
   persistCooldown?: typeof recordGeminiQuotaCooldown;
+  acquireLease?: typeof acquireDbGeminiLease;
   isGeminiReady?: () => boolean;
   webhookLimiter?: express.RequestHandler;
 }
@@ -47,6 +49,7 @@ export function createEmailAlertWebhookRouter(deps: EmailWebhookRouterDeps = {})
   const recordAuditFn = deps.recordAudit ?? recordAuditLog;
   const checkCooldownFn = deps.checkCooldown ?? getActiveGeminiCooldown;
   const persistCooldownFn = deps.persistCooldown ?? recordGeminiQuotaCooldown;
+  const acquireLeaseFn = deps.acquireLease ?? acquireDbGeminiLease;
   const isGeminiReadyFn = deps.isGeminiReady ?? isGeminiConfigured;
   const effectiveWebhookLimiter = deps.webhookLimiter ?? webhookRateLimiter;
 
@@ -105,6 +108,7 @@ export function createEmailAlertWebhookRouter(deps: EmailWebhookRouterDeps = {})
       isGeminiReady: isGeminiReadyFn,
       checkCooldown: checkCooldownFn,
       persistCooldown: persistCooldownFn,
+      acquireLease: acquireLeaseFn,
     });
 
     await recordAuditFn({
@@ -122,6 +126,7 @@ export function createEmailAlertWebhookRouter(deps: EmailWebhookRouterDeps = {})
         geminiCallsUsed: batchResult.geminiCallsUsed,
         aiQuotaExhausted: batchResult.aiQuotaExhausted,
         cooldownActive: batchResult.cooldownActive,
+        cooldownPersisted: batchResult.cooldownPersisted,
         cooldownUntil: batchResult.cooldownUntil || null,
       },
     });
@@ -166,6 +171,7 @@ export function createEmailAlertWebhookRouter(deps: EmailWebhookRouterDeps = {})
         isGeminiReady: isGeminiReadyFn,
         checkCooldown: checkCooldownFn,
         persistCooldown: persistCooldownFn,
+        acquireLease: acquireLeaseFn,
       });
       const parseErrors = [...parsedResult.parseErrors, ...batchResult.parseErrors];
 
@@ -182,6 +188,7 @@ export function createEmailAlertWebhookRouter(deps: EmailWebhookRouterDeps = {})
           geminiCallsUsed: batchResult.geminiCallsUsed,
           aiQuotaExhausted: batchResult.aiQuotaExhausted,
           cooldownActive: batchResult.cooldownActive,
+          cooldownPersisted: batchResult.cooldownPersisted,
           cooldownUntil: batchResult.cooldownUntil || null,
         },
       });
@@ -200,6 +207,7 @@ export function createEmailAlertWebhookRouter(deps: EmailWebhookRouterDeps = {})
         geminiCallsUsed: batchResult.geminiCallsUsed,
         aiQuotaExhausted: batchResult.aiQuotaExhausted,
         cooldownActive: batchResult.cooldownActive,
+        cooldownPersisted: batchResult.cooldownPersisted,
         cooldownUntil: batchResult.cooldownUntil,
         aiNotice: sanitizeAiErrorMessage(batchResult.aiNotice),
       });

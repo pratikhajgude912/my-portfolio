@@ -4,12 +4,20 @@ import { EventEmitter } from 'node:events';
 import type { ClientRequest, IncomingMessage } from 'node:http';
 import https from 'node:https';
 import { afterEach, describe, it, mock } from 'node:test';
+import vm from 'node:vm';
 import express from 'express';
+import { GMAIL_BATCH_APPS_SCRIPT_TEMPLATE } from '../src/job-assistant/gmailAppsScript.ts';
 import {
   clearGeminiQuotaCooldown,
+  clearGeminiQuotaCooldownInTransaction,
   createGeminiCallBudget,
   evaluateIndiaJobLocation,
   fetchFromPermittedSource,
+  GEMINI_CONTROL_ADVISORY_LOCK_ID,
+  GEMINI_COOLDOWN_CLEARED_EVENT,
+  GEMINI_COOLDOWN_SET_EVENT,
+  GEMINI_LEASE_ACQUIRED_EVENT,
+  GEMINI_LEASE_RELEASED_EVENT,
   getActiveGeminiCooldown,
   ingestEmailBatchWithBudget,
   ingestEmailCandidatesWithBudget,
@@ -19,9 +27,12 @@ import {
   MAX_GEMINI_CALLS_PER_EMAIL_BATCH,
   parseEmailAlertContent,
   recordGeminiQuotaCooldown,
+  recordGeminiQuotaCooldownInTransaction,
+  releaseGeminiLeaseInTransaction,
   sanitizeAiErrorMessage,
   scoreSavedJobWithGemini,
   storeCandidateAndMatch,
+  tryAcquireGeminiLeaseInTransaction,
   classifySourceCategory,
   type DiscoveredCandidate,
   type EligibleBacklogJob,
@@ -2229,6 +2240,7 @@ describe('Phase A.1 Batch Webhook, Combined 8-Call Gemini Budget & Cooldown Secu
             aiAttemptsUsed: 0,
             aiQuotaExhausted: false,
             cooldownActive: false,
+            cooldownPersisted: false,
             cooldownUntil: '',
             aiNotice: '',
             parseErrors: [],
@@ -2246,6 +2258,7 @@ describe('Phase A.1 Batch Webhook, Combined 8-Call Gemini Budget & Cooldown Secu
             geminiCallsUsed: 0,
             aiQuotaExhausted: false,
             cooldownActive: false,
+            cooldownPersisted: false,
             cooldownUntil: '',
             aiNotice: '',
             insertedJobIds: [],
@@ -2357,6 +2370,7 @@ describe('Phase A.1 Batch Webhook, Combined 8-Call Gemini Budget & Cooldown Secu
               aiAttemptsUsed: 0,
               aiQuotaExhausted: false,
               cooldownActive: false,
+              cooldownPersisted: false,
               cooldownUntil: '',
               aiNotice: '',
               parseErrors: [],
@@ -2435,4 +2449,873 @@ describe('Phase A.1 Batch Webhook, Combined 8-Call Gemini Budget & Cooldown Secu
     assert.ok(!redacted.includes('my-jwt-token'));
   });
 });
+
+interface FakeAppsScriptMessage {
+  id: string;
+  from: string;
+  subject: string;
+  body: string;
+  plainBody: string;
+}
+
+interface FakeAppsScriptThread {
+  id: string;
+  messages: FakeAppsScriptMessage[];
+}
+
+function runGmailAppsScriptInVm(opts: {
+  threads: FakeAppsScriptThread[];
+  onFetch: (
+    url: string,
+    params: { payload: string; headers: Record<string, string> },
+  ) => { code: number; body: unknown };
+}) {
+  const labeledThreads: string[] = [];
+  const logs: string[] = [];
+  const fetchCalls: Array<{ url: string; payload: string; payloadBytes: number }> = [];
+  const processedLabel = { name: 'JobAssistant/Processed' };
+
+  const fakeThreads = opts.threads.map((t) => ({
+    getId: () => t.id,
+    getMessages: () =>
+      t.messages.map((m) => ({
+        getId: () => m.id,
+        getFrom: () => m.from,
+        getSubject: () => m.subject,
+        getBody: () => m.body,
+        getPlainBody: () => m.plainBody,
+      })),
+    addLabel: (lbl: { name: string }) => {
+      if (lbl === processedLabel) {
+        labeledThreads.push(t.id);
+      }
+    },
+  }));
+
+  const sandbox = {
+    Logger: {
+      log: (msg: string) => logs.push(String(msg)),
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k: string) =>
+          k === 'WEBHOOK_URL'
+            ? 'https://example.run.app/api/job-assistant/ingest/email-alert-webhook'
+            : 'test-webhook-secret',
+      }),
+    },
+    Utilities: {
+      newBlob: (str: string) => ({
+        getBytes: () => Buffer.from(str, 'utf8'),
+      }),
+    },
+    GmailApp: {
+      getUserLabelByName: () => processedLabel,
+      createLabel: () => processedLabel,
+      search: () => fakeThreads,
+    },
+    UrlFetchApp: {
+      fetch: (url: string, params: { payload: string; headers: Record<string, string> }) => {
+        fetchCalls.push({
+          url,
+          payload: params.payload,
+          payloadBytes: Buffer.byteLength(params.payload, 'utf8'),
+        });
+        const response = opts.onFetch(url, params);
+        return {
+          getResponseCode: () => response.code,
+          getContentText: () =>
+            typeof response.body === 'string' ? response.body : JSON.stringify(response.body),
+        };
+      },
+    },
+  };
+
+  const script = new vm.Script(`${GMAIL_BATCH_APPS_SCRIPT_TEMPLATE}\nforwardJobAlerts();`);
+  script.runInNewContext(sandbox);
+
+  return { labeledThreads, logs, fetchCalls };
+}
+
+function createInMemoryAuditTx() {
+  const rows: Array<{
+    id: number;
+    eventType: string;
+    actor: string;
+    summary: string;
+    detailsJson: string;
+    createdAt: string;
+  }> = [];
+  let nextId = 1;
+  const advisoryLocks: unknown[] = [];
+
+  const tx = {
+    execute: async (query: unknown) => {
+      advisoryLocks.push(query);
+      return { rows: [] };
+    },
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          orderBy: () => ({
+            limit: async (limitCount: number) => {
+              // Filter matches by inferring whether caller asked for lease or cooldown events
+              const hasCooldown = rows.some(
+                (r) => r.eventType === GEMINI_COOLDOWN_SET_EVENT || r.eventType === GEMINI_COOLDOWN_CLEARED_EVENT,
+              );
+              const hasLease = rows.some(
+                (r) => r.eventType === GEMINI_LEASE_ACQUIRED_EVENT || r.eventType === GEMINI_LEASE_RELEASED_EVENT,
+              );
+              void hasCooldown;
+              void hasLease;
+              return [...rows].reverse().slice(0, limitCount);
+            },
+          }),
+        }),
+      }),
+    }),
+    insert: () => ({
+      values: (vals: {
+        eventType: string;
+        actor: string;
+        summary: string;
+        detailsJson: string;
+        createdAt: string;
+      }) => {
+        const record = {
+          id: nextId++,
+          eventType: vals.eventType,
+          actor: vals.actor,
+          summary: vals.summary,
+          detailsJson: vals.detailsJson,
+          createdAt: vals.createdAt,
+        };
+        rows.push(record);
+        return {
+          returning: async () => [{ id: record.id }],
+        };
+      },
+    }),
+  };
+
+  return { tx, rows, advisoryLocks };
+}
+
+describe('Phase A.2 Reliability Fixes — Gmail Thread Integrity, Scheduler Budget Alignment, Concurrency & Error Safety', () => {
+  it('Apps Script never submits or labels >40-message threads while cleanly processing independent smaller threads', () => {
+    const oversizedThread: FakeAppsScriptThread = {
+      id: 'thread-oversized-42',
+      messages: Array.from({ length: 42 }, (_, i) => ({
+        id: `big-msg-${i}`,
+        from: 'LinkedIn <jobs-noreply@linkedin.com>',
+        subject: 'Job alert',
+        body: `<a href="https://www.linkedin.com/jobs/view/${10000 + i}">Designer ${i}</a>`,
+        plainBody: `Designer ${i}`,
+      })),
+    };
+    const smallThread: FakeAppsScriptThread = {
+      id: 'thread-small-2',
+      messages: [
+        {
+          id: 'small-msg-1',
+          from: 'LinkedIn <jobs-noreply@linkedin.com>',
+          subject: 'Saved job',
+          body: '<a href="https://www.linkedin.com/jobs/view/20001">Graphic Designer</a>',
+          plainBody: 'Graphic Designer',
+        },
+        {
+          id: 'small-msg-2',
+          from: 'Naukri <alerts@naukri.com>',
+          subject: 'Job alert',
+          body: '<a href="https://www.naukri.com/jd/visual-designer-20002">Visual Designer</a>',
+          plainBody: 'Visual Designer',
+        },
+      ],
+    };
+
+    const run = runGmailAppsScriptInVm({
+      threads: [oversizedThread, smallThread],
+      onFetch: (_url, params) => {
+        const parsed = JSON.parse(params.payload) as {
+          emails: Array<{ messageId: string; threadId: string }>;
+        };
+        assert.equal(parsed.emails.length, 2);
+        assert.ok(parsed.emails.every((e) => e.threadId === 'thread-small-2'));
+        return {
+          code: 200,
+          body: {
+            ok: true,
+            emailsProcessed: parsed.emails.length,
+            emailsSucceeded: parsed.emails.length,
+            inserted: 2,
+            geminiCallsUsed: 2,
+            emailResults: parsed.emails.map((e, index) => ({
+              index,
+              messageId: e.messageId,
+              threadId: e.threadId,
+              ok: true,
+            })),
+          },
+        };
+      },
+    });
+
+    assert.equal(run.fetchCalls.length, 1);
+    assert.deepEqual(run.labeledThreads, ['thread-small-2']);
+    assert.ok(!run.labeledThreads.includes('thread-oversized-42'));
+  });
+
+  it('Apps Script includes only complete threads within 40-message limit and matches per-messageId before labeling', () => {
+    const t1: FakeAppsScriptThread = {
+      id: 'thread-1',
+      messages: Array.from({ length: 25 }, (_, i) => ({
+        id: `t1-m-${i}`,
+        from: 'LinkedIn <jobs-noreply@linkedin.com>',
+        subject: 'Job alert',
+        body: `<a href="https://www.linkedin.com/jobs/view/${31000 + i}">Designer</a>`,
+        plainBody: 'Designer',
+      })),
+    };
+    const t2: FakeAppsScriptThread = {
+      id: 'thread-2',
+      messages: Array.from({ length: 14 }, (_, i) => ({
+        id: `t2-m-${i}`,
+        from: 'LinkedIn <jobs-noreply@linkedin.com>',
+        subject: 'Job alert',
+        body: `<a href="https://www.linkedin.com/jobs/view/${32000 + i}">Designer</a>`,
+        plainBody: 'Designer',
+      })),
+    };
+    // Adding t3 (3 msgs) to 25 + 14 = 39 would exceed 40 -> t3 must be completely omitted
+    const t3: FakeAppsScriptThread = {
+      id: 'thread-3',
+      messages: Array.from({ length: 3 }, (_, i) => ({
+        id: `t3-m-${i}`,
+        from: 'LinkedIn <jobs-noreply@linkedin.com>',
+        subject: 'Job alert',
+        body: `<a href="https://www.linkedin.com/jobs/view/${33000 + i}">Designer</a>`,
+        plainBody: 'Designer',
+      })),
+    };
+
+    const run = runGmailAppsScriptInVm({
+      threads: [t1, t2, t3],
+      onFetch: (_url, params) => {
+        const parsed = JSON.parse(params.payload) as {
+          emails: Array<{ messageId: string; threadId: string }>;
+        };
+        assert.equal(parsed.emails.length, 39);
+        assert.ok(!parsed.emails.some((e) => e.threadId === 'thread-3'));
+
+        // Simulate 1 failed message inside thread-2; thread-1 succeeds completely
+        return {
+          code: 200,
+          body: {
+            ok: true,
+            emailsProcessed: parsed.emails.length,
+            emailsSucceeded: parsed.emails.length - 1,
+            inserted: 10,
+            geminiCallsUsed: 8,
+            emailResults: parsed.emails.map((e, index) => ({
+              index,
+              messageId: e.messageId,
+              threadId: e.threadId,
+              ok: e.messageId !== 't2-m-5',
+              error: e.messageId === 't2-m-5' ? 'Simulated transient failure' : undefined,
+            })),
+          },
+        };
+      },
+    });
+
+    assert.deepEqual(run.labeledThreads, ['thread-1']);
+    assert.ok(!run.labeledThreads.includes('thread-2'));
+    assert.ok(!run.labeledThreads.includes('thread-3'));
+  });
+
+  it('Apps Script enforces safe <5 MB byte ceiling and never labels any thread on HTTP 413, 429, 500, or 503', () => {
+    const hugeHtml = '<p>' + 'X'.repeat(3_700_000) + '</p>';
+    const hugeThread: FakeAppsScriptThread = {
+      id: 'thread-huge-bytes',
+      messages: [
+        {
+          id: 'huge-1',
+          from: 'LinkedIn <jobs-noreply@linkedin.com>',
+          subject: 'Large alert',
+          body: hugeHtml,
+          plainBody: 'Large alert plain',
+        },
+      ],
+    };
+    const stripTextThread: FakeAppsScriptThread = {
+      id: 'thread-strip-plain',
+      messages: [
+        {
+          id: 'strip-1',
+          from: 'LinkedIn <jobs-noreply@linkedin.com>',
+          subject: 'Medium alert',
+          body: '<a href="https://www.linkedin.com/jobs/view/40001">Designer</a>' + 'A'.repeat(2_200_000),
+          plainBody: 'B'.repeat(2_000_000),
+        },
+      ],
+    };
+
+    const byteRun = runGmailAppsScriptInVm({
+      threads: [hugeThread, stripTextThread],
+      onFetch: (_url, params) => {
+        const parsed = JSON.parse(params.payload) as {
+          emails: Array<{ messageId: string; threadId: string; text: string }>;
+        };
+        assert.equal(parsed.emails.length, 1);
+        assert.equal(parsed.emails[0].threadId, 'thread-strip-plain');
+        assert.equal(parsed.emails[0].text, '');
+        return {
+          code: 200,
+          body: {
+            ok: true,
+            emailsProcessed: 1,
+            emailsSucceeded: 1,
+            inserted: 1,
+            geminiCallsUsed: 1,
+            emailResults: [{ index: 0, messageId: 'strip-1', threadId: 'thread-strip-plain', ok: true }],
+          },
+        };
+      },
+    });
+
+    assert.equal(byteRun.fetchCalls.length, 1);
+    assert.ok(byteRun.fetchCalls[0].payloadBytes < 5_000_000);
+    assert.deepEqual(byteRun.labeledThreads, ['thread-strip-plain']);
+
+    for (const statusCode of [413, 429, 500, 503]) {
+      const errorRun = runGmailAppsScriptInVm({
+        threads: [
+          {
+            id: 'thread-retryable',
+            messages: [
+              {
+                id: 'm-retry',
+                from: 'LinkedIn <jobs-noreply@linkedin.com>',
+                subject: 'Job alert',
+                body: '<a href="https://www.linkedin.com/jobs/view/41001">Designer</a>',
+                plainBody: 'Designer',
+              },
+            ],
+          },
+        ],
+        onFetch: () => ({
+          code: statusCode,
+          body: { error: `HTTP ${statusCode}` },
+        }),
+      });
+      assert.deepEqual(errorRun.labeledThreads, []);
+    }
+  });
+
+  it('scheduler obeys active Gemini cooldown without calling Gemini while still saving eligible India jobs as New', async () => {
+    const savedRows: Array<{ title: string; runAiMatch: boolean }> = [];
+    let backlogScoreCalls = 0;
+
+    const result = await runDiscoveryAndMatchingCycle('scheduled', {
+      ensureInitialized: async () => {},
+      isGeminiConfigured: () => true,
+      acquireAdvisoryLock: async () => ({ acquired: true, release: async () => {} }),
+      getScheduleIntervalMinutes: async () => 120,
+      checkGeminiCooldown: async () => ({
+        active: true,
+        cooldownUntilIso: '2026-12-13T02:00:00Z',
+        remainingSeconds: 1800,
+        reason: '429 RESOURCE_EXHAUSTED',
+        latestEventId: 42,
+      }),
+      acquireGeminiLease: async () => {
+        throw new Error('Should not acquire Gemini lease when cooldown is already active');
+      },
+      getUnscoredIndiaBacklogJobs: async () => [makeBacklogRow(1)],
+      scoreBacklogJob: async () => {
+        backlogScoreCalls += 1;
+        return { scored: true, matchScore: 90, isRelevant: true, status: 'Matched' };
+      },
+      getEnabledSources: async () => [
+        {
+          id: 1,
+          name: 'Greenhouse India Feed',
+          sourceType: 'greenhouse_api',
+          endpointUrl: 'https://boards-api.greenhouse.io/v1/boards/demo/jobs',
+          configJson: '{}',
+        },
+      ],
+      fetchFromPermittedSource: async () => ({
+        candidates: [
+          {
+            externalId: 'gh-cd-1',
+            companyName: 'Razorpay',
+            title: 'Senior Graphic Designer',
+            jobUrl: 'https://boards.greenhouse.io/razorpay/jobs/101',
+            location: 'Bengaluru, India',
+            workMode: 'Hybrid',
+            salaryInfo: '',
+            experienceRequired: '5+ yrs',
+            postedAt: '2026-12-12T00:00:00Z',
+            expiresAt: '',
+            descriptionText: 'Graphic Designer in Bengaluru, India.',
+            sourceName: 'Greenhouse India Feed',
+            sourceCategory: 'Company Careers',
+            sourcePriority: 3,
+            sourceId: 1,
+          },
+        ],
+      }),
+      markSourceChecked: async () => {},
+      storeCandidateAndMatch: async (candidate, opts) => {
+        savedRows.push({ title: candidate.title, runAiMatch: Boolean(opts?.runAiMatch) });
+        return {
+          outcome: 'inserted',
+          jobId: 901,
+          title: candidate.title,
+          companyName: candidate.companyName,
+          sourceName: candidate.sourceName,
+          sourceCategory: 'Company Careers',
+          regionBucket: 'India',
+          matchScore: null,
+          isRelevant: null,
+          status: 'New',
+          geminiCallsUsed: 0,
+        };
+      },
+      insertSchedulerLog: async () => {},
+      updateIntegrationRunTimestamps: async () => {},
+      recordAuditLog: async () => {},
+    });
+
+    assert.equal(backlogScoreCalls, 0);
+    assert.equal(savedRows.length, 1);
+    assert.equal(savedRows[0].runAiMatch, false);
+    assert.equal(result.jobsFound, 1);
+    assert.equal(result.matchesCreated, 0);
+    assert.equal(result.geminiCallsUsed, 0);
+    assert.equal(result.cooldownActive, true);
+  });
+
+  it('scheduler shares an 8-call GeminiCallBudget across backlog + new discovery jobs (analyze + prepare combined)', async () => {
+    let totalAnalyzeCalls = 0;
+    let totalPrepareCalls = 0;
+    const savedStatuses: string[] = [];
+
+    const backlogJobs = [makeBacklogRow(1), makeBacklogRow(2)]; // 2 high matches => 4 calls (2 analyze + 2 prepare)
+    const sourceCandidates: DiscoveredCandidate[] = Array.from({ length: 4 }, (_, i) => ({
+      externalId: `sched-job-${i + 1}`,
+      companyName: 'Paytm',
+      title: `Visual Designer ${i + 1}`,
+      jobUrl: `https://boards.greenhouse.io/paytm/jobs/${700 + i}`,
+      location: 'Bengaluru, India',
+      workMode: 'Hybrid',
+      salaryInfo: '',
+      experienceRequired: '5+ yrs',
+      postedAt: '2026-12-12T00:00:00Z',
+      expiresAt: '',
+      descriptionText: 'Visual Designer in Bengaluru, India.',
+      sourceName: 'Greenhouse Paytm',
+      sourceCategory: 'Company Careers',
+      sourcePriority: 3,
+      sourceId: 1,
+    }));
+
+    let leaseReleased = false;
+    const result = await runDiscoveryAndMatchingCycle('scheduled', {
+      ensureInitialized: async () => {},
+      isGeminiConfigured: () => true,
+      acquireAdvisoryLock: async () => ({ acquired: true, release: async () => {} }),
+      getScheduleIntervalMinutes: async () => 120,
+      checkGeminiCooldown: async () => ({
+        active: false,
+        cooldownUntilIso: '',
+        remainingSeconds: 0,
+        reason: '',
+        latestEventId: 10,
+      }),
+      acquireGeminiLease: async () => ({
+        acquired: true,
+        leaseId: 'sched-lease-1',
+        holder: 'scheduler',
+        expiresAtIso: '2026-12-13T01:00:00Z',
+        release: async () => {
+          leaseReleased = true;
+        },
+      }),
+      getUnscoredIndiaBacklogJobs: async () => backlogJobs,
+      scoreBacklogJob: async (_job, opts) => {
+        const b = opts.aiBudget!;
+        let calls = 0;
+        if (b.usedCalls < b.maxCalls) {
+          b.usedCalls += 1;
+          totalAnalyzeCalls += 1;
+          calls += 1;
+        }
+        if (b.usedCalls < b.maxCalls) {
+          b.usedCalls += 1;
+          totalPrepareCalls += 1;
+          calls += 1;
+        }
+        return {
+          scored: calls > 0,
+          matchScore: 91,
+          isRelevant: true,
+          status: 'Awaiting Approval',
+          geminiCallsUsed: calls,
+        };
+      },
+      getEnabledSources: async () => [
+        {
+          id: 1,
+          name: 'Greenhouse Paytm',
+          sourceType: 'greenhouse_api',
+          endpointUrl: 'https://boards-api.greenhouse.io/v1/boards/paytm/jobs',
+          configJson: '{}',
+        },
+      ],
+      fetchFromPermittedSource: async () => ({ candidates: sourceCandidates }),
+      markSourceChecked: async () => {},
+      storeCandidateAndMatch: async (candidate, opts) => {
+        const b = opts?.aiBudget;
+        let calls = 0;
+        let status = 'New';
+        let matchScore: number | null = null;
+        if (opts?.runAiMatch && b && b.usedCalls < b.maxCalls) {
+          b.usedCalls += 1;
+          totalAnalyzeCalls += 1;
+          calls += 1;
+          matchScore = 90;
+          status = 'Awaiting Approval';
+          if (b.usedCalls < b.maxCalls) {
+            b.usedCalls += 1;
+            totalPrepareCalls += 1;
+            calls += 1;
+          }
+        }
+        savedStatuses.push(status);
+        return {
+          outcome: 'inserted',
+          jobId: 800 + savedStatuses.length,
+          title: candidate.title,
+          companyName: candidate.companyName,
+          sourceName: candidate.sourceName,
+          sourceCategory: 'Company Careers',
+          regionBucket: 'India',
+          matchScore,
+          isRelevant: matchScore !== null ? true : null,
+          status,
+          geminiCallsUsed: calls,
+        };
+      },
+      insertSchedulerLog: async () => {},
+      updateIntegrationRunTimestamps: async () => {},
+      recordAuditLog: async () => {},
+    });
+
+    assert.equal(leaseReleased, true);
+    assert.equal(totalAnalyzeCalls + totalPrepareCalls, 8);
+    assert.equal(result.geminiCallsUsed, 8);
+    // 2 backlog (4 calls) + 2 source high-matches (4 calls) = 8; remaining 2 source jobs saved as New
+    assert.deepEqual(savedStatuses, ['Awaiting Approval', 'Awaiting Approval', 'New', 'New']);
+  });
+
+  it('scheduler persists cooldown with expectedMaxEventId on quota error and leaves remaining jobs as New', async () => {
+    let persistCalls = 0;
+    let persistedExpectedId: number | undefined;
+    const savedAiFlags: boolean[] = [];
+
+    const result = await runDiscoveryAndMatchingCycle('scheduled', {
+      ensureInitialized: async () => {},
+      isGeminiConfigured: () => true,
+      acquireAdvisoryLock: async () => ({ acquired: true, release: async () => {} }),
+      getScheduleIntervalMinutes: async () => 120,
+      checkGeminiCooldown: async () => ({
+        active: false,
+        cooldownUntilIso: '',
+        remainingSeconds: 0,
+        reason: '',
+        latestEventId: 77,
+      }),
+      persistGeminiCooldown: async (errMsg, opts) => {
+        persistCalls += 1;
+        persistedExpectedId = opts?.expectedMaxEventId;
+        assert.ok(!errMsg.includes('AIzaSySchedulerSecret'));
+        return {
+          active: true,
+          cooldownUntilIso: '2026-12-13T01:30:00Z',
+          remainingSeconds: 1800,
+          reason: sanitizeAiErrorMessage(errMsg),
+          persisted: true,
+        };
+      },
+      acquireGeminiLease: async () => ({
+        acquired: true,
+        leaseId: 'sched-quota-lease',
+        holder: 'scheduler',
+        expiresAtIso: '2026-12-13T01:00:00Z',
+        release: async () => {},
+      }),
+      getUnscoredIndiaBacklogJobs: async () => [makeBacklogRow(1), makeBacklogRow(2)],
+      scoreBacklogJob: async (_job, opts) => {
+        if (opts.aiBudget) opts.aiBudget.usedCalls += 1;
+        return {
+          scored: false,
+          matchScore: null,
+          isRelevant: null,
+          status: 'New',
+          aiError: '429 RESOURCE_EXHAUSTED api_key=AIzaSySchedulerSecret123456',
+          geminiCallsUsed: 1,
+        };
+      },
+      getEnabledSources: async () => [
+        {
+          id: 1,
+          name: 'Greenhouse Source',
+          sourceType: 'greenhouse_api',
+          endpointUrl: 'https://boards-api.greenhouse.io/v1/boards/demo/jobs',
+          configJson: '{}',
+        },
+      ],
+      fetchFromPermittedSource: async () => ({
+        candidates: [
+          {
+            externalId: 'src-q-1',
+            companyName: 'Meesho',
+            title: 'Brand Designer',
+            jobUrl: 'https://boards.greenhouse.io/meesho/jobs/901',
+            location: 'Bengaluru, India',
+            workMode: 'Hybrid',
+            salaryInfo: '',
+            experienceRequired: '4+ yrs',
+            postedAt: '2026-12-12T00:00:00Z',
+            expiresAt: '',
+            descriptionText: 'Brand Designer in Bengaluru, India.',
+            sourceName: 'Greenhouse Source',
+            sourceCategory: 'Company Careers',
+            sourcePriority: 3,
+            sourceId: 1,
+          },
+        ],
+      }),
+      markSourceChecked: async () => {},
+      storeCandidateAndMatch: async (candidate, opts) => {
+        savedAiFlags.push(Boolean(opts?.runAiMatch));
+        return {
+          outcome: 'inserted',
+          jobId: 901,
+          title: candidate.title,
+          companyName: candidate.companyName,
+          sourceName: candidate.sourceName,
+          sourceCategory: 'Company Careers',
+          regionBucket: 'India',
+          matchScore: null,
+          status: 'New',
+          geminiCallsUsed: 0,
+        };
+      },
+      insertSchedulerLog: async () => {},
+      updateIntegrationRunTimestamps: async () => {},
+      recordAuditLog: async () => {},
+    });
+
+    assert.equal(persistCalls, 1);
+    assert.equal(persistedExpectedId, 77);
+    assert.equal(result.cooldownActive, true);
+    assert.equal(result.cooldownPersisted, true);
+    assert.equal(result.geminiCallsUsed, 1);
+    assert.deepEqual(savedAiFlags, [false]);
+    assert.ok(!(result.errorDetail || '').includes('AIzaSySchedulerSecret'));
+  });
+
+  it('DB lease prevents concurrent webhook batch & scheduler runs from overlapping Gemini calls, expires stale leases, and fails closed on DB error', async () => {
+    const { tx, advisoryLocks } = createInMemoryAuditTx();
+    const baseMs = Date.parse('2026-12-13T00:00:00Z');
+
+    // Acquire lease for webhook
+    const lease1 = await tryAcquireGeminiLeaseInTransaction(
+      tx as unknown as Parameters<typeof tryAcquireGeminiLeaseInTransaction>[0],
+      { actor: 'webhook', ttlSeconds: 120, nowMs: baseMs, leaseId: 'lease-1' },
+    );
+    assert.equal(lease1.acquired, true);
+    assert.equal(advisoryLocks.length, 1);
+
+    // Concurrent scheduler attempt inside TTL -> rejected cleanly
+    const blocked = await tryAcquireGeminiLeaseInTransaction(
+      tx as unknown as Parameters<typeof tryAcquireGeminiLeaseInTransaction>[0],
+      { actor: 'scheduler', ttlSeconds: 120, nowMs: baseMs + 10_000, leaseId: 'lease-2' },
+    );
+    assert.equal(blocked.acquired, false);
+    assert.equal(blocked.holder, 'webhook');
+
+    // Explicit release allows next acquisition immediately
+    const released = await releaseGeminiLeaseInTransaction(
+      tx as unknown as Parameters<typeof releaseGeminiLeaseInTransaction>[0],
+      'lease-1',
+      'webhook',
+      baseMs + 20_000,
+    );
+    assert.equal(released, true);
+
+    const lease2 = await tryAcquireGeminiLeaseInTransaction(
+      tx as unknown as Parameters<typeof tryAcquireGeminiLeaseInTransaction>[0],
+      { actor: 'scheduler', ttlSeconds: 60, nowMs: baseMs + 25_000, leaseId: 'lease-2' },
+    );
+    assert.equal(lease2.acquired, true);
+
+    // Crashed holder whose lease exceeded TTL -> new actor safely takes over after expiry
+    const takeover = await tryAcquireGeminiLeaseInTransaction(
+      tx as unknown as Parameters<typeof tryAcquireGeminiLeaseInTransaction>[0],
+      { actor: 'webhook', ttlSeconds: 120, nowMs: baseMs + 95_000, leaseId: 'lease-3' },
+    );
+    assert.equal(takeover.acquired, true);
+
+    // Integration with ingestEmailBatchWithBudget when lease is busy -> 0 Gemini calls, jobs saved as New
+    let busyGeminiCalls = 0;
+    const busyBatch = await ingestEmailBatchWithBudget(
+      [
+        {
+          messageId: 'm-busy',
+          threadId: 't-busy',
+          from: 'LinkedIn <jobs-noreply@linkedin.com>',
+          subject: 'Job alert',
+          html: '<a href="https://www.linkedin.com/jobs/view/991001">Graphic Designer</a><p>Razorpay · Bengaluru, India</p>',
+        },
+      ],
+      {
+        actor: 'webhook',
+        runAiMatch: true,
+        isGeminiReady: () => true,
+        validateUrl: async () => {},
+        checkCooldown: async () => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '', latestEventId: 1 }),
+        acquireLease: async () => ({
+          acquired: false,
+          leaseId: '',
+          holder: 'scheduler',
+          expiresAtIso: '2026-12-13T00:02:00Z',
+          release: async () => {},
+        }),
+        storeCandidate: async (candidate, opts) => {
+          if (opts?.runAiMatch) busyGeminiCalls += 1;
+          return {
+            outcome: 'inserted',
+            jobId: 1,
+            title: candidate.title,
+            companyName: candidate.companyName,
+            sourceName: candidate.sourceName,
+            sourceCategory: 'LinkedIn',
+            regionBucket: 'India',
+            matchScore: null,
+            status: 'New',
+            geminiCallsUsed: 0,
+          };
+        },
+      },
+    );
+    assert.equal(busyGeminiCalls, 0);
+    assert.equal(busyBatch.inserted, 1);
+    assert.equal(busyBatch.geminiCallsUsed, 0);
+    assert.match(busyBatch.aiNotice, /another gemini ai scoring run/i);
+
+    // Fail-closed when lease acquisition encounters a DB error
+    const schedulerBusy = await runDiscoveryAndMatchingCycle('scheduled', {
+      ensureInitialized: async () => {},
+      isGeminiConfigured: () => true,
+      acquireAdvisoryLock: async () => ({ acquired: true, release: async () => {} }),
+      getScheduleIntervalMinutes: async () => 120,
+      checkGeminiCooldown: async () => ({ active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '', latestEventId: 1 }),
+      acquireGeminiLease: async () => ({
+        acquired: false,
+        leaseId: '',
+        holder: 'db_error',
+        expiresAtIso: '',
+        error: 'Database timeout',
+        release: async () => {},
+      }),
+      getUnscoredIndiaBacklogJobs: async () => [makeBacklogRow(1)],
+      scoreBacklogJob: async () => {
+        throw new Error('Should not score when lease lock verification fails');
+      },
+      getEnabledSources: async () => [],
+      insertSchedulerLog: async () => {},
+      updateIntegrationRunTimestamps: async () => {},
+      recordAuditLog: async () => {},
+    });
+    assert.equal(schedulerBusy.geminiCallsUsed, 0);
+    assert.match(schedulerBusy.errorDetail || '', /cross-request ai lock/i);
+  });
+
+  it('prevents stale in-flight quota errors from overwriting owner cooldown reset and surfaces DB persistence failures truthfully', async () => {
+    const { tx } = createInMemoryAuditTx();
+    const t0 = Date.parse('2026-12-13T00:00:00Z');
+
+    // Initial quota cooldown created at id=1
+    const first = await recordGeminiQuotaCooldownInTransaction(
+      tx as unknown as Parameters<typeof recordGeminiQuotaCooldownInTransaction>[0],
+      '429 RESOURCE_EXHAUSTED',
+      { actor: 'webhook', nowMs: t0 },
+    );
+    assert.equal(first.active, true);
+    assert.equal(first.persisted, true);
+    assert.equal(first.latestEventId, 1);
+
+    // Concurrent older batch started BEFORE owner clicked Reset (captured expectedMaxEventId = 1)
+    const staleBaselineId = 1;
+
+    // Owner clicks Reset Gemini Cooldown (inserts gemini_cooldown_cleared at id=2)
+    const clearId = await clearGeminiQuotaCooldownInTransaction(
+      tx as unknown as Parameters<typeof clearGeminiQuotaCooldownInTransaction>[0],
+      'owner',
+      'Reset by owner',
+      t0 + 5000,
+    );
+    assert.equal(clearId, 2);
+
+    // Stale in-flight quota error finishes late -> MUST NOT re-activate cooldown
+    const staleAttempt = await recordGeminiQuotaCooldownInTransaction(
+      tx as unknown as Parameters<typeof recordGeminiQuotaCooldownInTransaction>[0],
+      '429 RESOURCE_EXHAUSTED late',
+      { actor: 'scheduler', expectedMaxEventId: staleBaselineId, nowMs: t0 + 6000 },
+    );
+    assert.equal(staleAttempt.active, false);
+    assert.equal(staleAttempt.persisted, false);
+    assert.equal(staleAttempt.skippedStaleReset, true);
+
+    // Fresh request started AFTER reset (expectedMaxEventId = clearId) hits quota -> DOES persist new cooldown
+    const freshAttempt = await recordGeminiQuotaCooldownInTransaction(
+      tx as unknown as Parameters<typeof recordGeminiQuotaCooldownInTransaction>[0],
+      '429 RESOURCE_EXHAUSTED fresh',
+      { actor: 'webhook', expectedMaxEventId: clearId, nowMs: t0 + 10_000 },
+    );
+    assert.equal(freshAttempt.active, true);
+    assert.equal(freshAttempt.persisted, true);
+    assert.equal(GEMINI_CONTROL_ADVISORY_LOCK_ID, 95609);
+
+    // If DB persistence fails during recordGeminiQuotaCooldown, log error & return persisted:false (never claim saved)
+    const loggedErrors: string[] = [];
+    mock.method(console, 'error', (...args: unknown[]) => {
+      loggedErrors.push(args.map((a) => String(a)).join(' '));
+    });
+    mock.method(db, 'transaction', async () => {
+      throw new Error('Simulated audit_logs write failure');
+    });
+
+    const failedPersist = await recordGeminiQuotaCooldown('429 RESOURCE_EXHAUSTED with key AIzaSySecretKey99999');
+    assert.equal(failedPersist.active, false);
+    assert.equal(failedPersist.persisted, false);
+    assert.ok(!failedPersist.reason.includes('AIzaSySecretKey'));
+    assert.match(failedPersist.reason, /database persistence failed/i);
+    assert.ok(loggedErrors.some((line) => /Failed to persist Gemini quota cooldown/i.test(line)));
+  });
+
+  it('sanitizes Gemini error strings consistently so credentials never leak to owner responses', () => {
+    const raw = '503 Service Unavailable calling Gemini api_key=AIzaSyOwnerLeak123456 with Authorization: Bearer topsecret.jwt.token';
+    const clean = sanitizeAiErrorMessage(raw);
+    assert.ok(!clean.includes('AIzaSyOwnerLeak'));
+    assert.ok(!clean.includes('topsecret.jwt.token'));
+    assert.ok(clean.includes('[REDACTED_KEY]') || clean.includes('[REDACTED_CREDENTIAL]'));
+    assert.ok(clean.includes('[REDACTED]'));
+  });
+});
+
 

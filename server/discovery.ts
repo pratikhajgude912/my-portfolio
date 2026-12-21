@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   AI_MODEL_NAME,
   analyzeJobWithGemini,
@@ -2247,7 +2248,30 @@ export interface GeminiCooldownState {
   cooldownUntilIso: string;
   remainingSeconds: number;
   reason: string;
+  latestEventId?: number;
+  persisted?: boolean;
+  skippedStaleReset?: boolean;
 }
+
+export const GEMINI_CONTROL_ADVISORY_LOCK_ID = 95609;
+export const GEMINI_LEASE_ACQUIRED_EVENT = 'gemini_lease_acquired';
+export const GEMINI_LEASE_RELEASED_EVENT = 'gemini_lease_released';
+export const DEFAULT_GEMINI_LEASE_TTL_SECONDS = 120;
+
+export interface GeminiExecutionLease {
+  acquired: boolean;
+  leaseId: string;
+  holder: string;
+  expiresAtIso: string;
+  error?: string;
+  release: () => Promise<void>;
+}
+
+type AuditLogTxLike = {
+  execute: (query: ReturnType<typeof sql>) => Promise<unknown>;
+  select: typeof db.select;
+  insert: typeof db.insert;
+};
 
 export function computeGeminiCooldownMinutes(errorMessage: string): number {
   const msg = (errorMessage || '').toLowerCase();
@@ -2261,6 +2285,7 @@ export async function getActiveGeminiCooldown(): Promise<GeminiCooldownState> {
   await ensureInitialized();
   const rows = await db
     .select({
+      id: auditLogs.id,
       eventType: auditLogs.eventType,
       detailsJson: auditLogs.detailsJson,
       summary: auditLogs.summary,
@@ -2272,14 +2297,26 @@ export async function getActiveGeminiCooldown(): Promise<GeminiCooldownState> {
 
   const latest = rows[0];
   if (!latest || latest.eventType === GEMINI_COOLDOWN_CLEARED_EVENT) {
-    return { active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: '' };
+    return {
+      active: false,
+      cooldownUntilIso: '',
+      remainingSeconds: 0,
+      reason: '',
+      latestEventId: latest ? Number(latest.id) : 0,
+    };
   }
 
   const details = safeJsonValue<{ cooldownUntilIso?: string; reason?: string }>(latest.detailsJson || '{}', {});
   const untilMs = Date.parse(details.cooldownUntilIso || '');
   const nowMs = Date.now();
   if (Number.isNaN(untilMs) || untilMs <= nowMs) {
-    return { active: false, cooldownUntilIso: details.cooldownUntilIso || '', remainingSeconds: 0, reason: '' };
+    return {
+      active: false,
+      cooldownUntilIso: details.cooldownUntilIso || '',
+      remainingSeconds: 0,
+      reason: '',
+      latestEventId: Number(latest.id),
+    };
   }
 
   return {
@@ -2287,35 +2324,130 @@ export async function getActiveGeminiCooldown(): Promise<GeminiCooldownState> {
     cooldownUntilIso: new Date(untilMs).toISOString(),
     remainingSeconds: Math.max(1, Math.ceil((untilMs - nowMs) / 1000)),
     reason: sanitizeAiErrorMessage(details.reason || latest.summary || 'Gemini quota/key cooldown active'),
+    latestEventId: Number(latest.id),
   };
 }
 
-export async function recordGeminiQuotaCooldown(
+export async function recordGeminiQuotaCooldownInTransaction(
+  tx: AuditLogTxLike,
   errorMessage: string,
-  options: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number } = {},
+  options: {
+    actor?: 'system' | 'owner' | 'webhook' | 'scheduler';
+    minutes?: number;
+    expectedMaxEventId?: number;
+    nowMs?: number;
+  } = {},
 ): Promise<GeminiCooldownState> {
-  await ensureInitialized();
-  const sanitizedReason = sanitizeAiErrorMessage(errorMessage) || 'Gemini quota or key error';
-  const minutes = Math.max(1, options.minutes ?? computeGeminiCooldownMinutes(sanitizedReason));
-  const cooldownUntilIso = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(CAST(${GEMINI_CONTROL_ADVISORY_LOCK_ID} AS bigint))`);
 
-  await recordAuditLog({
-    eventType: GEMINI_COOLDOWN_SET_EVENT,
-    actor: options.actor || 'webhook',
-    summary: `Paused webhook Gemini scoring for ${minutes} min until ${cooldownUntilIso} due to quota/key error.`,
-    details: {
-      cooldownUntilIso,
-      cooldownMinutes: minutes,
-      reason: sanitizedReason,
-    },
-  });
+  const sanitizedReason = sanitizeAiErrorMessage(errorMessage) || 'Gemini quota or key error';
+  const nowMs = options.nowMs ?? Date.now();
+  const minutes = Math.max(1, options.minutes ?? computeGeminiCooldownMinutes(sanitizedReason));
+  const cooldownUntilIso = new Date(nowMs + minutes * 60 * 1000).toISOString();
+  const nowIso = new Date(nowMs).toISOString();
+
+  const latestRows = await tx
+    .select({
+      id: auditLogs.id,
+      eventType: auditLogs.eventType,
+    })
+    .from(auditLogs)
+    .where(inArray(auditLogs.eventType, [GEMINI_COOLDOWN_SET_EVENT, GEMINI_COOLDOWN_CLEARED_EVENT]))
+    .orderBy(desc(auditLogs.id))
+    .limit(1);
+
+  const latest = latestRows[0];
+  if (
+    options.expectedMaxEventId !== undefined &&
+    latest &&
+    latest.eventType === GEMINI_COOLDOWN_CLEARED_EVENT &&
+    Number(latest.id) > options.expectedMaxEventId
+  ) {
+    return {
+      active: false,
+      cooldownUntilIso: '',
+      remainingSeconds: 0,
+      reason: `${sanitizedReason} (Skipped setting cooldown because owner cleared cooldown after this request began.)`,
+      latestEventId: Number(latest.id),
+      persisted: false,
+      skippedStaleReset: true,
+    };
+  }
+
+  const inserted = await tx
+    .insert(auditLogs)
+    .values({
+      eventType: GEMINI_COOLDOWN_SET_EVENT,
+      jobId: null,
+      applicationId: null,
+      actor: options.actor || 'webhook',
+      summary: `Paused Gemini scoring for ${minutes} min until ${cooldownUntilIso} due to quota/key error.`.slice(0, 500),
+      detailsJson: JSON.stringify({
+        cooldownUntilIso,
+        cooldownMinutes: minutes,
+        reason: sanitizedReason,
+      }).slice(0, 4000),
+      createdAt: nowIso,
+    })
+    .returning({ id: auditLogs.id });
 
   return {
     active: true,
     cooldownUntilIso,
     remainingSeconds: minutes * 60,
     reason: sanitizedReason,
+    latestEventId: Number(inserted[0]?.id ?? 0),
+    persisted: true,
   };
+}
+
+export async function recordGeminiQuotaCooldown(
+  errorMessage: string,
+  options: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number; expectedMaxEventId?: number } = {},
+): Promise<GeminiCooldownState> {
+  const sanitizedReason = sanitizeAiErrorMessage(errorMessage) || 'Gemini quota or key error';
+  try {
+    await ensureInitialized();
+    return await db.transaction(async (tx) =>
+      recordGeminiQuotaCooldownInTransaction(tx as unknown as AuditLogTxLike, sanitizedReason, options),
+    );
+  } catch (err) {
+    console.error('CRITICAL: Failed to persist Gemini quota cooldown to audit_logs:', err);
+    return {
+      active: false,
+      cooldownUntilIso: '',
+      remainingSeconds: 0,
+      reason: `${sanitizedReason} (Warning: database persistence failed; cross-request cooldown was not saved.)`,
+      persisted: false,
+    };
+  }
+}
+
+export async function clearGeminiQuotaCooldownInTransaction(
+  tx: AuditLogTxLike,
+  actor: 'owner' | 'system' = 'owner',
+  reason = 'Explicitly cleared by owner.',
+  nowMs = Date.now(),
+): Promise<number> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(CAST(${GEMINI_CONTROL_ADVISORY_LOCK_ID} AS bigint))`);
+  const sanitizedReason = sanitizeAiErrorMessage(reason) || 'Explicitly cleared by owner.';
+  const nowIso = new Date(nowMs).toISOString();
+  const inserted = await tx
+    .insert(auditLogs)
+    .values({
+      eventType: GEMINI_COOLDOWN_CLEARED_EVENT,
+      jobId: null,
+      applicationId: null,
+      actor,
+      summary: `Cleared Gemini quota cooldown (${sanitizedReason}).`.slice(0, 500),
+      detailsJson: JSON.stringify({
+        clearedAtIso: nowIso,
+        reason: sanitizedReason,
+      }).slice(0, 4000),
+      createdAt: nowIso,
+    })
+    .returning({ id: auditLogs.id });
+  return Number(inserted[0]?.id ?? 0);
 }
 
 export async function clearGeminiQuotaCooldown(
@@ -2323,15 +2455,159 @@ export async function clearGeminiQuotaCooldown(
   reason = 'Explicitly cleared by owner.',
 ): Promise<void> {
   await ensureInitialized();
-  await recordAuditLog({
-    eventType: GEMINI_COOLDOWN_CLEARED_EVENT,
-    actor,
-    summary: `Cleared Gemini quota cooldown (${sanitizeAiErrorMessage(reason)}).`,
-    details: {
-      clearedAtIso: new Date().toISOString(),
-      reason: sanitizeAiErrorMessage(reason),
-    },
+  try {
+    await db.transaction(async (tx) => {
+      await clearGeminiQuotaCooldownInTransaction(tx as unknown as AuditLogTxLike, actor, reason);
+    });
+  } catch (err) {
+    console.error('CRITICAL: Failed to clear Gemini quota cooldown in audit_logs:', err);
+    throw new Error('Failed to persist Gemini cooldown reset to database.', { cause: err });
+  }
+}
+
+export async function tryAcquireGeminiLeaseInTransaction(
+  tx: AuditLogTxLike,
+  options: {
+    actor: 'webhook' | 'owner' | 'scheduler' | 'system';
+    ttlSeconds?: number;
+    nowMs?: number;
+    leaseId?: string;
+  },
+): Promise<Omit<GeminiExecutionLease, 'release'>> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(CAST(${GEMINI_CONTROL_ADVISORY_LOCK_ID} AS bigint))`);
+
+  const nowMs = options.nowMs ?? Date.now();
+  const ttlSeconds = Math.max(15, options.ttlSeconds ?? DEFAULT_GEMINI_LEASE_TTL_SECONDS);
+  const latestRows = await tx
+    .select({
+      id: auditLogs.id,
+      eventType: auditLogs.eventType,
+      detailsJson: auditLogs.detailsJson,
+      actor: auditLogs.actor,
+    })
+    .from(auditLogs)
+    .where(inArray(auditLogs.eventType, [GEMINI_LEASE_ACQUIRED_EVENT, GEMINI_LEASE_RELEASED_EVENT]))
+    .orderBy(desc(auditLogs.id))
+    .limit(1);
+
+  const latest = latestRows[0];
+  if (latest && latest.eventType === GEMINI_LEASE_ACQUIRED_EVENT) {
+    const details = safeJsonValue<{ leaseId?: string; expiresAtIso?: string; actor?: string }>(
+      latest.detailsJson || '{}',
+      {},
+    );
+    const expiresMs = Date.parse(details.expiresAtIso || '');
+    if (!Number.isNaN(expiresMs) && expiresMs > nowMs) {
+      return {
+        acquired: false,
+        leaseId: '',
+        holder: String(details.actor || latest.actor || 'other'),
+        expiresAtIso: new Date(expiresMs).toISOString(),
+      };
+    }
+  }
+
+  const leaseId = options.leaseId || randomUUID();
+  const expiresAtIso = new Date(nowMs + ttlSeconds * 1000).toISOString();
+  const nowIso = new Date(nowMs).toISOString();
+  await tx.insert(auditLogs).values({
+    eventType: GEMINI_LEASE_ACQUIRED_EVENT,
+    jobId: null,
+    applicationId: null,
+    actor: options.actor,
+    summary: `Acquired Gemini AI execution lease for ${options.actor} until ${expiresAtIso}.`.slice(0, 500),
+    detailsJson: JSON.stringify({
+      leaseId,
+      actor: options.actor,
+      expiresAtIso,
+      ttlSeconds,
+    }).slice(0, 4000),
+    createdAt: nowIso,
   });
+
+  return {
+    acquired: true,
+    leaseId,
+    holder: options.actor,
+    expiresAtIso,
+  };
+}
+
+export async function releaseGeminiLeaseInTransaction(
+  tx: AuditLogTxLike,
+  leaseId: string,
+  actor: 'webhook' | 'owner' | 'scheduler' | 'system',
+  nowMs = Date.now(),
+): Promise<boolean> {
+  if (!leaseId) return false;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(CAST(${GEMINI_CONTROL_ADVISORY_LOCK_ID} AS bigint))`);
+
+  const latestRows = await tx
+    .select({
+      id: auditLogs.id,
+      eventType: auditLogs.eventType,
+      detailsJson: auditLogs.detailsJson,
+    })
+    .from(auditLogs)
+    .where(inArray(auditLogs.eventType, [GEMINI_LEASE_ACQUIRED_EVENT, GEMINI_LEASE_RELEASED_EVENT]))
+    .orderBy(desc(auditLogs.id))
+    .limit(1);
+
+  const latest = latestRows[0];
+  if (!latest || latest.eventType !== GEMINI_LEASE_ACQUIRED_EVENT) {
+    return false;
+  }
+  const details = safeJsonValue<{ leaseId?: string }>(latest.detailsJson || '{}', {});
+  if (details.leaseId !== leaseId) {
+    return false;
+  }
+
+  await tx.insert(auditLogs).values({
+    eventType: GEMINI_LEASE_RELEASED_EVENT,
+    jobId: null,
+    applicationId: null,
+    actor,
+    summary: `Released Gemini AI execution lease (${actor}).`.slice(0, 500),
+    detailsJson: JSON.stringify({ leaseId, actor, releasedAtIso: new Date(nowMs).toISOString() }).slice(0, 4000),
+    createdAt: new Date(nowMs).toISOString(),
+  });
+  return true;
+}
+
+export async function acquireDbGeminiLease(
+  options: { actor: 'webhook' | 'owner' | 'scheduler' | 'system'; ttlSeconds?: number } = { actor: 'webhook' },
+): Promise<GeminiExecutionLease> {
+  try {
+    await ensureInitialized();
+    const res = await db.transaction(async (tx) =>
+      tryAcquireGeminiLeaseInTransaction(tx as unknown as AuditLogTxLike, options),
+    );
+    if (!res.acquired) {
+      return { ...res, release: async () => {} };
+    }
+    return {
+      ...res,
+      release: async () => {
+        try {
+          await db.transaction(async (tx) => {
+            await releaseGeminiLeaseInTransaction(tx as unknown as AuditLogTxLike, res.leaseId, options.actor);
+          });
+        } catch (err) {
+          console.error('Failed to release DB Gemini execution lease (will auto-expire via TTL):', err);
+        }
+      },
+    };
+  } catch (err) {
+    console.error('CRITICAL: Failed to acquire DB Gemini execution lease; skipping Gemini calls fail-closed:', err);
+    return {
+      acquired: false,
+      leaseId: '',
+      holder: 'db_error',
+      expiresAtIso: '',
+      error: sanitizeAiErrorMessage(err instanceof Error ? err.message : 'Database lease acquisition failed'),
+      release: async () => {},
+    };
+  }
 }
 
 export interface EmailBatchIngestionResult {
@@ -2343,6 +2619,7 @@ export interface EmailBatchIngestionResult {
   geminiCallsUsed: number;
   aiQuotaExhausted: boolean;
   cooldownActive: boolean;
+  cooldownPersisted: boolean;
   cooldownUntil: string;
   aiNotice: string;
   insertedJobIds: number[];
@@ -2358,14 +2635,19 @@ export async function ingestEmailCandidatesWithBudget(
     notifyWhatsApp?: boolean;
     maxAiAttempts?: number;
     sharedBudget?: GeminiCallBudget;
+    expectedCooldownMaxEventId?: number;
     validateUrl?: (url: string) => Promise<void>;
     storeCandidate?: typeof storeCandidateAndMatch;
     isGeminiReady?: () => boolean;
     checkCooldown?: () => Promise<GeminiCooldownState>;
     persistCooldown?: (
       errorMessage: string,
-      opts?: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number },
+      opts?: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number; expectedMaxEventId?: number },
     ) => Promise<GeminiCooldownState>;
+    acquireLease?: (opts: {
+      actor: 'webhook' | 'owner' | 'scheduler' | 'system';
+      ttlSeconds?: number;
+    }) => Promise<GeminiExecutionLease>;
     analyzeJobFn?: typeof analyzeJobWithGemini;
     prepareAppFn?: typeof prepareApplicationWithGemini;
   },
@@ -2388,15 +2670,23 @@ export async function ingestEmailCandidatesWithBudget(
     options.storeCandidate && !options.persistCooldown
       ? undefined
       : (options.persistCooldown ?? recordGeminiQuotaCooldown);
+  const acquireLeaseFn =
+    options.sharedBudget || (Boolean(options.storeCandidate) && !options.acquireLease)
+      ? undefined
+      : (options.acquireLease ?? acquireDbGeminiLease);
 
+  let baselineCooldownEventId = options.expectedCooldownMaxEventId;
   let cooldownActive = false;
+  let cooldownPersisted = false;
   let cooldownUntil = '';
   let aiNotice = '';
 
   if (options.runAiMatch && geminiReady && checkCooldownFn && !budget.quotaExhausted) {
     const cooldown = await checkCooldownFn();
+    baselineCooldownEventId = cooldown.latestEventId;
     if (cooldown.active) {
       cooldownActive = true;
+      cooldownPersisted = true;
       cooldownUntil = cooldown.cooldownUntilIso;
       budget.quotaExhausted = true;
       budget.cooldownTriggered = true;
@@ -2405,7 +2695,20 @@ export async function ingestEmailCandidatesWithBudget(
     }
   } else if (budget.quotaExhausted) {
     cooldownActive = budget.cooldownTriggered;
+    cooldownPersisted = budget.cooldownTriggered;
     aiNotice = budget.quotaErrorMessage;
+  }
+
+  let lease: GeminiExecutionLease | null = null;
+  if (options.runAiMatch && geminiReady && acquireLeaseFn && !budget.quotaExhausted) {
+    lease = await acquireLeaseFn({ actor: options.actor, ttlSeconds: DEFAULT_GEMINI_LEASE_TTL_SECONDS });
+    if (!lease.acquired) {
+      budget.quotaExhausted = true;
+      aiNotice = lease.error
+        ? `Unable to verify cross-request AI lock (${lease.error}); eligible jobs saved as New for automatic scheduler backlog scoring.`
+        : `Another Gemini AI scoring run (${lease.holder}) is currently active; eligible jobs saved as New for automatic scheduler backlog scoring.`;
+      budget.quotaErrorMessage = aiNotice;
+    }
   }
 
   let aiAttemptsUsed = 0;
@@ -2418,101 +2721,115 @@ export async function ingestEmailCandidatesWithBudget(
   const matchingResults: Array<Record<string, unknown>> = [];
   const parseErrors: string[] = [];
 
-  for (const c of candidates) {
-    try {
-      await validateUrl(c.jobUrl);
-    } catch (err) {
-      parseErrors.push(`Skipped URL "${c.jobUrl}": ${err instanceof Error ? err.message : 'blocked'}`);
-      continue;
-    }
-
-    const shouldRunAiForCandidate = options.runAiMatch && geminiReady && canUseGeminiCall(budget);
-    const budgetUsedBefore = budget.usedCalls;
-
-    const outcome = await storeCandidate(c, {
-      runAiMatch: shouldRunAiForCandidate,
-      actor: options.actor,
-      notifyWhatsApp: options.notifyWhatsApp ?? true,
-      aiBudget: budget,
-      analyzeJobFn: options.analyzeJobFn,
-      prepareAppFn: options.prepareAppFn,
-    });
-
-    if (outcome.outcome === 'duplicate') {
-      duplicates += 1;
-      continue;
-    }
-    if (outcome.outcome === 'expired') {
-      expired += 1;
-      continue;
-    }
-    if (outcome.outcome === 'location_excluded') {
-      locationExcluded += 1;
-      continue;
-    }
-
-    inserted += 1;
-    if (outcome.jobId) {
-      insertedJobIds.push(outcome.jobId);
-    }
-
-    const sanitizedOutcomeAiError = sanitizeAiErrorMessage(outcome.aiError);
-    let effectiveAiError: string | null = sanitizedOutcomeAiError || null;
-
-    if (shouldRunAiForCandidate) {
-      const unconfigured = Boolean(sanitizedOutcomeAiError) && /not configured/i.test(sanitizedOutcomeAiError);
-      const budgetDelta = budget.usedCalls - budgetUsedBefore;
-      let callsForJob = budgetDelta;
-      if (budgetDelta === 0 && !unconfigured) {
-        const reportedCalls = Math.max(0, Number(outcome.geminiCallsUsed ?? 1));
-        const allowedCalls = Math.min(reportedCalls, Math.max(0, budget.maxCalls - budget.usedCalls));
-        budget.usedCalls += allowedCalls;
-        callsForJob = allowedCalls;
-      }
-      if (callsForJob > 0) {
-        aiAttemptsUsed += 1;
-        geminiCallsThisInvocation += callsForJob;
+  try {
+    for (const c of candidates) {
+      try {
+        await validateUrl(c.jobUrl);
+      } catch (err) {
+        parseErrors.push(`Skipped URL "${c.jobUrl}": ${err instanceof Error ? err.message : 'blocked'}`);
+        continue;
       }
 
-      if (sanitizedOutcomeAiError && isGeminiQuotaOrKeyError(sanitizedOutcomeAiError)) {
-        budget.quotaExhausted = true;
-        budget.quotaErrorMessage = sanitizedOutcomeAiError;
-        aiNotice = sanitizedOutcomeAiError;
-        if (!budget.cooldownTriggered && persistCooldownFn) {
-          budget.cooldownTriggered = true;
-          const persisted = await persistCooldownFn(sanitizedOutcomeAiError, { actor: options.actor });
-          cooldownActive = persisted.active;
-          cooldownUntil = persisted.cooldownUntilIso;
+      const shouldRunAiForCandidate = options.runAiMatch && geminiReady && canUseGeminiCall(budget);
+      const budgetUsedBefore = budget.usedCalls;
+
+      const outcome = await storeCandidate(c, {
+        runAiMatch: shouldRunAiForCandidate,
+        actor: options.actor,
+        notifyWhatsApp: options.notifyWhatsApp ?? true,
+        aiBudget: budget,
+        analyzeJobFn: options.analyzeJobFn,
+        prepareAppFn: options.prepareAppFn,
+        isGeminiReady: options.isGeminiReady,
+      });
+
+      if (outcome.outcome === 'duplicate') {
+        duplicates += 1;
+        continue;
+      }
+      if (outcome.outcome === 'expired') {
+        expired += 1;
+        continue;
+      }
+      if (outcome.outcome === 'location_excluded') {
+        locationExcluded += 1;
+        continue;
+      }
+
+      inserted += 1;
+      if (outcome.jobId) {
+        insertedJobIds.push(outcome.jobId);
+      }
+
+      const sanitizedOutcomeAiError = sanitizeAiErrorMessage(outcome.aiError);
+      let effectiveAiError: string | null = sanitizedOutcomeAiError || null;
+
+      if (shouldRunAiForCandidate) {
+        const unconfigured = Boolean(sanitizedOutcomeAiError) && /not configured/i.test(sanitizedOutcomeAiError);
+        const budgetDelta = budget.usedCalls - budgetUsedBefore;
+        let callsForJob = budgetDelta;
+        if (budgetDelta === 0 && !unconfigured) {
+          const reportedCalls = Math.max(0, Number(outcome.geminiCallsUsed ?? 1));
+          const allowedCalls = Math.min(reportedCalls, Math.max(0, budget.maxCalls - budget.usedCalls));
+          budget.usedCalls += allowedCalls;
+          callsForJob = allowedCalls;
         }
-      } else if (sanitizedOutcomeAiError) {
-        aiNotice = sanitizedOutcomeAiError;
-      }
-    } else if (options.runAiMatch && geminiReady) {
-      if (budget.quotaExhausted) {
-        effectiveAiError = cooldownUntil
-          ? `Gemini quota cooldown active until ${cooldownUntil}; saved as New for automatic scheduler backlog scoring.`
-          : 'AI matching paused due to Gemini quota/cooldown; saved as New for automatic scheduler backlog scoring.';
-        if (!aiNotice) aiNotice = effectiveAiError;
-      } else if (budget.usedCalls >= budget.maxCalls) {
-        effectiveAiError = `Batch Gemini call limit (${budget.maxCalls}) reached; saved as New for automatic scheduler backlog scoring.`;
-        if (!aiNotice) aiNotice = effectiveAiError;
-      }
-    }
+        if (callsForJob > 0) {
+          aiAttemptsUsed += 1;
+          geminiCallsThisInvocation += callsForJob;
+        }
 
-    matchingResults.push({
-      id: outcome.jobId,
-      title: outcome.title,
-      company_name: outcome.companyName,
-      source_name: outcome.sourceName,
-      source_category: outcome.sourceCategory,
-      region_bucket: outcome.regionBucket,
-      match_score: outcome.matchScore ?? null,
-      is_relevant: outcome.isRelevant ?? null,
-      status: outcome.status,
-      autoPrepared: Boolean(outcome.autoPrepared),
-      whatsappStatus: outcome.whatsappStatus || null,
-      aiError: effectiveAiError,
-    });
+        if (sanitizedOutcomeAiError && isGeminiQuotaOrKeyError(sanitizedOutcomeAiError)) {
+          budget.quotaExhausted = true;
+          budget.quotaErrorMessage = sanitizedOutcomeAiError;
+          aiNotice = sanitizedOutcomeAiError;
+          if (!budget.cooldownTriggered && persistCooldownFn) {
+            budget.cooldownTriggered = true;
+            const persisted = await persistCooldownFn(sanitizedOutcomeAiError, {
+              actor: options.actor,
+              expectedMaxEventId: baselineCooldownEventId,
+            });
+            cooldownActive = Boolean(persisted.active);
+            cooldownPersisted = Boolean(persisted.persisted ?? persisted.active);
+            cooldownUntil = persisted.cooldownUntilIso;
+            if (!cooldownPersisted && persisted.reason) {
+              aiNotice = persisted.reason;
+            }
+          }
+        } else if (sanitizedOutcomeAiError) {
+          aiNotice = sanitizedOutcomeAiError;
+        }
+      } else if (options.runAiMatch && geminiReady) {
+        if (budget.quotaExhausted) {
+          effectiveAiError = cooldownUntil
+            ? `Gemini quota cooldown active until ${cooldownUntil}; saved as New for automatic scheduler backlog scoring.`
+            : budget.quotaErrorMessage || 'AI matching paused due to Gemini quota/cooldown; saved as New for automatic scheduler backlog scoring.';
+          if (!aiNotice) aiNotice = effectiveAiError;
+        } else if (budget.usedCalls >= budget.maxCalls) {
+          effectiveAiError = `Batch Gemini call limit (${budget.maxCalls}) reached; saved as New for automatic scheduler backlog scoring.`;
+          if (!aiNotice) aiNotice = effectiveAiError;
+        }
+      }
+
+      matchingResults.push({
+        id: outcome.jobId,
+        title: outcome.title,
+        company_name: outcome.companyName,
+        source_name: outcome.sourceName,
+        source_category: outcome.sourceCategory,
+        region_bucket: outcome.regionBucket,
+        match_score: outcome.matchScore ?? null,
+        is_relevant: outcome.isRelevant ?? null,
+        status: outcome.status,
+        autoPrepared: Boolean(outcome.autoPrepared),
+        whatsappStatus: outcome.whatsappStatus || null,
+        aiError: effectiveAiError,
+      });
+    }
+  } finally {
+    if (lease?.acquired) {
+      await lease.release();
+    }
   }
 
   return {
@@ -2524,6 +2841,7 @@ export async function ingestEmailCandidatesWithBudget(
     geminiCallsUsed: geminiCallsThisInvocation,
     aiQuotaExhausted: budget.quotaExhausted,
     cooldownActive,
+    cooldownPersisted,
     cooldownUntil,
     aiNotice,
     insertedJobIds,
@@ -2577,6 +2895,7 @@ export interface MultiEmailBatchIngestionResult {
   aiAttemptsUsed: number;
   aiQuotaExhausted: boolean;
   cooldownActive: boolean;
+  cooldownPersisted: boolean;
   cooldownUntil: string;
   aiNotice: string;
   parseErrors: string[];
@@ -2596,8 +2915,12 @@ export async function ingestEmailBatchWithBudget(
     checkCooldown?: () => Promise<GeminiCooldownState>;
     persistCooldown?: (
       errorMessage: string,
-      opts?: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number },
+      opts?: { actor?: 'system' | 'owner' | 'webhook' | 'scheduler'; minutes?: number; expectedMaxEventId?: number },
     ) => Promise<GeminiCooldownState>;
+    acquireLease?: (opts: {
+      actor: 'webhook' | 'owner' | 'scheduler' | 'system';
+      ttlSeconds?: number;
+    }) => Promise<GeminiExecutionLease>;
     analyzeJobFn?: typeof analyzeJobWithGemini;
     prepareAppFn?: typeof prepareApplicationWithGemini;
   },
@@ -2616,20 +2939,40 @@ export async function ingestEmailBatchWithBudget(
     options.storeCandidate && !options.persistCooldown
       ? undefined
       : (options.persistCooldown ?? recordGeminiQuotaCooldown);
+  const acquireLeaseFn =
+    Boolean(options.storeCandidate) && !options.acquireLease
+      ? undefined
+      : (options.acquireLease ?? acquireDbGeminiLease);
 
+  let baselineCooldownEventId: number | undefined;
   let cooldownActive = false;
+  let cooldownPersisted = false;
   let cooldownUntil = '';
   let aiNotice = '';
 
   if (options.runAiMatch && geminiReady && checkCooldownFn) {
     const cooldown = await checkCooldownFn();
+    baselineCooldownEventId = cooldown.latestEventId;
     if (cooldown.active) {
       cooldownActive = true;
+      cooldownPersisted = true;
       cooldownUntil = cooldown.cooldownUntilIso;
       sharedBudget.quotaExhausted = true;
       sharedBudget.cooldownTriggered = true;
       sharedBudget.quotaErrorMessage = `Gemini quota cooldown active until ${cooldown.cooldownUntilIso}; eligible jobs saved as New for automatic scheduler backlog scoring.`;
       aiNotice = sharedBudget.quotaErrorMessage;
+    }
+  }
+
+  let lease: GeminiExecutionLease | null = null;
+  if (options.runAiMatch && geminiReady && acquireLeaseFn && !sharedBudget.quotaExhausted) {
+    lease = await acquireLeaseFn({ actor: options.actor, ttlSeconds: DEFAULT_GEMINI_LEASE_TTL_SECONDS });
+    if (!lease.acquired) {
+      sharedBudget.quotaExhausted = true;
+      aiNotice = lease.error
+        ? `Unable to verify cross-request AI lock (${lease.error}); eligible jobs saved as New for automatic scheduler backlog scoring.`
+        : `Another Gemini AI scoring run (${lease.holder}) is currently active; eligible jobs saved as New for automatic scheduler backlog scoring.`;
+      sharedBudget.quotaErrorMessage = aiNotice;
     }
   }
 
@@ -2646,89 +2989,97 @@ export async function ingestEmailBatchWithBudget(
   let totalLocationExcluded = 0;
   let totalAiAttempts = 0;
 
-  for (let idx = 0; idx < emails.length; idx++) {
-    const item = emails[idx] || {};
-    const messageId = typeof item.messageId === 'string' ? item.messageId : undefined;
-    const threadId = typeof item.threadId === 'string' ? item.threadId : undefined;
-    try {
-      const rawEmail = String(item.rawEmail || item.html || item.text || item.plain || '');
-      const platformHint = typeof item.platform === 'string' ? item.platform : undefined;
-      const subject = typeof item.subject === 'string' ? item.subject : undefined;
-      const from = typeof item.from === 'string' ? item.from : undefined;
+  try {
+    for (let idx = 0; idx < emails.length; idx++) {
+      const item = emails[idx] || {};
+      const messageId = typeof item.messageId === 'string' ? item.messageId : undefined;
+      const threadId = typeof item.threadId === 'string' ? item.threadId : undefined;
+      try {
+        const rawEmail = String(item.rawEmail || item.html || item.text || item.plain || '');
+        const platformHint = typeof item.platform === 'string' ? item.platform : undefined;
+        const subject = typeof item.subject === 'string' ? item.subject : undefined;
+        const from = typeof item.from === 'string' ? item.from : undefined;
 
-      const parsedResult = parseEmailAlertContent(rawEmail, platformHint, { subject, from });
-      const res = await ingestEmailCandidatesWithBudget(parsedResult.candidates, {
-        actor: options.actor,
-        runAiMatch: options.runAiMatch,
-        notifyWhatsApp: options.notifyWhatsApp ?? true,
-        sharedBudget,
-        validateUrl: options.validateUrl,
-        storeCandidate: options.storeCandidate,
-        isGeminiReady: options.isGeminiReady,
-        persistCooldown: async (errMsg, opts) => {
-          if (persistCooldownFn) {
-            const persisted = await persistCooldownFn(errMsg, opts);
-            cooldownActive = persisted.active;
-            cooldownUntil = persisted.cooldownUntilIso;
-            return persisted;
-          }
-          return { active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: errMsg };
-        },
-        analyzeJobFn: options.analyzeJobFn,
-        prepareAppFn: options.prepareAppFn,
-      });
+        const parsedResult = parseEmailAlertContent(rawEmail, platformHint, { subject, from });
+        const res = await ingestEmailCandidatesWithBudget(parsedResult.candidates, {
+          actor: options.actor,
+          runAiMatch: options.runAiMatch,
+          notifyWhatsApp: options.notifyWhatsApp ?? true,
+          sharedBudget,
+          expectedCooldownMaxEventId: baselineCooldownEventId,
+          validateUrl: options.validateUrl,
+          storeCandidate: options.storeCandidate,
+          isGeminiReady: options.isGeminiReady,
+          persistCooldown: async (errMsg, opts) => {
+            if (persistCooldownFn) {
+              const persisted = await persistCooldownFn(errMsg, opts);
+              cooldownActive = Boolean(persisted.active);
+              cooldownPersisted = Boolean(persisted.persisted ?? persisted.active);
+              cooldownUntil = persisted.cooldownUntilIso;
+              return persisted;
+            }
+            return { active: false, cooldownUntilIso: '', remainingSeconds: 0, reason: errMsg, persisted: false };
+          },
+          analyzeJobFn: options.analyzeJobFn,
+          prepareAppFn: options.prepareAppFn,
+        });
 
-      const emailParseErrors = [...parsedResult.parseErrors, ...res.parseErrors];
-      if (!aiNotice && res.aiNotice) aiNotice = res.aiNotice;
+        const emailParseErrors = [...parsedResult.parseErrors, ...res.parseErrors];
+        if (!aiNotice && res.aiNotice) aiNotice = res.aiNotice;
 
-      emailsSucceeded += 1;
-      totalParsed += parsedResult.candidates.length;
-      totalInserted += res.inserted;
-      totalDuplicates += res.duplicates;
-      totalExpired += res.expired;
-      totalLocationExcluded += res.locationExcluded;
-      totalAiAttempts += res.aiAttemptsUsed;
-      allParseErrors.push(...emailParseErrors);
-      allMatchingResults.push(...res.matchingResults);
+        emailsSucceeded += 1;
+        totalParsed += parsedResult.candidates.length;
+        totalInserted += res.inserted;
+        totalDuplicates += res.duplicates;
+        totalExpired += res.expired;
+        totalLocationExcluded += res.locationExcluded;
+        totalAiAttempts += res.aiAttemptsUsed;
+        allParseErrors.push(...emailParseErrors);
+        allMatchingResults.push(...res.matchingResults);
 
-      emailResults.push({
-        index: idx,
-        messageId,
-        threadId,
-        ok: true,
-        detectedPlatform: parsedResult.detectedPlatform,
-        parsed: parsedResult.candidates.length,
-        inserted: res.inserted,
-        duplicates: res.duplicates,
-        expired: res.expired,
-        locationExcluded: res.locationExcluded,
-        geminiCallsUsed: res.geminiCallsUsed,
-        aiAttemptsUsed: res.aiAttemptsUsed,
-        parseErrors: emailParseErrors,
-        matchingResults: res.matchingResults,
-      });
-    } catch (err) {
-      emailsFailed += 1;
-      const errMsg = sanitizeAiErrorMessage(
-        err instanceof Error ? err.message : 'Failed to process email payload.',
-      );
-      emailResults.push({
-        index: idx,
-        messageId,
-        threadId,
-        ok: false,
-        error: errMsg || 'Failed to process email payload.',
-        detectedPlatform: item.platform || 'Unknown',
-        parsed: 0,
-        inserted: 0,
-        duplicates: 0,
-        expired: 0,
-        locationExcluded: 0,
-        geminiCallsUsed: 0,
-        aiAttemptsUsed: 0,
-        parseErrors: [errMsg || 'Failed to process email payload.'],
-        matchingResults: [],
-      });
+        emailResults.push({
+          index: idx,
+          messageId,
+          threadId,
+          ok: true,
+          detectedPlatform: parsedResult.detectedPlatform,
+          parsed: parsedResult.candidates.length,
+          inserted: res.inserted,
+          duplicates: res.duplicates,
+          expired: res.expired,
+          locationExcluded: res.locationExcluded,
+          geminiCallsUsed: res.geminiCallsUsed,
+          aiAttemptsUsed: res.aiAttemptsUsed,
+          parseErrors: emailParseErrors,
+          matchingResults: res.matchingResults,
+        });
+      } catch (err) {
+        emailsFailed += 1;
+        const errMsg = sanitizeAiErrorMessage(
+          err instanceof Error ? err.message : 'Failed to process email payload.',
+        );
+        emailResults.push({
+          index: idx,
+          messageId,
+          threadId,
+          ok: false,
+          error: errMsg || 'Failed to process email payload.',
+          detectedPlatform: item.platform || 'Unknown',
+          parsed: 0,
+          inserted: 0,
+          duplicates: 0,
+          expired: 0,
+          locationExcluded: 0,
+          geminiCallsUsed: 0,
+          aiAttemptsUsed: 0,
+          parseErrors: [errMsg || 'Failed to process email payload.'],
+          matchingResults: [],
+        });
+      }
+    }
+  } finally {
+    if (lease?.acquired) {
+      await lease.release();
     }
   }
 
@@ -2747,6 +3098,7 @@ export async function ingestEmailBatchWithBudget(
     aiAttemptsUsed: totalAiAttempts,
     aiQuotaExhausted: sharedBudget.quotaExhausted,
     cooldownActive,
+    cooldownPersisted,
     cooldownUntil,
     aiNotice: aiNotice || sharedBudget.quotaErrorMessage,
     parseErrors: allParseErrors,

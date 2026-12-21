@@ -579,20 +579,20 @@
   /* Creative designer landscape introduction board (#F2F0F0 warm light-grey, #292A32 charcoal, 3-zone grid + bottom contact bar) */
   .rs-sheet {
     --rs-bg: #F2F0F0;
-    --rs-ink: #292A32;
-    --rs-body: #3C3D47;
-    --rs-muted: #5A5B66;
-    --rs-rule: rgba(41, 42, 50, 0.14);
+    --rs-ink: #1F2028;
+    --rs-body: #2E303A;
+    --rs-muted: #4A4C57;
+    --rs-rule: rgba(31, 32, 40, 0.16);
     --rs-head: "Poppins", var(--font);
     --rs-font: "Poppins", var(--font);
-    width: 1100px; max-width: 100%; min-height: 778px; margin: 0 auto; padding: 34px 38px 24px;
+    width: 1100px; max-width: 100%; min-height: 778px; margin: 0 auto; padding: 28px 30px 20px;
     background: var(--rs-bg); color: var(--rs-ink); font: 400 12px/1.55 var(--rs-font); overflow-x: clip;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .rs-sheet[hidden], .rs-ats[hidden] { display: none !important; }
   :where(.rs-sheet) :is(p, h2, h3, h4, ul, li, figure) { margin: 0; padding: 0; }
-  .rs-sheet a { color: var(--rs-ink); text-decoration: none; border-bottom: 1px solid rgba(41, 42, 50, 0.28); transition: border-color 0.15s; }
+  .rs-sheet a { color: var(--rs-ink); text-decoration: none; border-bottom: 1px solid rgba(31, 32, 40, 0.3); transition: border-color 0.15s; }
   .rs-sheet a:hover { border-bottom-color: var(--rs-ink); }
   .rs-sheet a:focus-visible { outline: 2px solid var(--rs-ink); outline-offset: 2px; border-radius: 2px; }
 
@@ -628,65 +628,84 @@
 
   /* Center Zone (38%): Bold Hello!, professional introduction, & Education */
   .rs-col-mid {
-    display: flex; flex-direction: column; justify-content: space-between; gap: 20px; min-width: 0;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-width: 0;
   }
   .rs-hello {
-    font-family: var(--rs-head); font-weight: 800; font-size: 56px; line-height: 0.96; letter-spacing: -0.03em; color: var(--rs-ink);
+    font-family: var(--rs-head); font-weight: 800; font-size: 48px; line-height: 0.96; letter-spacing: -0.03em; color: var(--rs-ink);
   }
   .rs-byline {
-    margin-top: 10px; display: flex; flex-direction: column; gap: 2px; line-height: 1.35; color: var(--rs-ink);
+    margin-top: 8px; display: flex; flex-direction: column; gap: 2px; line-height: 1.35; color: var(--rs-ink);
   }
-  .rs-name { font-weight: 700; font-size: 15px; color: var(--rs-ink); letter-spacing: -0.01em; }
-  .rs-role { font-weight: 500; font-size: 13.2px; color: var(--rs-body); }
+  .rs-name { font-weight: 700; font-size: 16px; color: var(--rs-ink); letter-spacing: -0.01em; }
+  .rs-role { font-weight: 600; font-size: 13.5px; color: var(--rs-body); }
   .rs-tenure { font-weight: 500; font-size: 12.2px; color: var(--rs-muted); }
   .rs-bio {
-    margin-top: 13px; font-size: 12.6px; line-height: 1.68; color: var(--rs-body);
+    margin-top: 10px; font-size: 12.3px; line-height: 1.56; color: var(--rs-body);
   }
-  .rs-bio + .rs-bio { margin-top: 10px; }
+  .rs-bio + .rs-bio { margin-top: 8px; }
   .rs-disciplines {
-    margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--rs-rule);
-    font-size: 11px; line-height: 1.58; color: var(--rs-muted); font-weight: 500;
+    margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--rs-rule);
+    font-size: 11.2px; line-height: 1.52; color: var(--rs-body); font-weight: 500;
   }
   .rs-disciplines strong { color: var(--rs-ink); font-weight: 700; }
+  .rs-disciplines.rs-ai-skills { margin-top: 10px; padding-top: 9px; }
+  .rs-ai-skills-h {
+    margin-bottom: 6px; font-size: 10.2px; font-weight: 800; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--rs-ink);
+  }
+  .rs-ai-list {
+    list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4.5px 14px;
+    font-size: 10.2px; line-height: 1.36; color: var(--rs-body); font-weight: 500;
+  }
+  .rs-ai-list li {
+    position: relative; padding-left: 9px; min-width: 0;
+  }
+  .rs-ai-list li::before {
+    content: ""; position: absolute; left: 0; top: 0.56em; width: 4px; height: 4px;
+    border-radius: 50%; background: var(--rs-ink); opacity: 0.72;
+  }
+  .rs-ai-list li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 
   .rs-sec-h {
-    font-family: var(--rs-head); font-weight: 800; font-size: 12.5px; line-height: 1.2;
+    font-family: var(--rs-head); font-weight: 800; font-size: 12.2px; line-height: 1.2;
     letter-spacing: 0.08em; text-transform: uppercase; color: var(--rs-ink);
-    margin-bottom: 10px; padding-bottom: 5px; border-bottom: 1.5px solid var(--rs-ink);
+    margin-bottom: 9px; padding-bottom: 5px; border-bottom: 1.5px solid var(--rs-ink);
   }
 
   .rs-edu-grid {
-    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 11px 18px;
+    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 9px 16px;
     list-style: none;
   }
   .rs-edu-item { min-width: 0; }
   .rs-edu-yr {
-    display: block; font-size: 10px; font-weight: 700; color: var(--rs-muted);
+    display: block; font-size: 10.3px; font-weight: 700; color: var(--rs-muted);
     font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
   }
   .rs-edu-deg {
-    margin-top: 1px; font-size: 11.4px; font-weight: 600; line-height: 1.3; color: var(--rs-ink);
+    margin-top: 1px; font-size: 11.7px; font-weight: 600; line-height: 1.3; color: var(--rs-ink);
   }
   .rs-edu-org {
-    margin-top: 1px; font-size: 10.5px; line-height: 1.35; color: var(--rs-muted);
+    margin-top: 1px; font-size: 10.7px; line-height: 1.34; color: var(--rs-muted);
   }
 
   /* Right Zone (30%): Software Skills icon tiles & Concise Experience */
   .rs-col-right {
-    display: flex; flex-direction: column; gap: 16px; min-width: 0;
+    display: flex; flex-direction: column; gap: 15px; min-width: 0;
   }
   .rs-skill-grid {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 6px;
   }
   .rs-tile {
     display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
   }
   .rs-ico {
-    width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center;
-    font-family: var(--rs-head); font-weight: 700; font-size: 15px; letter-spacing: -0.03em; line-height: 1;
+    width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+    font-family: var(--rs-head); font-weight: 700; font-size: 14.5px; letter-spacing: -0.03em; line-height: 1;
     box-shadow: 0 4px 10px rgba(41, 42, 50, 0.14); user-select: none;
   }
-  .rs-ico svg { width: 22px; height: 22px; display: block; }
+  .rs-ico svg { width: 21px; height: 21px; display: block; }
   .rs-ico-ps { background: #001E36; color: #31A8FF; }
   .rs-ico-ai { background: #330000; color: #FF9A00; }
   .rs-ico-id { background: #49021F; color: #FF3366; }
@@ -696,51 +715,54 @@
   .rs-ico-ppt { background: #B7472A; color: #FFFFFF; }
   .rs-ico-doc { background: #185ABD; color: #FFFFFF; }
   .rs-tile-lbl {
-    font-size: 9.2px; font-weight: 500; line-height: 1.15; color: var(--rs-muted);
+    font-size: 10px; font-weight: 600; line-height: 1.15; color: var(--rs-body);
     white-space: nowrap;
   }
 
   .rs-exp-list {
-    display: flex; flex-direction: column; gap: 8.5px;
+    display: flex; flex-direction: column; gap: 8px;
   }
   .rs-exp-item {
-    padding-bottom: 7px; border-bottom: 1px solid rgba(41, 42, 50, 0.08);
+    padding-bottom: 7.5px; border-bottom: 1px solid rgba(31, 32, 40, 0.13);
   }
   .rs-exp-item:last-child { padding-bottom: 0; border-bottom: 0; }
   .rs-exp-date {
-    font-size: 9.6px; font-weight: 700; letter-spacing: 0.03em; color: var(--rs-ink);
+    font-size: 10.2px; font-weight: 700; letter-spacing: 0.03em; color: var(--rs-muted);
     font-variant-numeric: tabular-nums;
   }
   .rs-exp-head {
-    margin-top: 1px; font-size: 10.6px; font-weight: 600; line-height: 1.28; color: var(--rs-ink);
+    margin-top: 1px; font-size: 11.4px; font-weight: 700; line-height: 1.28; color: var(--rs-ink);
   }
-  .rs-exp-role { font-weight: 500; color: var(--rs-muted); }
+  .rs-exp-role { font-weight: 500; color: var(--rs-body); }
   .rs-exp-desc {
-    margin-top: 2px; font-size: 9.5px; line-height: 1.36; color: var(--rs-body);
+    margin-top: 2.5px; font-size: 10.4px; line-height: 1.42; color: var(--rs-body);
   }
 
   /* Bottom Zone: Single horizontal contact row */
   .rs-contact {
     flex: none; padding-top: 11px; border-top: 1.5px solid var(--rs-ink);
     display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px;
-    font-size: 9.8px; font-weight: 500; color: var(--rs-ink); white-space: nowrap;
+    font-size: 10.1px; font-weight: 500; color: var(--rs-ink); white-space: nowrap;
   }
   .rs-citem {
     display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap;
   }
   .rs-citem svg {
-    width: 12px; height: 12px; flex: none; color: var(--rs-ink); opacity: 0.78;
+    width: 13px; height: 13px; flex: none; color: var(--rs-ink); opacity: 0.9;
+  }
+  @media (max-width: 1060px) and (min-width: 881px) {
+    .rs-contact { flex-wrap: wrap; row-gap: 6px; justify-content: flex-start; gap: 6px 18px; white-space: normal; }
   }
 
   /* ATS plain-text preview panel */
   .rs-ats {
-    width: 1100px; max-width: 100%; margin: 0 auto; padding: 36px 42px 44px;
+    width: 820px; max-width: 100%; margin: 0 auto; padding: 42px 50px 52px; border-radius: 6px;
     background: #ffffff; color: #111111; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
   }
-  .rs-ats-note { margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid #e0e0e0; font: 400 12.5px/1.5 var(--font); color: #525252; }
+  .rs-ats-note { margin: 0 0 22px; padding-bottom: 14px; border-bottom: 1px solid #d4d4d8; font: 400 13px/1.55 var(--font); color: #404048; }
   .rs-ats-pre {
     margin: 0; white-space: pre-wrap; word-wrap: break-word;
-    font: 400 12px/1.6 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; color: #161616;
+    font: 400 13px/1.68 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; color: #111111;
   }
   @media (prefers-reduced-motion: reduce) { .rs, .rs-wrap, .rs-x { transition: none; } }
 
@@ -1161,7 +1183,8 @@
     .rs-x svg { width: 16px; height: 16px; }
     .rs-scroll { border-radius: 16px 16px 0 0; }
     .rs-sheet { min-height: auto; padding: 20px 18px 28px; gap: 20px; }
-    .rs-ats { padding: 24px 18px 36px; }
+    .rs-ats { padding: 26px 20px 38px; border-radius: 0; }
+    .rs-ats-pre { font-size: 12px; line-height: 1.62; }
     /* Mobile vertical reorganization: 1. Photo -> 2. Intro -> 3. Skills -> 4. Experience -> 5. Education -> 6. Contact */
     .rs-board { display: flex; flex-direction: column; gap: 22px; }
     .rs-col-mid, .rs-col-right { display: contents; }
@@ -1171,14 +1194,23 @@
     .rs-skills-sec { order: 3; }
     .rs-exp { order: 4; }
     .rs-edu { order: 5; }
-    .rs-contact { order: 6; flex-direction: column; flex-wrap: wrap; align-items: flex-start; gap: 8px; font-size: 11.5px; white-space: normal; }
-    .rs-hello { font-size: 40px; }
-    .rs-edu-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .rs-contact { order: 6; flex-direction: column; flex-wrap: wrap; align-items: flex-start; gap: 9px; font-size: 12px; white-space: normal; }
+    .rs-hello { font-size: 42px; }
+    .rs-bio { font-size: 13.2px; line-height: 1.62; }
+    .rs-disciplines { font-size: 12.2px; line-height: 1.56; }
+    .rs-ai-skills-h { font-size: 11px; margin-bottom: 8px; }
+    .rs-ai-list { grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: 12.2px; line-height: 1.45; }
+    .rs-edu-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+    .rs-edu-yr { font-size: 11px; }
+    .rs-edu-deg { font-size: 12.8px; }
+    .rs-edu-org { font-size: 11.8px; }
     .rs-skill-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }
-    .rs-exp-list { gap: 11px; }
-    .rs-exp-date { font-size: 10.5px; }
-    .rs-exp-head { font-size: 12px; }
-    .rs-exp-desc { font-size: 11px; }
+    .rs-tile-lbl { font-size: 10.5px; }
+    .rs-exp-list { gap: 12px; }
+    .rs-exp-item { padding-bottom: 10px; }
+    .rs-exp-date { font-size: 11px; }
+    .rs-exp-head { font-size: 12.8px; }
+    .rs-exp-desc { font-size: 12px; line-height: 1.48; }
   }
   @media print {
     @page { size: A4 landscape; margin: 0; } /* single-page edge-to-edge A4 landscape creative board */
@@ -1190,42 +1222,47 @@
     html.rs-open .rs-scroll { display: block; height: auto; overflow: visible; border-radius: 0; }
     html.rs-open .rs-sheet {
       display: flex !important; flex-direction: column; justify-content: space-between;
-      width: 297mm; height: 210mm; max-width: none; min-height: 0; margin: 0; padding: 10mm 12mm 8mm; gap: 4mm;
+      width: 297mm; height: 210mm; max-width: none; min-height: 0; margin: 0; padding: 8.5mm 10mm 7mm; gap: 3.5mm;
       background: #F2F0F0 !important; box-shadow: none; overflow: hidden; font-size: 9.8px; line-height: 1.48;
     }
     html.rs-open .rs-sheet a { border-bottom-color: transparent; color: var(--rs-ink); }
-    html.rs-open .rs-board { display: grid; grid-template-columns: 32fr 38fr 30fr; gap: 6mm; align-items: stretch; }
-    html.rs-open .rs-col-mid { display: flex; flex-direction: column; justify-content: space-between; gap: 3.5mm; }
+    html.rs-open .rs-board { display: grid; grid-template-columns: 32fr 38fr 30fr; gap: 5.5mm; align-items: stretch; }
+    html.rs-open .rs-col-mid { display: flex; flex-direction: column; justify-content: space-between; gap: 3mm; }
     html.rs-open .rs-col-right { display: flex; flex-direction: column; gap: 3.5mm; }
     html.rs-open .rs-photo { min-height: 0; height: 100%; padding-right: 9.5mm; aspect-ratio: auto; max-height: none; }
     html.rs-open .rs-photo-clip, html.rs-open .rs-photo-border { border-radius: 4.5mm; }
     html.rs-open .rs-photo-border { border-width: 1.5pt; box-shadow: 0 2.5mm 7mm rgba(41, 42, 50, 0.06); }
     html.rs-open .rs-photo-img { width: 158%; left: -10.5%; transform: translateY(-55.5%); }
-    html.rs-open .rs-hello { font-size: 40pt; }
-    html.rs-open .rs-byline { margin-top: 2.2mm; gap: 0.4mm; }
-    html.rs-open .rs-name { font-size: 11pt; }
+    html.rs-open .rs-hello { font-size: 36pt; }
+    html.rs-open .rs-byline { margin-top: 1.8mm; gap: 0.4mm; }
+    html.rs-open .rs-name { font-size: 11.4pt; }
     html.rs-open .rs-role { font-size: 9.6pt; }
-    html.rs-open .rs-tenure { font-size: 8.8pt; }
-    html.rs-open .rs-bio { margin-top: 3mm; font-size: 9.2pt; line-height: 1.6; }
-    html.rs-open .rs-bio + .rs-bio { margin-top: 2.4mm; }
-    html.rs-open .rs-disciplines { margin-top: 3mm; padding-top: 2.4mm; font-size: 8pt; line-height: 1.5; }
-    html.rs-open .rs-sec-h { font-size: 8.8pt; margin-bottom: 2.2mm; padding-bottom: 1.1mm; }
-    html.rs-open .rs-edu-grid { grid-template-columns: 1.15fr 0.85fr; gap: 2.6mm 4mm; }
+    html.rs-open .rs-tenure { font-size: 8.6pt; }
+    html.rs-open .rs-bio { margin-top: 2.4mm; font-size: 8.8pt; line-height: 1.5; }
+    html.rs-open .rs-bio + .rs-bio { margin-top: 2mm; }
+    html.rs-open .rs-disciplines { margin-top: 2.6mm; padding-top: 2mm; font-size: 7.9pt; line-height: 1.44; }
+    html.rs-open .rs-disciplines.rs-ai-skills { margin-top: 2.2mm; padding-top: 2mm; }
+    html.rs-open .rs-ai-skills-h { margin-bottom: 1.3mm; font-size: 7.3pt; }
+    html.rs-open .rs-ai-list { gap: 1.1mm 3.2mm; font-size: 6.95pt; line-height: 1.32; }
+    html.rs-open .rs-ai-list li { padding-left: 2.2mm; }
+    html.rs-open .rs-ai-list li::before { width: 1mm; height: 1mm; }
+    html.rs-open .rs-sec-h { font-size: 8.6pt; margin-bottom: 2mm; padding-bottom: 1mm; }
+    html.rs-open .rs-edu-grid { grid-template-columns: 1.15fr 0.85fr; gap: 2.2mm 4mm; }
     html.rs-open .rs-edu-yr { font-size: 7.4pt; }
-    html.rs-open .rs-edu-deg { font-size: 8.2pt; }
-    html.rs-open .rs-edu-org { font-size: 7.6pt; }
+    html.rs-open .rs-edu-deg { font-size: 8.4pt; }
+    html.rs-open .rs-edu-org { font-size: 7.7pt; }
     html.rs-open .rs-skill-grid { gap: 2mm 1.5mm; }
-    html.rs-open .rs-ico { width: 9.6mm; height: 9.6mm; border-radius: 2.3mm; font-size: 10pt; box-shadow: none; }
-    html.rs-open .rs-ico svg { width: 5mm; height: 5mm; }
-    html.rs-open .rs-tile-lbl { font-size: 6.7pt; }
-    html.rs-open .rs-exp-list { gap: 1.8mm; }
-    html.rs-open .rs-exp-item { padding-bottom: 1.5mm; }
-    html.rs-open .rs-exp-date { font-size: 7pt; }
-    html.rs-open .rs-exp-head { font-size: 7.7pt; line-height: 1.24; }
-    html.rs-open .rs-exp-desc { font-size: 6.9pt; line-height: 1.28; }
-    html.rs-open .rs-contact { flex-direction: row; flex-wrap: nowrap; justify-content: space-between; padding-top: 2.4mm; font-size: 7pt; gap: 2mm; white-space: nowrap; }
+    html.rs-open .rs-ico { width: 9.2mm; height: 9.2mm; border-radius: 2.2mm; font-size: 9.8pt; box-shadow: none; }
+    html.rs-open .rs-ico svg { width: 4.9mm; height: 4.9mm; }
+    html.rs-open .rs-tile-lbl { font-size: 7.1pt; }
+    html.rs-open .rs-exp-list { gap: 1.9mm; }
+    html.rs-open .rs-exp-item { padding-bottom: 1.7mm; }
+    html.rs-open .rs-exp-date { font-size: 7.2pt; }
+    html.rs-open .rs-exp-head { font-size: 8.1pt; line-height: 1.24; }
+    html.rs-open .rs-exp-desc { font-size: 7.3pt; line-height: 1.34; margin-top: 0.5mm; }
+    html.rs-open .rs-contact { flex-direction: row; flex-wrap: nowrap; justify-content: space-between; padding-top: 2.4mm; font-size: 7.1pt; gap: 2mm; white-space: nowrap; }
     html.rs-open .rs-citem { gap: 1.2mm; }
-    html.rs-open .rs-citem svg { width: 2.8mm; height: 2.8mm; }
+    html.rs-open .rs-citem svg { width: 2.9mm; height: 2.9mm; }
   }
 
   /* contact: the last section. A dark sheet that carries on from Experience and ends the page; the details are big tappable lines, with a button that opens the Hire me form. */
@@ -2741,6 +2778,20 @@
               <p class="rs-bio">I am a multidisciplinary creative designer with approximately 8 years of professional experience turning complex research, business narratives, and brand goals into clear, memorable visual communication across corporate, digital, and print media.</p>
               <p class="rs-bio">Across 1,000+ creative projects and 50+ clients, I have progressed from Graphics Designer to Senior Graphics Designer, Graphics Team Lead, and Creative Designer—combining strong typography, visual storytelling, structured systems, and AI-assisted design workflows to uphold quality under fast-paced delivery schedules.</p>
               <p class="rs-disciplines"><strong>Expertise:</strong> Graphic Design &middot; Creative Design &middot; UI/UX Design &middot; Brand Identity &middot; Visual Communication &middot; Presentation &amp; PowerPoint Design &middot; Packaging &middot; Social Media Design &middot; Print Design &middot; Infographics</p>
+              <div class="rs-disciplines rs-ai-skills">
+                <p class="rs-ai-skills-h">AI-Powered Creative Design &amp; Productivity</p>
+                <ul class="rs-ai-list">
+                  <li>Generative AI for Creative Design</li>
+                  <li>AI-Assisted Image Generation &amp; Editing</li>
+                  <li>AI-Powered Visual Concept Development</li>
+                  <li>AI-Assisted Graphic Design &amp; Ideation</li>
+                  <li>AI Image Enhancement &amp; Background Generation</li>
+                  <li>AI-Driven Creative Research &amp; Brainstorming</li>
+                  <li>Prompt Engineering for Visual Content</li>
+                  <li>AI-Assisted Content Creation</li>
+                  <li>AI-Powered Design Workflow Optimization</li>
+                </ul>
+              </div>
             </section>
 
             <section class="rs-edu" aria-label="Education and training">
@@ -2885,11 +2936,32 @@ CAREER HIGHLIGHTS
 - AI-Augmented Design Workflows: Integrated AI-assisted ideation and asset generation into visual production pipelines at Chittlesoft Solutions to speed concept exploration while maintaining visual quality standards.
 
 SKILLS & CAPABILITIES
-Core Design Expertise: Graphic Design, Creative Design, Brand Identity & Branding, Packaging Design, Print Design, Typography & Layout Design, Marketing Collateral
-Visual Communication: Visual Communication, Brand Consistency, Social Media Design, Editorial & Report Layout, Creative Concept Development, AI-Assisted Creative Ideation & Asset Workflows
-UI/UX & Digital Design: UI/UX Design, Web & Mobile Interface Design, Wireframing & Prototyping, Visual Hierarchy & Design Systems, Responsive Layouts
-Presentation & Information Design: Presentation & PowerPoint Design, Corporate Presentation & Pitch Deck Design, Infographics & Data Visualization, Executive & Research Report Design, PowerPoint & Word Template Design
-Software & Creative Tools: Adobe Photoshop, Adobe Illustrator, Adobe InDesign, Adobe XD, Adobe Premiere Pro, Figma, Microsoft PowerPoint, Microsoft Word, Microsoft Excel
+
+Core Design Expertise:
+Graphic Design, Creative Design, Brand Identity & Branding, Packaging Design, Print Design, Typography & Layout Design, Marketing Collateral
+
+Visual Communication:
+Visual Communication, Brand Consistency, Social Media Design, Editorial & Report Layout, Creative Concept Development, AI-Assisted Creative Ideation & Asset Workflows
+
+UI/UX & Digital Design:
+UI/UX Design, Web & Mobile Interface Design, Wireframing & Prototyping, Visual Hierarchy & Design Systems, Responsive Layouts
+
+Presentation & Information Design:
+Presentation & PowerPoint Design, Corporate Presentation & Pitch Deck Design, Infographics & Data Visualization, Executive & Research Report Design, PowerPoint & Word Template Design
+
+Software & Creative Tools:
+Adobe Photoshop, Adobe Illustrator, Adobe InDesign, Adobe XD, Adobe Premiere Pro, Figma, Microsoft PowerPoint, Microsoft Word, Microsoft Excel
+
+AI-Powered Creative Design & Productivity:
+- Generative AI for Creative Design
+- AI-Assisted Image Generation & Editing
+- AI-Powered Visual Concept Development
+- AI-Assisted Graphic Design & Ideation
+- AI Image Enhancement & Background Generation
+- AI-Driven Creative Research & Brainstorming
+- Prompt Engineering for Visual Content
+- AI-Assisted Content Creation
+- AI-Powered Design Workflow Optimization
 
 PROFESSIONAL EXPERIENCE
 

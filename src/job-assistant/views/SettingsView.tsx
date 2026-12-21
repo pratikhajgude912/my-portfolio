@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Save, Send, Plus, Trash2, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { apiRequest } from '../api.ts';
+import { GMAIL_BATCH_APPS_SCRIPT_TEMPLATE } from '../gmailAppsScript.ts';
 import type {
   DiscoverySourceItem,
   IntegrationSettings,
@@ -671,85 +672,7 @@ export function SettingsView({ token, profile, onRefresh, onNotify, onUnauthoriz
                     <span className="font-semibold text-white">one shared batch request</span> capped at 8 Gemini calls, applies{' '}
                     <span className="font-mono text-white">JobAssistant/Processed</span> only to threads whose messages succeed, stores zero passwords, and never auto-activates or sends applications:
                   </p>
-                  <pre className="mt-1.5 p-2.5 rounded bg-[#111215] border border-[#1D1F24] font-mono text-[11px] text-zinc-300 overflow-x-auto">{`function forwardJobAlerts() {
-  var props = PropertiesService.getScriptProperties();
-  var webhookUrl = props.getProperty('WEBHOOK_URL') || '<YOUR_PUBLISHED_URL>/api/job-assistant/ingest/email-alert-webhook';
-  var webhookSecret = props.getProperty('WEBHOOK_SECRET') || '<JOB_ALERT_WEBHOOK_SECRET>';
-  var labelName = 'JobAssistant/Processed';
-  var label = GmailApp.getUserLabelByName(labelName) || GmailApp.createLabel(labelName);
-
-  var q = 'in:anywhere -label:"' + labelName + '" (from:linkedin.com OR from:naukri.com) ' +
-    '(subject:"job alert" OR subject:"jobs" OR subject:"saved job" OR subject:"recommended" OR subject:"complete your application" OR subject:"job opportunity" OR subject:"hiring")';
-
-  var threads = GmailApp.search(q, 0, 15);
-  var batch = [];
-  var threadMap = {};
-  var threadSubmittedCount = {};
-
-  for (var t = 0; t < threads.length; t++) {
-    var thread = threads[t];
-    var threadId = thread.getId();
-    threadMap[threadId] = thread;
-    threadSubmittedCount[threadId] = 0;
-    var msgs = thread.getMessages();
-    for (var i = 0; i < msgs.length; i++) {
-      if (batch.length >= 40) break;
-      var m = msgs[i];
-      var html = m.getBody() || '';
-      batch.push({
-        messageId: m.getId(),
-        threadId: threadId,
-        from: m.getFrom(),
-        subject: m.getSubject(),
-        html: html,
-        text: html.length > 40000 ? '' : m.getPlainBody()
-      });
-      threadSubmittedCount[threadId] += 1;
-    }
-    if (batch.length >= 40) break;
-  }
-
-  if (batch.length === 0) {
-    Logger.log('JobAssistant Gmail sync: no new matching emails.');
-    return;
-  }
-
-  var res = UrlFetchApp.fetch(webhookUrl, {
-    method: 'post',
-    contentType: 'application/json',
-    muteHttpExceptions: true,
-    headers: { 'x-webhook-secret': webhookSecret },
-    payload: JSON.stringify({ emails: batch })
-  });
-
-  var code = res.getResponseCode();
-  var body = {};
-  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
-  if (code !== 200 || !body.ok || !Array.isArray(body.emailResults)) {
-    Logger.log('Batch failed HTTP ' + code + ': ' + res.getContentText());
-    return;
-  }
-
-  var okCountByThread = {};
-  var failedThread = {};
-  body.emailResults.forEach(function(item) {
-    if (!item || !item.threadId) return;
-    if (item.ok) {
-      okCountByThread[item.threadId] = (okCountByThread[item.threadId] || 0) + 1;
-    } else {
-      failedThread[item.threadId] = true;
-      Logger.log('Message failed (' + item.messageId + '): ' + (item.error || 'unknown error'));
-    }
-  });
-
-  Object.keys(threadMap).forEach(function(tid) {
-    if (!failedThread[tid] && okCountByThread[tid] === threadSubmittedCount[tid] && threadSubmittedCount[tid] > 0) {
-      threadMap[tid].addLabel(label);
-    }
-  });
-
-  Logger.log('JobAssistant Gmail batch complete: emails=' + body.emailsSucceeded + '/' + body.emailsProcessed + ', inserted=' + (body.inserted || 0) + ', geminiCalls=' + (body.geminiCallsUsed || 0));
-}`}</pre>
+                  <pre className="mt-1.5 p-2.5 rounded bg-[#111215] border border-[#1D1F24] font-mono text-[11px] text-zinc-300 overflow-x-auto">{GMAIL_BATCH_APPS_SCRIPT_TEMPLATE}</pre>
                 </div>
               </div>
             )}
