@@ -3072,7 +3072,13 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
         if (vidRevPlay && vidRevPlay.active && !vidRev.seeking && vidRev.readyState >= 2 && vidRev.videoWidth > 0) stage.classList.add("rev-on");
         kick();
       });
-      vidRev.addEventListener("error", function () { vidRevFailed = true; stage.classList.remove("rev-on"); }, true);
+      vidRev.addEventListener("error", function () {
+        vidRevFailed = true;
+        stage.classList.remove("rev-on");
+        var rp = vidRevPlay && vidRevPlay.active ? vidRevPlay : null;
+        if (rp && mode === "toHome") startFallbackHomeAnim(rp.targetT, rp.after);
+        else stopVidRev();
+      }, true);
     }
 
     function ease(x) { return 0.5 - 0.5 * Math.cos(Math.PI * x); } /* gentle in and out, so every moment of the video is seen */
@@ -3137,8 +3143,9 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       stage.style.setProperty("--fe", (g.S * AR < vw ? Math.round(G0.S * AR * 0.04) : 0) + "px");
       if (fill) fill.style.opacity = (1 - Math.min(1, g.q * 1.6)).toFixed(3);
     }
-    var vidPlay = null, vidRevPlay = null;
+    var vidPlay = null, vidRevPlay = null, vidPlayTimer = 0, vidRevTimer = 0;
     function stopVidPlay() {
+      if (vidPlayTimer) { clearTimeout(vidPlayTimer); vidPlayTimer = 0; }
       if (!vidPlay) return;
       vidPlay.active = false; vidPlay = null;
       if (vid) {
@@ -3147,6 +3154,7 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       }
     }
     function stopVidRev() {
+      if (vidRevTimer) { clearTimeout(vidRevTimer); vidRevTimer = 0; }
       if (vidRevPlay) { vidRevPlay.active = false; vidRevPlay = null; }
       stage.classList.remove("rev-on");
       if (vidRev) {
@@ -3298,9 +3306,17 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       vid.addEventListener("loadeddata", function () { if (!vidPriming) markVidReady(); kick(); });
       vid.addEventListener("canplay", function () { if (!vidPriming) markVidReady(); kick(); });
       vid.addEventListener("seeked", function () { if (!vidPriming) markVidReady(); kick(); });
-      vid.addEventListener("error", function () { vidFailed = true; stopVidPlay(); stage.classList.add("vid-failed"); stage.classList.remove("vid-ready"); }, true);
+      function handleVidError() {
+        var vpDone = vidPlay && vidPlay.active ? vidPlay.done : null;
+        vidFailed = true;
+        stage.classList.add("vid-failed");
+        stage.classList.remove("vid-ready");
+        if (vpDone && mode === "toWork") startFallbackWorkAnim(vpDone);
+        else stopVidPlay();
+      }
+      vid.addEventListener("error", handleVidError, true);
       var vidSources = vid.querySelectorAll("source"), lastVidSrc = vidSources[vidSources.length - 1];
-      if (lastVidSrc) lastVidSrc.addEventListener("error", function () { vidFailed = true; stopVidPlay(); stage.classList.add("vid-failed"); stage.classList.remove("vid-ready"); });
+      if (lastVidSrc) lastVidSrc.addEventListener("error", handleVidError);
       function scheduleWarm() {
         if (vidWarmed || vidFailed) return;
         if ("requestIdleCallback" in window) requestIdleCallback(warmVideo, { timeout: 600 });
@@ -3440,15 +3456,19 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       if (phone.matches) { window.scrollTo(0, 0); stage.style.transform = ""; }
       mode = "toWork"; setWork(true); setMenu(false);
       settleStage();
+      var finishedWork = false;
       function finishWork() {
+        if (finishedWork) return;
+        finishedWork = true;
+        if (vidPlayTimer) { clearTimeout(vidPlayTimer); vidPlayTimer = 0; }
+        stopVidPlay();
         mode = "work";
-        w3Init();
-        applyFilter();
+        try { w3Init(); applyFilter(); } catch (err) { if (window.console) console.error("Work carousel init error:", err); }
         warmRevVideo();
         pageEl.classList.add("open"); pageEl.setAttribute("aria-hidden", "false"); /* the zoom is finished: now the Work page opens, as a normal full-width page */
-        w3Measure(); w3Wake();
+        try { w3Measure(); w3Wake(); } catch (err) { if (window.console) console.error("Work carousel measure error:", err); }
       }
-      if (reduce || vidFailed || !vid || typeof vid.play !== "function") {
+      if (reduce || vidFailed || !vid || vid.error || typeof vid.play !== "function") {
         startFallbackWorkAnim(finishWork);
         return;
       }
@@ -3461,6 +3481,17 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       }
       vid.playbackRate = 2.5;
       vidPlay = { active: true, synced: synced, lastMove: performance.now(), done: finishWork };
+      if (vidPlayTimer) clearTimeout(vidPlayTimer);
+      function checkVidPlayStall() {
+        vidPlayTimer = 0;
+        if (mode !== "toWork" || !vidPlay || !vidPlay.active) return;
+        if (performance.now() - vidPlay.lastMove > 1200) {
+          startFallbackWorkAnim(finishWork);
+        } else {
+          vidPlayTimer = setTimeout(checkVidPlayStall, 600);
+        }
+      }
+      vidPlayTimer = setTimeout(checkVidPlayStall, 1200);
       if (vid.readyState >= 2 && vid.videoWidth > 0) { vidReady = true; stage.classList.add("vid-ready"); }
       try {
         var p = vid.play();
@@ -3509,6 +3540,17 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       }
       vidRev.playbackRate = 2.5;
       vidRevPlay = { active: true, synced: synced, targetT: targetT, after: after, lastMove: performance.now() };
+      if (vidRevTimer) clearTimeout(vidRevTimer);
+      function checkVidRevStall() {
+        vidRevTimer = 0;
+        if (mode !== "toHome" || !vidRevPlay || !vidRevPlay.active) return;
+        if (performance.now() - vidRevPlay.lastMove > 1200) {
+          startFallbackHomeAnim(vidRevPlay.targetT, vidRevPlay.after);
+        } else {
+          vidRevTimer = setTimeout(checkVidRevStall, 600);
+        }
+      }
+      vidRevTimer = setTimeout(checkVidRevStall, 1200);
       if (vidRev.readyState >= 2 && vidRev.videoWidth > 0 && !vidRev.seeking) stage.classList.add("rev-on");
       try {
         var pr = vidRev.play();
@@ -3661,7 +3703,18 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
     function w3Step(n) { w3Live("polite"); w3Go((w3.tw ? w3.tw.b : Math.round(w3.P)) + n); }
     function w3Sync() {
       var j = w3.slots[mod(Math.round(w3.P), w3.M)];
-      if (j !== w3.cur) { w3.cur = j; w3Now(true); }
+      if (j !== w3.cur) { w3.cur = j; w3Now(); }
+    }
+    function w3Now() {
+      if (w3.cur < 0 || !w3.active.length) return;
+      var p = W3[w3.active[w3.cur]];
+      if (!p) return;
+      if (w3N) w3N.textContent = pad2(w3.cur + 1);
+      if (w3T) w3T.textContent = pad2(w3.N);
+      if (w3Name) w3Name.textContent = p.t;
+      if (w3Cat) w3Cat.textContent = p.c;
+      if (w3Desc) w3Desc.textContent = p.d;
+      w3Btn(p);
     }
     function w3Btn(p) {
       /* Internal project pages open on this site. */
