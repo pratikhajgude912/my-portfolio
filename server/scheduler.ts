@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull, notInArray, sql } from 'drizzle-orm';
 import { isGeminiConfigured } from './ai.ts';
+import { sanitizePoolError } from '../src/db/index.ts';
 import {
   db,
   DEFAULT_SCHEDULER_INTERVAL_MINUTES,
@@ -92,6 +93,12 @@ const defaultDeps: SchedulerCycleDeps = {
   acquireAdvisoryLock: async () => {
     const lockClient = await pool.connect();
     let lockAcquired = false;
+    let shouldDestroy = false;
+    const onClientError = (clientErr: unknown) => {
+      shouldDestroy = true;
+      console.warn('[db] Advisory lock client error; client will be discarded:', sanitizePoolError(clientErr));
+    };
+    lockClient.on('error', onClientError);
     try {
       const lockRes = await lockClient.query<{ acquired: boolean }>(
         'SELECT pg_try_advisory_lock($1) AS acquired',
@@ -101,14 +108,23 @@ const defaultDeps: SchedulerCycleDeps = {
       return {
         acquired: lockAcquired,
         release: async () => {
-          if (lockAcquired) {
-            await lockClient.query('SELECT pg_advisory_unlock($1)', [ADVISORY_LOCK_ID]).catch(() => {});
+          try {
+            if (lockAcquired && !shouldDestroy) {
+              await lockClient.query('SELECT pg_advisory_unlock($1)', [ADVISORY_LOCK_ID]).catch((unlockErr) => {
+                shouldDestroy = true;
+                console.warn('[db] Advisory unlock failed; discarding client:', sanitizePoolError(unlockErr));
+              });
+            }
+          } finally {
+            lockClient.removeListener('error', onClientError);
+            lockClient.release(shouldDestroy ? true : undefined);
           }
-          lockClient.release();
         },
       };
     } catch (err) {
-      lockClient.release();
+      shouldDestroy = true;
+      lockClient.removeListener('error', onClientError);
+      lockClient.release(true);
       throw err;
     }
   },

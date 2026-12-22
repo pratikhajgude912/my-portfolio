@@ -154,6 +154,7 @@
       tarribajproj: { type: 'project_view', key: 'case-study:tarribaj', label: 'Tarri Baj Branding' },
       aakarproj: { type: 'project_view', key: 'case-study:aakar', label: 'Aakar Logo & Brand Identity' },
       freshproj: { type: 'project_view', key: 'case-study:fresh', label: 'Fresh Farm UI/UX' },
+      persistentproj: { type: 'project_view', key: 'case-study:persistent', label: 'Persistent Systems – Annual Report 2026' },
       resume: { type: 'resume_open', key: 'resume', label: 'Resume Modal' },
       hire: { type: 'page_view', key: 'hire', label: 'Hire Me Form' },
     };

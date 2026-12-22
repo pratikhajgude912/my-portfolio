@@ -42,7 +42,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" href="heritage.otf" as="font" type="font/otf" crossorigin>
 <link rel="preload" href="bg-poster.jpg" as="image" fetchpriority="high">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Poppins:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600;1,700&display=swap">
 <script src="/prarts-analytics.js" defer></script>
 <style>
   @font-face { font-family: "Heritage"; src: url(heritage.otf) format("opentype"); font-weight: 400; font-style: normal; font-display: swap; }
@@ -577,183 +577,332 @@
   .rs-note:empty { display: none; }
   .rs-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 18px; }
 
-  /* Creative designer landscape introduction board (#F2F0F0 warm light-grey, #292A32 charcoal, 3-zone grid + bottom contact bar) */
+  /* Minimal graph-grid editorial resume matching reference layout + PRARTS website palette (#1F0B07 espresso, #E24A1A orange, #FFB000 amber, #FFD985 soft amber) */
   .rs-sheet {
-    --rs-bg: #F2F0F0;
-    --rs-ink: #1F2028;
-    --rs-body: #2E303A;
-    --rs-muted: #4A4C57;
-    --rs-rule: rgba(31, 32, 40, 0.16);
-    --rs-head: "Poppins", var(--font);
-    --rs-font: "Poppins", var(--font);
-    width: 1100px; max-width: 100%; min-height: 778px; margin: 0 auto; padding: 28px 30px 20px;
-    background: var(--rs-bg); color: var(--rs-ink); font: 400 12px/1.55 var(--rs-font); overflow-x: clip;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    --rg-paper: #FFFFFF;
+    --rg-grid: rgba(24, 11, 7, 0.04);
+    --rg-card-a: #1F0B07;
+    --rg-card-b: #140705;
+    --rg-card-c: #0D0504;
+    --rg-pill: #FFD985;
+    --rg-amber: #FFB000;
+    --rg-orange: #E24A1A;
+    --rg-ink: #160704;
+    --rg-body: #4A3831;
+    --rg-font: "Poppins", var(--font);
+    position: relative;
+    width: 794px; max-width: 100%; margin: 0 auto; padding: 0;
+    background: transparent; color: var(--rg-ink);
+    font: 400 12px/1.45 var(--rg-font);
+    display: flex; flex-direction: column; gap: 22px;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .rs-sheet[hidden], .rs-ats[hidden] { display: none !important; }
   :where(.rs-sheet) :is(p, h2, h3, h4, ul, li, figure) { margin: 0; padding: 0; }
-  .rs-sheet a { color: var(--rs-ink); text-decoration: none; border-bottom: 1px solid rgba(31, 32, 40, 0.3); transition: border-color 0.15s; }
-  .rs-sheet a:hover { border-bottom-color: var(--rs-ink); }
-  .rs-sheet a:focus-visible { outline: 2px solid var(--rs-ink); outline-offset: 2px; border-radius: 2px; }
+  .rs-sheet a { color: inherit; text-decoration: none; }
+  .rs-sheet a:focus-visible { outline: 2px solid var(--rg-orange); outline-offset: 2px; }
 
-  .rs-board {
-    flex: 1; min-height: 0;
-    display: grid; grid-template-columns: 32fr 38fr 30fr; gap: 24px; align-items: stretch;
-  }
-
-  /* Left Zone (32%): Rounded vertical portrait with light grey border and right leg extending outside the border */
-  .rs-photo {
-    position: relative; min-height: 540px; align-self: stretch; padding-right: 38px; overflow: visible;
-  }
-  .rs-photo-card {
-    position: relative; width: 100%; height: 100%; overflow: visible;
-  }
-  .rs-photo-clip {
-    position: absolute; inset: 0; border-radius: 18px; overflow: hidden; background: #FFFFFF; z-index: 1;
-  }
-  .rs-photo-border {
-    position: absolute; inset: 0; border-radius: 18px; border: 2px solid #D0CECE;
-    box-shadow: 0 10px 26px rgba(41, 42, 50, 0.06); pointer-events: none; z-index: 2;
-  }
-  .rs-photo-pop {
-    position: absolute; inset: 0; overflow: visible; pointer-events: none; z-index: 3;
-  }
-  .rs-photo-img {
-    position: absolute; left: -10.5%; top: 50%; transform: translateY(-55.5%);
-    width: 158%; height: auto; max-width: none; display: block;
-  }
-  .rs-photo-leg {
-    clip-path: url(#rs-leg-clip);
+  /* Two balanced A4 minimal graph-grid sheets (794 × 1123px on screen, 210mm × 297mm in print) */
+  .rg-page {
+    position: relative; width: 100%; min-height: 1123px; padding: 30px 30px 26px;
+    background-color: var(--rg-paper);
+    background-image:
+      linear-gradient(to right, var(--rg-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--rg-grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: var(--rg-ink); overflow: hidden;
+    display: flex; flex-direction: column; gap: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+    border-radius: 6px;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
 
-  /* Center Zone (38%): Bold Hello!, professional introduction, & Education */
-  .rs-col-mid {
-    display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-width: 0;
+  /* ---- PAGE 1 HERO: Minimal Framed Portrait (left) + Hello I'm / Name / Role Pill / Bio (right) ---- */
+  .rg-hero {
+    display: grid; grid-template-columns: 238px minmax(0, 1fr); gap: 30px; align-items: center;
+    padding-top: 8px; position: relative; z-index: 2;
   }
-  .rs-hello {
-    font-family: var(--rs-head); font-weight: 800; font-size: 48px; line-height: 0.96; letter-spacing: -0.03em; color: var(--rs-ink);
+  .rg-portrait-wrap {
+    position: relative; width: 238px; height: 236px; display: flex; align-items: flex-end; justify-content: center;
+    isolation: isolate;
   }
-  .rs-byline {
-    margin-top: 8px; display: flex; flex-direction: column; gap: 2px; line-height: 1.35; color: var(--rs-ink);
+  .rg-portrait-back {
+    position: absolute; inset: 10px 0 0 0; border-radius: 22px; overflow: hidden;
+    background: linear-gradient(160deg, #F8F3ED 0%, #EFE5D9 100%);
+    border: 1px solid rgba(24, 11, 7, 0.09);
   }
-  .rs-name { font-weight: 700; font-size: 16px; color: var(--rs-ink); letter-spacing: -0.01em; }
-  .rs-role { font-weight: 600; font-size: 13.5px; color: var(--rs-body); }
-  .rs-tenure { font-weight: 500; font-size: 12.2px; color: var(--rs-muted); }
-  .rs-bio {
-    margin-top: 10px; font-size: 12.3px; line-height: 1.56; color: var(--rs-body);
+  .rg-portrait-wm {
+    position: absolute; left: -10px; right: -10px; top: 44%; transform: translateY(-50%) rotate(-10deg);
+    font: 900 52px/0.9 var(--rg-font); letter-spacing: 0.04em; text-transform: uppercase;
+    color: rgba(226, 74, 26, 0.085); text-align: center; white-space: nowrap; pointer-events: none;
+    user-select: none;
   }
-  .rs-bio + .rs-bio { margin-top: 8px; }
-  .rs-disciplines {
-    margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--rs-rule);
-    font-size: 11.2px; line-height: 1.52; color: var(--rs-body); font-weight: 500;
+  .rg-portrait-corner {
+    position: absolute; right: 12px; top: 10px; font: 700 8.5px/1 var(--rg-font); letter-spacing: 0.16em;
+    text-transform: uppercase; color: rgba(226, 74, 26, 0.72);
   }
-  .rs-disciplines strong { color: var(--rs-ink); font-weight: 700; }
-  .rs-disciplines.rs-ai-skills { margin-top: 10px; padding-top: 9px; }
-  .rs-ai-skills-h {
-    margin-bottom: 6px; font-size: 10.2px; font-weight: 800; letter-spacing: 0.06em;
-    text-transform: uppercase; color: var(--rs-ink);
+  .rg-portrait-clip {
+    position: relative; z-index: 2; width: calc(100% - 4px); height: 248px; border-radius: 0 0 21px 21px;
+    overflow: hidden; display: flex; align-items: flex-end; justify-content: center;
+    mix-blend-mode: multiply; margin-bottom: 1px;
   }
-  .rs-ai-list {
-    list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4.5px 14px;
-    font-size: 10.2px; line-height: 1.36; color: var(--rs-body); font-weight: 500;
-  }
-  .rs-ai-list li {
-    position: relative; padding-left: 9px; min-width: 0;
-  }
-  .rs-ai-list li::before {
-    content: ""; position: absolute; left: 0; top: 0.56em; width: 4px; height: 4px;
-    border-radius: 50%; background: var(--rs-ink); opacity: 0.72;
-  }
-  .rs-ai-list li:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+  .rg-portrait-img {
+    width: 100%; height: 100%; object-fit: cover; object-position: 39% 16%;
+    filter: contrast(1.06) brightness(1.03);
+    transform: scale(1.16); transform-origin: 39% 18%;
   }
 
-  .rs-sec-h {
-    font-family: var(--rs-head); font-weight: 800; font-size: 12.2px; line-height: 1.2;
-    letter-spacing: 0.08em; text-transform: uppercase; color: var(--rs-ink);
-    margin-bottom: 9px; padding-bottom: 5px; border-bottom: 1.5px solid var(--rs-ink);
+  .rg-intro {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 2px;
+  }
+  .rg-hello {
+    display: inline-block; padding: 4px 13px; border-radius: 8px;
+    background: var(--rg-pill); color: var(--rg-ink);
+    font: 700 12.5px/1.15 var(--rg-font); letter-spacing: -0.01em;
+    transform: rotate(-1.2deg);
+  }
+  .rg-name {
+    font: 800 46px/1.02 var(--rg-font); letter-spacing: -0.035em; color: var(--rg-ink);
+    margin: 2px 0 1px;
+  }
+  .rg-role-row {
+    position: relative; display: inline-flex; align-items: center; margin: 2px 0 10px;
+  }
+  .rg-role-pill {
+    display: inline-block; padding: 6px 17px; border-radius: 10px;
+    background: var(--rg-orange);
+    color: #FFFFFF; font: 700 17px/1.1 var(--rg-font); letter-spacing: -0.01em;
+    transform: rotate(-1.2deg);
+  }
+  .rg-cursor {
+    width: 22px; height: 22px; margin-left: -5px; margin-top: 20px; flex: none;
+  }
+  .rg-bio {
+    font: 400 11.4px/1.54 var(--rg-font); color: var(--rg-body); max-width: 460px;
+  }
+  .rg-bio strong { font-weight: 600; color: var(--rg-ink); }
+
+  /* Clear, recognizable clickable link pills (Page 1 hero & Page 2 header) */
+  .rg-hero-links {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 8px;
+  }
+  .rg-link-chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px 0 4px;
+    border-radius: 999px; background: #FFFFFF; border: 1px solid rgba(24, 11, 7, 0.16);
+    font: 600 9.6px/1 var(--rg-font); color: var(--rg-ink); white-space: nowrap;
+    transition: border-color 0.18s, background 0.18s, transform 0.18s;
+  }
+  .rg-link-chip:hover {
+    border-color: var(--rg-orange); background: #FFF8F4; transform: translateY(-1px);
+  }
+  .rg-link-ico {
+    width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
+    flex: none; font: 800 8px/1 var(--rg-font); letter-spacing: -0.02em; color: #FFFFFF;
+  }
+  .rg-link-ico svg { width: 10px; height: 10px; display: block; }
+  .rg-link-ico.be { background: #1769FF; font-size: 7.4px; }
+  .rg-link-ico.li { background: #0A66C2; font-size: 8.2px; }
+  .rg-link-ico.web { background: var(--rg-orange); }
+  .rg-link-ico.mail { background: #EA4335; }
+  .rg-link-txt {
+    text-decoration: underline; text-decoration-color: rgba(24, 11, 7, 0.34);
+    text-underline-offset: 2.5px; text-decoration-thickness: 1px;
+  }
+  .rg-link-chip:hover .rg-link-txt {
+    color: var(--rg-orange); text-decoration-color: var(--rg-orange);
+  }
+  .rg-link-ext {
+    display: inline-flex; align-items: center; color: var(--rg-orange); margin-left: -1px;
+  }
+  .rg-link-ext svg { width: 9px; height: 9px; display: block; }
+
+  /* ---- PAGE 2 COMPACT HEADER ---- */
+  .rg-p2-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding-bottom: 11px; border-bottom: 1px solid rgba(24, 11, 7, 0.1);
+  }
+  .rg-p2-brand { display: flex; align-items: center; gap: 11px; white-space: nowrap; }
+  .rg-p2-avatar {
+    width: 40px; height: 40px; border-radius: 11px; overflow: hidden; flex: none;
+    background: linear-gradient(155deg, #F8F3ED 0%, #EFE5D9 100%);
+    border: 1px solid rgba(24, 11, 7, 0.12);
+  }
+  .rg-p2-avatar img {
+    width: 100%; height: 100%; object-fit: cover; object-position: 39% 18%;
+    mix-blend-mode: multiply; transform: scale(1.65); transform-origin: 39% 19%;
+  }
+  .rg-p2-title-col { display: flex; flex-direction: column; gap: 2px; }
+  .rg-p2-name { font: 800 18px/1 var(--rg-font); letter-spacing: -0.025em; color: var(--rg-ink); }
+  .rg-p2-role { font: 600 9.5px/1 var(--rg-font); color: var(--rg-orange); letter-spacing: 0.05em; text-transform: uppercase; }
+  .rg-p2-links { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .rg-p2-links .rg-link-chip { height: 25px; font-size: 9px; padding: 0 8.5px 0 4px; gap: 5px; }
+  .rg-p2-links .rg-link-ico { width: 17px; height: 17px; }
+
+  /* ---- MAIN ROUNDED ESPRESSO-OBSIDIAN CARD (Matches Website Dark Surfaces) ---- */
+  .rg-shell {
+    position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0;
+  }
+  .rg-blue-card {
+    position: relative; flex: 1; min-height: 0;
+    border-radius: 26px; padding: 26px 26px 34px;
+    background:
+      radial-gradient(ellipse 85% 48% at 100% 0%, rgba(226, 74, 26, 0.18), rgba(0, 0, 0, 0) 62%),
+      linear-gradient(162deg, var(--rg-card-a) 0%, var(--rg-card-b) 56%, var(--rg-card-c) 100%);
+    color: #FAF6F2;
+    display: grid; grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr); gap: 26px; align-content: start;
+  }
+  .rg-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .rg-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .rg-sec-pill {
+    align-self: flex-start; display: inline-flex; align-items: center;
+    padding: 4px 13px; border-radius: 7px;
+    background: var(--rg-pill); color: var(--rg-ink);
+    font: 700 11.4px/1.15 var(--rg-font); letter-spacing: -0.01em;
   }
 
-  .rs-edu-grid {
-    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 9px 16px;
-    list-style: none;
+  /* Experience items with crisp orange asterisk markers & hairline separators */
+  .rg-exp-list { display: flex; flex-direction: column; gap: 14px; }
+  .rg-exp-item {
+    display: flex; flex-direction: column; gap: 3px;
+    padding-bottom: 12px; border-bottom: 1px solid rgba(255, 217, 133, 0.12);
   }
-  .rs-edu-item { min-width: 0; }
-  .rs-edu-yr {
-    display: block; font-size: 10.3px; font-weight: 700; color: var(--rs-muted);
-    font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+  .rg-exp-item:last-child { padding-bottom: 0; border-bottom: 0; }
+  .rg-exp-head {
+    display: flex; align-items: flex-start; gap: 7px;
+    font: 600 11.2px/1.3 var(--rg-font); color: #FFFFFF;
   }
-  .rs-edu-deg {
-    margin-top: 1px; font-size: 11.7px; font-weight: 600; line-height: 1.3; color: var(--rs-ink);
+  .rg-ast {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 11px; height: 11px; color: var(--rg-orange); margin-top: 2px;
   }
-  .rs-edu-org {
-    margin-top: 1px; font-size: 10.7px; line-height: 1.34; color: var(--rs-muted);
+  .rg-ast svg { width: 10px; height: 10px; display: block; }
+  .rg-exp-co {
+    padding-left: 18px; font: 500 9.6px/1.26 var(--rg-font); color: var(--rg-pill);
+    margin-bottom: 2px; opacity: 0.92;
   }
-
-  /* Right Zone (30%): Software Skills icon tiles & Concise Experience */
-  .rs-col-right {
-    display: flex; flex-direction: column; gap: 15px; min-width: 0;
+  .rg-exp-bullets {
+    list-style: none; display: flex; flex-direction: column; gap: 4px; padding-left: 18px;
   }
-  .rs-skill-grid {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 6px;
+  .rg-exp-bullets li {
+    position: relative; padding-left: 10px;
+    font: 400 9.7px/1.42 var(--rg-font); color: rgba(250, 245, 239, 0.84);
   }
-  .rs-tile {
-    display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
-  }
-  .rs-ico {
-    width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
-    font-family: var(--rs-head); font-weight: 700; font-size: 14.5px; letter-spacing: -0.03em; line-height: 1;
-    box-shadow: 0 4px 10px rgba(41, 42, 50, 0.14); user-select: none;
-  }
-  .rs-ico svg { width: 21px; height: 21px; display: block; }
-  .rs-ico-ps { background: #001E36; color: #31A8FF; }
-  .rs-ico-ai { background: #330000; color: #FF9A00; }
-  .rs-ico-id { background: #49021F; color: #FF3366; }
-  .rs-ico-pr { background: #00005B; color: #9999FF; }
-  .rs-ico-xd { background: #470137; color: #FF61F6; }
-  .rs-ico-fig { background: #1E1F26; color: #FFFFFF; }
-  .rs-ico-ppt { background: #B7472A; color: #FFFFFF; }
-  .rs-ico-doc { background: #185ABD; color: #FFFFFF; }
-  .rs-tile-lbl {
-    font-size: 10px; font-weight: 600; line-height: 1.15; color: var(--rs-body);
-    white-space: nowrap;
+  .rg-exp-bullets li::before {
+    content: "\2022"; position: absolute; left: 0; top: 0; color: var(--rg-amber); font-weight: 700;
   }
 
-  .rs-exp-list {
-    display: flex; flex-direction: column; gap: 8px;
+  /* Right column: Academics, Minimal Softwares, Key Skills, AI Skills, Other Info, QR */
+  .rg-acad-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .rg-acad-item { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
+  .rg-acad-txt { min-width: 0; }
+  .rg-acad-deg { font: 600 9.6px/1.28 var(--rg-font); color: #FAF6F2; }
+  .rg-acad-org { font: 400 8.5px/1.26 var(--rg-font); color: rgba(255, 217, 133, 0.76); }
+
+  .rg-soft-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 10px;
   }
-  .rs-exp-item {
-    padding-bottom: 7.5px; border-bottom: 1px solid rgba(31, 32, 40, 0.13);
+  .rg-app {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
   }
-  .rs-exp-item:last-child { padding-bottom: 0; border-bottom: 0; }
-  .rs-exp-date {
-    font-size: 10.2px; font-weight: 700; letter-spacing: 0.03em; color: var(--rs-muted);
-    font-variant-numeric: tabular-nums;
+  .rg-app-ico {
+    width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+    font: 800 13.5px/1 var(--rg-font); letter-spacing: -0.03em;
+    border: 1.5px solid transparent;
   }
-  .rs-exp-head {
-    margin-top: 1px; font-size: 11.4px; font-weight: 700; line-height: 1.28; color: var(--rs-ink);
+  .rg-app-ico svg { width: 20px; height: 20px; display: block; }
+  .rg-app-lbl { font: 500 7.1px/1.1 var(--rg-font); color: rgba(250, 245, 239, 0.84); letter-spacing: 0.02em; white-space: nowrap; }
+  /* Authentic brand colors for every tool tile */
+  .rg-app-ps { background: #001E36; color: #31A8FF; border-color: #31A8FF; }
+  .rg-app-ai { background: #330000; color: #FF9A00; border-color: #FF9A00; }
+  .rg-app-id { background: #49021F; color: #FF3366; border-color: #FF3366; }
+  .rg-app-pr { background: #00005B; color: #9999FF; border-color: #9999FF; }
+  .rg-app-fg { background: #1E1E1E; border-color: rgba(255, 255, 255, 0.24); }
+  .rg-app-xd { background: #470137; color: #FF61F6; border-color: #FF61F6; }
+  .rg-app-pp { background: #D24726; color: #FFFFFF; border-color: #F28B6B; }
+  .rg-app-wd { background: #185ABD; color: #FFFFFF; border-color: #6EA8FE; }
+  .rg-app-xl { background: #107C41; color: #FFFFFF; border-color: #4CC38A; }
+
+  .rg-skill-list { list-style: none; display: flex; flex-direction: column; gap: 5.5px; }
+  .rg-skill-list li {
+    display: flex; align-items: flex-start; gap: 7px;
+    font: 500 9.6px/1.3 var(--rg-font); color: rgba(250, 245, 239, 0.92);
   }
-  .rs-exp-role { font-weight: 500; color: var(--rs-body); }
-  .rs-exp-desc {
-    margin-top: 2.5px; font-size: 10.4px; line-height: 1.42; color: var(--rs-body);
+  .rg-skill-list .rg-ast { width: 10px; height: 10px; margin-top: 1.5px; }
+  .rg-skill-list .rg-ast svg { width: 9.5px; height: 9.5px; }
+
+  .rg-other-label { font: 600 9.2px/1.2 var(--rg-font); color: var(--rg-pill); margin-bottom: 2px; }
+  .rg-other-val { font: 400 9.6px/1.35 var(--rg-font); color: rgba(250, 245, 239, 0.9); }
+
+  /* Minimal QR Card inside Page 2 right column */
+  .rg-qr-card {
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;
+    padding: 18px 14px; border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 217, 133, 0.22);
+    margin-top: 4px;
+    transition: border-color 0.18s, background 0.18s;
+  }
+  .rg-qr-card:hover {
+    border-color: var(--rg-amber); background: rgba(255, 255, 255, 0.07);
+  }
+  .rg-qr-box {
+    width: 110px; height: 110px; padding: 7px; border-radius: 10px;
+    background: #FFFFFF;
+  }
+  .rg-qr-box svg { width: 100%; height: 100%; display: block; }
+  .rg-qr-lead { font: 400 9.6px/1.4 var(--rg-font); color: rgba(250, 245, 239, 0.88); }
+  .rg-qr-url {
+    display: inline-flex; align-items: center; gap: 3px;
+    font: 600 8.2px/1.2 var(--rg-font); color: var(--rg-pill); letter-spacing: 0.05em; text-transform: uppercase;
+    text-decoration: underline; text-decoration-color: rgba(255, 217, 133, 0.55); text-underline-offset: 2.5px;
+  }
+  .rg-qr-url svg { width: 8.5px; height: 8.5px; display: block; }
+
+  /* ---- BOTTOM CARVED "CONTACT ME" NOTCH BAR ---- */
+  .rg-foot {
+    position: relative; z-index: 3; margin-top: -1px;
+    display: flex; align-items: center; gap: 18px; min-height: 54px;
+  }
+  .rg-contact-tab {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 186px; height: 52px; padding: 0 26px 0 20px; margin-top: -20px;
+    background: var(--rg-pill); color: var(--rg-ink);
+    border-radius: 0 20px 0 20px;
+    font: 700 16.5px/1 var(--rg-font); letter-spacing: -0.02em;
+    flex: none;
+  }
+  .rg-mail-badge {
+    position: absolute; top: -13px; right: -7px; width: 29px; height: 29px;
+    border-radius: 9px; background: #FFFFFF; border: 1.5px solid var(--rg-orange);
+    display: grid; place-items: center; transform: rotate(8deg);
+  }
+  .rg-mail-badge svg { width: 15px; height: 15px; color: var(--rg-orange); }
+  .rg-foot-info {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding-top: 2px;
+    font: 500 10.2px/1.3 var(--rg-font); color: var(--rg-ink); flex: 1;
+  }
+  .rg-foot-item {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .rg-foot-item .rg-foot-txt {
+    text-decoration: underline; text-decoration-color: rgba(24, 11, 7, 0.28);
+    text-underline-offset: 2px; text-decoration-thickness: 1px;
+  }
+  .rg-foot-item:hover .rg-foot-txt {
+    color: var(--rg-orange); text-decoration-color: var(--rg-orange);
+  }
+  .rg-foot-ico {
+    width: 19px; height: 19px; border-radius: 5px; display: inline-grid; place-items: center;
+    background: var(--rg-orange); color: #FFFFFF; flex: none;
+  }
+  .rg-foot-ico svg { width: 10.5px; height: 10.5px; }
+  .rg-pg-badge {
+    margin-left: auto; font: 600 8.2px/1 var(--rg-font); letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--rg-body); white-space: nowrap; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid rgba(24, 11, 7, 0.14); background: #FAF7F4;
   }
 
-  /* Bottom Zone: Single horizontal contact row */
-  .rs-contact {
-    flex: none; padding-top: 11px; border-top: 1.5px solid var(--rs-ink);
-    display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px;
-    font-size: 10.1px; font-weight: 500; color: var(--rs-ink); white-space: nowrap;
-  }
-  .rs-citem {
-    display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap;
-  }
-  .rs-citem svg {
-    width: 13px; height: 13px; flex: none; color: var(--rs-ink); opacity: 0.9;
-  }
-  @media (max-width: 1060px) and (min-width: 881px) {
-    .rs-contact { flex-wrap: wrap; row-gap: 6px; justify-content: flex-start; gap: 6px 18px; white-space: normal; }
-  }
+
 
   /* ATS plain-text preview panel */
   .rs-ats {
@@ -1032,6 +1181,150 @@
   }
   @media (max-width: 599px) { .ff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ff-slide .pj-open { border-radius: 20px; } .ff-slide .pj-open img { border-radius: 15px; } .ff-sec { margin-top: 48px; } }
   @media (prefers-reduced-motion: reduce) { #freshproj.open .pj-slide { animation: none; } }
+  /* Persistent Systems – Annual Report 2026: gallery-white authentic PDF editorial showcase */
+  #persistentproj .p-panel.ar-panel { background: #ffffff; color: #171513; border-radius: 26px; padding: clamp(22px, 3.4vw, 46px); border: 1px solid rgba(23, 21, 19, 0.08); box-shadow: 0 36px 90px rgba(0, 0, 0, 0.44); }
+  #persistentproj .pj-lid { background: rgba(13, 6, 4, 0.96); }
+  #persistentproj .pj-lid-row { margin: 0 0 max(20px, calc(26 * var(--s))); }
+  #persistentproj .pj-back { color: #171513; border-color: rgba(23, 21, 19, 0.2); background: #ffffff; }
+  #persistentproj .pj-back:hover { background: #171513; color: #ffffff; border-color: #171513; }
+  #persistentproj .pj-step button { color: #171513; border-color: rgba(23, 21, 19, 0.18); background: #ffffff; }
+  #persistentproj .pj-step button:hover { background: #171513; color: #ffffff; border-color: #171513; }
+  #persistentproj .pj-back:focus-visible, #persistentproj .pj-step button:focus-visible, .bk-btn:focus-visible, .bk-ext:focus-visible, .ar-thumb:focus-visible, .ar-edge-btn:focus-visible { outline: 2px solid #E24A1A; outline-offset: 2px; }
+  .ar-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: max(20px, calc(44 * var(--s))); align-items: end; padding-bottom: max(20px, calc(26 * var(--s))); border-bottom: 1px solid rgba(23, 21, 19, 0.1); }
+  .ar-kicker { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: #C23C12; }
+  .ar-title { margin: 0; font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: clamp(1.9rem, 3.6vw, 3.1rem); line-height: 1.04; letter-spacing: -0.02em; color: #171513; }
+  .ar-meta { margin: 12px 0 0; font-size: 13px; color: #5C5650; }
+  .ar-meta b { font-weight: 600; color: #171513; }
+  .ar-lede { margin: 0; font-size: clamp(0.92rem, 1.06vw, 1.02rem); line-height: 1.58; color: #3D3833; }
+  .ar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 16px; }
+  .bk-ext { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: #171513; color: #ffffff; font: 500 13.5px/1 var(--font); text-decoration: none; white-space: nowrap; transition: background 0.2s, transform 0.2s; }
+  .bk-ext:hover { background: #C23C12; transform: translateY(-1px); }
+  .bk-ext svg { width: 15px; height: 15px; flex: none; }
+  .bk-ext-sub { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; font: 500 13px/1 var(--font); color: #3D3833; text-decoration: none; border-bottom: 1px solid rgba(23, 21, 19, 0.28); white-space: nowrap; transition: color 0.2s, border-color 0.2s; }
+  .bk-ext-sub:hover { color: #C23C12; border-color: #C23C12; }
+  .bk-ext-sub svg { width: 13px; height: 13px; }
+  /* Editorial book viewer shell */
+  .bk-shell { margin-top: max(24px, calc(34 * var(--s))); scroll-margin-top: 98px; border: 1px solid rgba(23, 21, 19, 0.1); border-radius: 18px; background: linear-gradient(180deg, #F8F7F4 0%, #EFECE6 100%); overflow: hidden; display: flex; flex-direction: column; }
+  .bk-shell.bk-fs { position: fixed; inset: 0; z-index: 1200; margin: 0; border: 0; border-radius: 0; background: #F4F2ED; }
+  .bk-shell:fullscreen { background: #F4F2ED; border: 0; border-radius: 0; width: 100%; height: 100%; }
+  .bk-shell.bk-fs .bk-hint-bar, .bk-shell:fullscreen .bk-hint-bar { display: none; }
+  .bk-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; background: rgba(255, 255, 255, 0.94); border-bottom: 1px solid rgba(23, 21, 19, 0.08); flex-wrap: nowrap; }
+  .bk-stat { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 0; }
+  .bk-count { margin: 0; font-size: 13px; font-weight: 600; color: #171513; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bk-count span { font-weight: 400; color: #6E6760; }
+  .bk-ctl { display: flex; align-items: center; gap: 7px; flex: none; }
+  .bk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 38px; height: 38px; padding: 0 11px; border-radius: 10px; border: 1px solid rgba(23, 21, 19, 0.14); background: #ffffff; color: #171513; font: 500 13px/1 var(--font); cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; transition: background 0.18s, border-color 0.18s, color 0.18s; }
+  .bk-btn:hover:not(:disabled) { background: #171513; border-color: #171513; color: #ffffff; }
+  .bk-btn:disabled { opacity: 0.34; cursor: not-allowed; }
+  .bk-btn svg { width: 15px; height: 15px; flex: none; }
+  .bk-zoom-lbl { min-width: 56px; padding: 0 8px; }
+  .bk-sep { width: 1px; height: 22px; background: rgba(23, 21, 19, 0.12); margin: 0 2px; }
+  .ar-pos-badge { font-size: 12.5px; font-weight: 500; color: #5C5650; font-variant-numeric: tabular-nums; min-width: 48px; text-align: center; white-space: nowrap; }
+  /* Stage with scrollable zoomed viewport */
+  .ar-stage-wrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .bk-stage { position: relative; flex: 1; overflow: auto; display: flex; padding: clamp(26px, 3.8vw, 48px) clamp(18px, 4.5vw, 68px); min-height: clamp(390px, 50vw, 630px); background: radial-gradient(ellipse 80% 70% at 50% 42%, #FCFBFA 0%, #F1EFE9 72%, #E8E4DC 100%); touch-action: pan-x pan-y; scrollbar-width: thin; scrollbar-color: rgba(23, 21, 19, 0.24) transparent; }
+  .bk-shell.bk-fs .bk-stage, .bk-shell:fullscreen .bk-stage { min-height: 0; padding: 18px clamp(20px, 4vw, 64px); }
+  .ar-canvas { margin: auto; display: flex; align-items: center; justify-content: center; flex: none; }
+  /* Side edge navigation buttons */
+  .ar-edge-btn { position: absolute; top: 50%; transform: translateY(-50%); z-index: 6; width: 42px; height: 42px; border-radius: 999px; border: 1px solid rgba(23, 21, 19, 0.14); background: rgba(255, 255, 255, 0.9); color: #171513; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 24px rgba(23, 21, 19, 0.12); backdrop-filter: blur(6px); transition: background 0.18s, color 0.18s, border-color 0.18s, opacity 0.18s, transform 0.18s; }
+  .ar-edge-btn:hover:not(:disabled) { background: #171513; color: #ffffff; border-color: #171513; transform: translateY(-50%) scale(1.04); }
+  .ar-edge-btn:disabled { opacity: 0.22; cursor: not-allowed; }
+  .ar-edge-btn.is-prev { left: 14px; }
+  .ar-edge-btn.is-next { right: 14px; }
+  .ar-edge-btn svg { width: 18px; height: 18px; }
+  /* Realistic book mockups (cover, standalone page 2, and open two-page spreads) */
+  .ar-frame { position: relative; transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); will-change: opacity, transform; }
+  .ar-frame.is-swapping { opacity: 0; transform: translateY(6px) scale(0.985); }
+  .ar-frame img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+  /* 1) Hardcover Front Cover (PDF p. 1) */
+  .ar-frame--cover { width: calc(min(430px, 78vw) * var(--ar-z, 1)); aspect-ratio: 1530 / 1980; }
+  .bk-shell.bk-fs .ar-frame--cover, .bk-shell:fullscreen .ar-frame--cover { width: calc(min(500px, calc((100vh - 285px) * 0.7727)) * var(--ar-z, 1)); }
+  .ar-mock-cover { position: relative; width: 100%; height: 100%; border-radius: 2px 5px 5px 2px; background: #ffffff; box-shadow: 0 2px 6px rgba(23, 21, 19, 0.08), 10px 18px 36px rgba(23, 21, 19, 0.16), 24px 36px 70px rgba(23, 21, 19, 0.14); border: 1px solid rgba(23, 21, 19, 0.08); }
+  /* Right-side layered paper-block thickness + dark rear cover lip */
+  .ar-mock-cover::before { content: ""; position: absolute; top: 4px; bottom: 4px; right: -9px; width: 9px; border-radius: 0 2px 2px 0; background: repeating-linear-gradient(90deg, #E2DDD4 0 1px, #F4F1EB 1px 2.5px, #D4CEC2 2.5px 3.5px); box-shadow: inset 1px 0 2px rgba(23, 21, 19, 0.18), 4px 0 0 #37332F, 6px 8px 18px rgba(23, 21, 19, 0.16); z-index: -1; }
+  /* French-groove spine highlight & crease */
+  .ar-mock-cover::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 22px; border-radius: 2px 0 0 2px; pointer-events: none; background: linear-gradient(90deg, rgba(23, 21, 19, 0.18) 0%, rgba(23, 21, 19, 0.06) 24%, rgba(255, 255, 255, 0.44) 56%, rgba(23, 21, 19, 0.13) 68%, rgba(255, 255, 255, 0.16) 78%, rgba(23, 21, 19, 0) 100%); }
+  .ar-mock-cover img { border-radius: 2px 5px 5px 2px; }
+  /* 2) Separate Opening Visual (PDF p. 2) */
+  .ar-frame--single { width: calc(min(440px, 80vw) * var(--ar-z, 1)); aspect-ratio: 1530 / 1980; }
+  .bk-shell.bk-fs .ar-frame--single, .bk-shell:fullscreen .ar-frame--single { width: calc(min(505px, calc((100vh - 285px) * 0.7727)) * var(--ar-z, 1)); }
+  .ar-mock-single { position: relative; width: 100%; height: 100%; border-radius: 3px; background: #ffffff; border: 1px solid rgba(23, 21, 19, 0.09); box-shadow: 0 1px 4px rgba(23, 21, 19, 0.06), 0 16px 34px rgba(23, 21, 19, 0.12), 0 32px 68px rgba(23, 21, 19, 0.09); }
+  .ar-mock-single::after { content: ""; position: absolute; inset: 0; border-radius: 3px; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
+  .ar-mock-single img { border-radius: 2px; }
+  /* 3) Open Two-Page Spread Mockup (8 curated landscape sheets) */
+  .ar-frame--spread { width: calc(min(940px, calc(100vw - 220px)) * var(--ar-z, 1)); aspect-ratio: 3060 / 1980; }
+  .bk-shell.bk-fs .ar-frame--spread, .bk-shell:fullscreen .ar-frame--spread { width: calc(min(1180px, calc((100vh - 285px) * 1.5455)) * var(--ar-z, 1)); }
+  .ar-mock-spread { position: relative; width: 100%; height: 100%; border-radius: 3px; background: #ffffff; box-shadow: 0 2px 6px rgba(23, 21, 19, 0.08), 0 22px 44px rgba(23, 21, 19, 0.16), 0 40px 84px rgba(23, 21, 19, 0.13); border: 1px solid rgba(23, 21, 19, 0.1); }
+  /* Subtle hardcover board casing peeking behind the open book */
+  .ar-mock-spread::before { content: ""; position: absolute; inset: -5px -10px -6px -10px; border-radius: 5px; background: #2B2825; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 36px rgba(23, 21, 19, 0.18); z-index: -2; }
+  /* Paper-stack side edges on both left and right */
+  .ar-spread-edge { position: absolute; top: 1px; bottom: 1px; width: 6px; pointer-events: none; z-index: -1; }
+  .ar-spread-edge.is-l { left: -6px; border-radius: 2px 0 0 2px; background: repeating-linear-gradient(90deg, #D5CFC4 0 1px, #F4F1EB 1px 2.4px); box-shadow: inset -1px 0 2px rgba(23, 21, 19, 0.22); }
+  .ar-spread-edge.is-r { right: -6px; border-radius: 0 2px 2px 0; background: repeating-linear-gradient(90deg, #F4F1EB 0 1.4px, #D5CFC4 1.4px 2.4px); box-shadow: inset 1px 0 2px rgba(23, 21, 19, 0.22); }
+  .ar-mock-spread img { border-radius: 2px; }
+  /* Natural centre binding gutter & subtle dual-page curvature sheen */
+  .ar-gutter { position: absolute; inset: 0; border-radius: 2px; pointer-events: none; background: linear-gradient(90deg, rgba(23, 21, 19, 0.04) 0%, rgba(255, 255, 255, 0.06) 8%, rgba(255, 255, 255, 0.10) 24%, rgba(23, 21, 19, 0) 41%, rgba(23, 21, 19, 0.05) 46.8%, rgba(23, 21, 19, 0.22) 49.7%, rgba(23, 21, 19, 0.28) 50%, rgba(23, 21, 19, 0.21) 50.3%, rgba(23, 21, 19, 0.05) 53.2%, rgba(23, 21, 19, 0) 59%, rgba(255, 255, 255, 0.10) 76%, rgba(255, 255, 255, 0.05) 92%, rgba(23, 21, 19, 0.04) 100%); }
+  .ar-gutter::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(23, 21, 19, 0.18); transform: translateX(-0.5px); }
+  /* Caption & editorial metadata row */
+  .ar-cap-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 10px 24px; padding: 13px 18px; background: #ffffff; border-top: 1px solid rgba(23, 21, 19, 0.08); flex-wrap: wrap; }
+  .ar-cap-main { margin: 0; font-size: 13.5px; line-height: 1.45; color: #3D3833; }
+  .ar-cap-main strong { color: #171513; font-weight: 600; margin-right: 8px; }
+  .ar-cap-ref { margin: 0; font-size: 12px; font-weight: 600; color: #C23C12; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* Real 10-page thumbnail strip */
+  .ar-strip-wrap { background: #F8F7F3; border-top: 1px solid rgba(23, 21, 19, 0.08); padding: 12px 14px; }
+  .ar-strip { display: flex; align-items: flex-end; justify-content: center; gap: 10px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: thin; scrollbar-color: rgba(23, 21, 19, 0.2) transparent; }
+  .ar-thumb { flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px; border-radius: 8px; border: 1.5px solid transparent; background: transparent; cursor: pointer; transition: border-color 0.18s, background 0.18s, transform 0.18s; }
+  .ar-thumb:hover { background: rgba(23, 21, 19, 0.04); transform: translateY(-1px); }
+  .ar-thumb[aria-current="true"] { border-color: #C23C12; background: #ffffff; box-shadow: 0 4px 12px rgba(23, 21, 19, 0.08); }
+  .ar-thumb-box { display: block; height: 48px; border-radius: 3px; overflow: hidden; background: #ffffff; border: 1px solid rgba(23, 21, 19, 0.12); box-shadow: 0 2px 6px rgba(23, 21, 19, 0.08); }
+  .ar-thumb-box.is-port { aspect-ratio: 1530 / 1980; }
+  .ar-thumb-box.is-spread { aspect-ratio: 3060 / 1980; }
+  .ar-thumb-box img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .ar-thumb-lbl { font-size: 10.5px; font-weight: 500; color: #6E6760; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
+  .ar-thumb[aria-current="true"] .ar-thumb-lbl { color: #C23C12; font-weight: 600; }
+  .bk-hint-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; padding: 11px 18px; border-top: 1px solid rgba(23, 21, 19, 0.08); background: #ffffff; font-size: 12px; color: #5C5650; }
+  .bk-hint-bar strong { color: #171513; font-weight: 600; }
+  .bk-hint-bar a { color: #C23C12; font-weight: 500; text-decoration: none; border-bottom: 1px solid rgba(194, 60, 18, 0.35); }
+  .bk-hint-bar a:hover { border-color: #C23C12; }
+  /* Services & Editorial Details row */
+  .ar-info { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: max(24px, calc(48 * var(--s))); margin-top: max(28px, calc(42 * var(--s))); padding-top: max(24px, calc(32 * var(--s))); border-top: 1px solid rgba(23, 21, 19, 0.1); }
+  .ar-info-h { margin: 0 0 14px; font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: #C23C12; }
+  .ar-services { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+  .ar-services li { padding: 10px 0; border-bottom: 1px solid rgba(23, 21, 19, 0.1); font-size: 14px; color: #171513; }
+  .ar-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; margin: 0; }
+  .ar-details dt { margin: 0 0 5px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #6E6760; }
+  .ar-details dd { margin: 0; font-size: 14px; line-height: 1.5; color: #171513; }
+  .ar-fallback { margin: 20px 0 0; font-size: 13px; line-height: 1.55; color: #5C5650; }
+  .ar-fallback a { color: #C23C12; font-weight: 500; text-decoration: none; border-bottom: 1px solid rgba(194, 60, 18, 0.35); }
+  @media (max-width: 1040px) {
+    .ar-strip { justify-content: flex-start; }
+  }
+  @media (max-width: 900px) {
+    .ar-head, .ar-info { grid-template-columns: minmax(0, 1fr); }
+    .ar-frame--spread { width: calc(min(740px, calc(100vw - 110px)) * var(--ar-z, 1)); }
+  }
+  @media (max-width: 820px) {
+    #persistentproj .p-panel.ar-panel { padding: 16px; border-radius: 20px; }
+    .bk-zoom-ctl, .bk-sep, .ar-edge-btn { display: none; }
+    .bk-bar { justify-content: space-between; flex-wrap: nowrap; padding: 10px 10px; gap: 6px; }
+    .bk-stat { min-width: 0; flex: 1; }
+    .bk-count { font-size: 12.5px; }
+    .bk-btn { min-width: 44px; height: 44px; padding: 0; }
+    #bkPrev span, #bkNext span { display: none; }
+    .ar-pos-badge { min-width: 38px; font-size: 12px; }
+    .bk-stage { padding: 22px 14px; min-height: 260px; }
+    .ar-canvas { width: 100%; }
+    .ar-frame--cover, .ar-frame--single { width: min(260px, 100%); }
+    .ar-frame--spread { width: calc(100% - 12px); max-width: calc(100% - 12px); }
+    .ar-mock-spread::before { inset: -3px -6px -4px -6px; }
+    .ar-cap-bar { padding: 12px 14px; gap: 6px 12px; }
+    .ar-cap-main { font-size: 12.5px; }
+    .ar-thumb-box { height: 40px; }
+    .ar-services, .ar-details { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ar-frame, .ar-edge-btn, .ar-thumb, .bk-ext, .bk-btn { transition: none !important; animation: none !important; }
+  }
   /* the page viewer, for a long page: the page scrolls inside it, top to bottom */
   .lb.tall { align-items: stretch; }
   @media (min-width: 901px) { .lb.tall .lb-nav { align-self: center; } } /* in the tall viewer the previous and next arrows sat at the top of their columns, the next one directly under the close button at the top right, so it looked like two buttons on the right and the arrow could not be clicked. They now sit in the middle of the left and right sides, like in the other viewer. */
@@ -1170,7 +1463,7 @@
     .w3d-name { font-size: clamp(1.7rem, 8vw, 2.2rem); }
     .w3d { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%); } /* the scene has visible top and bottom edges here, so the cards fade out instead of being cut */
   }
-  @media (max-width: 880px) {
+  @media screen and (max-width: 880px) {
     .rs { padding: 0; place-items: stretch; }
     .rs-wrap { width: 100%; height: 100svh; padding: max(10px, env(safe-area-inset-top, 0px)) 10px 0; gap: 8px; }
     .rs-bar { padding: 6px; gap: 5px; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -1183,87 +1476,116 @@
     .rs-x { width: 34px; height: 34px; }
     .rs-x svg { width: 16px; height: 16px; }
     .rs-scroll { border-radius: 16px 16px 0 0; }
-    .rs-sheet { min-height: auto; padding: 20px 18px 28px; gap: 20px; }
+    .rs-sheet { gap: 14px; }
+    .rg-page { min-height: auto; padding: 18px 14px 20px; gap: 14px; border-radius: 12px; }
     .rs-ats { padding: 26px 20px 38px; border-radius: 0; }
     .rs-ats-pre { font-size: 12px; line-height: 1.62; }
-    /* Mobile vertical reorganization: 1. Photo -> 2. Intro -> 3. Skills -> 4. Experience -> 5. Education -> 6. Contact */
-    .rs-board { display: flex; flex-direction: column; gap: 22px; }
-    .rs-col-mid, .rs-col-right { display: contents; }
-    .rs-photo { order: 1; min-height: 0; width: 100%; aspect-ratio: 1.85 / 3; max-height: 590px; padding-right: 38px; }
-    .rs-photo-img { width: 148%; left: -9%; transform: translateY(-55.5%); }
-    .rs-intro { order: 2; }
-    .rs-skills-sec { order: 3; }
-    .rs-exp { order: 4; }
-    .rs-edu { order: 5; }
-    .rs-contact { order: 6; flex-direction: column; flex-wrap: wrap; align-items: flex-start; gap: 9px; font-size: 12px; white-space: normal; }
-    .rs-hello { font-size: 42px; }
-    .rs-bio { font-size: 13.2px; line-height: 1.62; }
-    .rs-disciplines { font-size: 12.2px; line-height: 1.56; }
-    .rs-ai-skills-h { font-size: 11px; margin-bottom: 8px; }
-    .rs-ai-list { grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: 12.2px; line-height: 1.45; }
-    .rs-edu-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
-    .rs-edu-yr { font-size: 11px; }
-    .rs-edu-deg { font-size: 12.8px; }
-    .rs-edu-org { font-size: 11.8px; }
-    .rs-skill-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }
-    .rs-tile-lbl { font-size: 10.5px; }
-    .rs-exp-list { gap: 12px; }
-    .rs-exp-item { padding-bottom: 10px; }
-    .rs-exp-date { font-size: 11px; }
-    .rs-exp-head { font-size: 12.8px; }
-    .rs-exp-desc { font-size: 12px; line-height: 1.48; }
+    .rg-hero { grid-template-columns: 1fr; gap: 18px; justify-items: center; text-align: center; }
+    .rg-intro { align-items: center; }
+    .rg-name { font-size: 38px; }
+    .rg-bio { max-width: 100%; }
+    .rg-blue-card { grid-template-columns: 1fr; padding: 20px 18px 28px; gap: 20px; }
+    .rg-hero-links { justify-content: center; }
+    .rg-p2-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .rg-p2-links { flex-wrap: wrap; }
+    .rg-foot { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .rg-contact-tab { margin-top: -16px; min-width: 164px; height: 46px; font-size: 15px; }
+    .rg-pg-badge { margin-left: 0; }
   }
   @media print {
-    @page { size: A4 landscape; margin: 0; } /* single-page edge-to-edge A4 landscape creative board */
-    html.rs-open, html.rs-open body { width: 297mm !important; height: 210mm !important; overflow: hidden !important; background: #F2F0F0 !important; margin: 0 !important; padding: 0 !important; }
+    @page { size: A4 portrait; margin: 0; } /* crisp 2-page A4 portrait graph-grid PRARTS resume */
+    html.rs-open, html.rs-open body { width: 210mm !important; height: auto !important; overflow: visible !important; background: #FFFFFF !important; margin: 0 !important; padding: 0 !important; }
     html.rs-open body > *:not(.rs) { display: none !important; }
     html.rs-open .rs { position: static; display: block; padding: 0; visibility: visible; opacity: 1; transition: none; }
     html.rs-open .rs-back, html.rs-open .rs-bar, html.rs-open .rs-note, html.rs-open .rs-ats { display: none !important; }
     html.rs-open .rs-wrap { display: block; width: auto; height: auto; padding: 0; transform: none; transition: none; }
     html.rs-open .rs-scroll { display: block; height: auto; overflow: visible; border-radius: 0; }
     html.rs-open .rs-sheet {
-      display: flex !important; flex-direction: column; justify-content: space-between;
-      width: 297mm; height: 210mm; max-width: none; min-height: 0; margin: 0; padding: 8.5mm 10mm 7mm; gap: 3.5mm;
-      background: #F2F0F0 !important; box-shadow: none; overflow: hidden; font-size: 9.8px; line-height: 1.48;
+      display: block !important; width: 210mm; max-width: none; margin: 0; padding: 0; gap: 0;
     }
-    html.rs-open .rs-sheet a { border-bottom-color: transparent; color: var(--rs-ink); }
-    html.rs-open .rs-board { display: grid; grid-template-columns: 32fr 38fr 30fr; gap: 5.5mm; align-items: stretch; }
-    html.rs-open .rs-col-mid { display: flex; flex-direction: column; justify-content: space-between; gap: 3mm; }
-    html.rs-open .rs-col-right { display: flex; flex-direction: column; gap: 3.5mm; }
-    html.rs-open .rs-photo { min-height: 0; height: 100%; padding-right: 9.5mm; aspect-ratio: auto; max-height: none; }
-    html.rs-open .rs-photo-clip, html.rs-open .rs-photo-border { border-radius: 4.5mm; }
-    html.rs-open .rs-photo-border { border-width: 1.5pt; box-shadow: 0 2.5mm 7mm rgba(41, 42, 50, 0.06); }
-    html.rs-open .rs-photo-img { width: 158%; left: -10.5%; transform: translateY(-55.5%); }
-    html.rs-open .rs-hello { font-size: 36pt; }
-    html.rs-open .rs-byline { margin-top: 1.8mm; gap: 0.4mm; }
-    html.rs-open .rs-name { font-size: 11.4pt; }
-    html.rs-open .rs-role { font-size: 9.6pt; }
-    html.rs-open .rs-tenure { font-size: 8.6pt; }
-    html.rs-open .rs-bio { margin-top: 2.4mm; font-size: 8.8pt; line-height: 1.5; }
-    html.rs-open .rs-bio + .rs-bio { margin-top: 2mm; }
-    html.rs-open .rs-disciplines { margin-top: 2.6mm; padding-top: 2mm; font-size: 7.9pt; line-height: 1.44; }
-    html.rs-open .rs-disciplines.rs-ai-skills { margin-top: 2.2mm; padding-top: 2mm; }
-    html.rs-open .rs-ai-skills-h { margin-bottom: 1.3mm; font-size: 7.3pt; }
-    html.rs-open .rs-ai-list { gap: 1.1mm 3.2mm; font-size: 6.95pt; line-height: 1.32; }
-    html.rs-open .rs-ai-list li { padding-left: 2.2mm; }
-    html.rs-open .rs-ai-list li::before { width: 1mm; height: 1mm; }
-    html.rs-open .rs-sec-h { font-size: 8.6pt; margin-bottom: 2mm; padding-bottom: 1mm; }
-    html.rs-open .rs-edu-grid { grid-template-columns: 1.15fr 0.85fr; gap: 2.2mm 4mm; }
-    html.rs-open .rs-edu-yr { font-size: 7.4pt; }
-    html.rs-open .rs-edu-deg { font-size: 8.4pt; }
-    html.rs-open .rs-edu-org { font-size: 7.7pt; }
-    html.rs-open .rs-skill-grid { gap: 2mm 1.5mm; }
-    html.rs-open .rs-ico { width: 9.2mm; height: 9.2mm; border-radius: 2.2mm; font-size: 9.8pt; box-shadow: none; }
-    html.rs-open .rs-ico svg { width: 4.9mm; height: 4.9mm; }
-    html.rs-open .rs-tile-lbl { font-size: 7.1pt; }
-    html.rs-open .rs-exp-list { gap: 1.9mm; }
-    html.rs-open .rs-exp-item { padding-bottom: 1.7mm; }
-    html.rs-open .rs-exp-date { font-size: 7.2pt; }
-    html.rs-open .rs-exp-head { font-size: 8.1pt; line-height: 1.24; }
-    html.rs-open .rs-exp-desc { font-size: 7.3pt; line-height: 1.34; margin-top: 0.5mm; }
-    html.rs-open .rs-contact { flex-direction: row; flex-wrap: nowrap; justify-content: space-between; padding-top: 2.4mm; font-size: 7.1pt; gap: 2mm; white-space: nowrap; }
-    html.rs-open .rs-citem { gap: 1.2mm; }
-    html.rs-open .rs-citem svg { width: 2.9mm; height: 2.9mm; }
+    html.rs-open .rg-page {
+      display: flex !important; flex-direction: column; justify-content: flex-start;
+      width: 210mm; height: 297mm; max-width: none; min-height: 0; margin: 0; padding: 7.5mm 8mm 6.5mm; gap: 4.5mm;
+      border-radius: 0; box-shadow: none; overflow: hidden;
+      background-size: 8.5mm 8.5mm;
+      break-inside: avoid; page-break-inside: avoid;
+    }
+    html.rs-open .rg-page-1 { break-after: page; page-break-after: always; }
+    html.rs-open .rg-page-2 { break-after: auto; page-break-after: auto; }
+    html.rs-open .rg-hero { display: grid; grid-template-columns: 60mm minmax(0, 1fr); gap: 8mm; align-items: center; padding-top: 2mm; }
+    html.rs-open .rg-portrait-wrap { width: 60mm; height: 59mm; }
+    html.rs-open .rg-portrait-back { inset: 2.6mm 0 0 0; border-radius: 5.8mm; border-width: 0.35mm; box-shadow: none; }
+    html.rs-open .rg-portrait-wm { font-size: 32pt; }
+    html.rs-open .rg-portrait-corner { font-size: 5.2pt; right: 3mm; top: 2.4mm; }
+    html.rs-open .rg-portrait-clip { height: 62mm; border-radius: 0 0 5.4mm 5.4mm; }
+    html.rs-open .rg-hello { padding: 1.3mm 3.6mm; border-radius: 2.5mm; font-size: 9.2pt; box-shadow: none; }
+    html.rs-open .rg-name { font-size: 33pt; margin: 0.6mm 0 0.4mm; }
+    html.rs-open .rg-role-row { margin: 0.5mm 0 2.5mm; }
+    html.rs-open .rg-role-pill { padding: 1.8mm 4.6mm; border-radius: 3mm; font-size: 12.6pt; box-shadow: none; }
+    html.rs-open .rg-cursor { width: 6.4mm; height: 6.4mm; margin-left: -1.6mm; margin-top: 5.8mm; filter: none; }
+    html.rs-open .rg-bio { font-size: 8.45pt; line-height: 1.46; max-width: 124mm; }
+    html.rs-open .rg-hero-links { gap: 1.8mm; margin-top: 2mm; }
+    html.rs-open .rg-link-chip { height: 6.4mm; padding: 0 2.4mm 0 1mm; gap: 1.4mm; font-size: 6.8pt; border-width: 0.28mm; }
+    html.rs-open .rg-link-ico { width: 4.5mm; height: 4.5mm; font-size: 5.2pt; }
+    html.rs-open .rg-link-ico.be { font-size: 4.8pt; }
+    html.rs-open .rg-link-ico.li { font-size: 5.3pt; }
+    html.rs-open .rg-link-ico svg { width: 2.5mm; height: 2.5mm; }
+    html.rs-open .rg-link-ext svg { width: 2.2mm; height: 2.2mm; }
+    html.rs-open .rg-p2-head { padding-bottom: 2.8mm; gap: 3.5mm; }
+    html.rs-open .rg-p2-avatar { width: 11mm; height: 11mm; border-radius: 3mm; border-width: 0.5mm; }
+    html.rs-open .rg-p2-name { font-size: 14pt; }
+    html.rs-open .rg-p2-role { font-size: 6.6pt; }
+    html.rs-open .rg-p2-links { gap: 1.5mm; }
+    html.rs-open .rg-p2-links .rg-link-chip { height: 6.1mm; padding: 0 2.1mm 0 0.9mm; gap: 1.2mm; font-size: 6.4pt; }
+    html.rs-open .rg-p2-links .rg-link-ico { width: 4.3mm; height: 4.3mm; font-size: 4.9pt; }
+    html.rs-open .rg-blue-card {
+      display: grid; grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr); gap: 6.5mm;
+      padding: 6.6mm 6.6mm 8.5mm; border-radius: 7mm; box-shadow: none;
+      background: #170906;
+    }
+    html.rs-open .rg-col { gap: 4mm; }
+    html.rs-open .rg-sec { gap: 2.4mm; }
+    html.rs-open .rg-sec-pill { padding: 1.4mm 3.6mm; border-radius: 2.4mm; font-size: 8.8pt; box-shadow: none; }
+    html.rs-open .rg-exp-list { gap: 3.4mm; }
+    html.rs-open .rg-page-2 .rg-col { gap: 7mm; }
+    html.rs-open .rg-page-2 .rg-exp-list { gap: 6.6mm; }
+    html.rs-open .rg-exp-item { gap: 0.7mm; padding-bottom: 2.8mm; }
+    html.rs-open .rg-page-2 .rg-exp-item { padding-bottom: 5.4mm; }
+    html.rs-open .rg-exp-head { font-size: 8.2pt; gap: 1.8mm; }
+    html.rs-open .rg-ast { width: 2.9mm; height: 2.9mm; margin-top: 0.45mm; }
+    html.rs-open .rg-ast svg { width: 2.6mm; height: 2.6mm; }
+    html.rs-open .rg-exp-co { padding-left: 4.7mm; font-size: 7.2pt; margin-bottom: 0.6mm; }
+    html.rs-open .rg-exp-bullets { padding-left: 4.7mm; gap: 1.55mm; }
+    html.rs-open .rg-page-2 .rg-exp-bullets { gap: 2.2mm; }
+    html.rs-open .rg-exp-bullets li { padding-left: 2.8mm; font-size: 7.35pt; line-height: 1.42; }
+    html.rs-open .rg-page-2 .rg-exp-bullets li { font-size: 7.65pt; line-height: 1.48; }
+    html.rs-open .rg-acad-list { gap: 2.1mm; }
+    html.rs-open .rg-acad-item { gap: 1.8mm; }
+    html.rs-open .rg-acad-deg { font-size: 7.1pt; }
+    html.rs-open .rg-acad-org { font-size: 6.15pt; }
+    html.rs-open .rg-soft-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.2mm 2.4mm; }
+    html.rs-open .rg-app { gap: 0.8mm; }
+    html.rs-open .rg-app-ico { width: 9.2mm; height: 9.2mm; border-radius: 2.4mm; border-width: 0.38mm; font-size: 9.2pt; box-shadow: none; }
+    html.rs-open .rg-app-ico svg { width: 4.9mm; height: 4.9mm; }
+    html.rs-open .rg-app-lbl { font-size: 5.2pt; }
+    html.rs-open .rg-skill-list { gap: 1.65mm; }
+    html.rs-open .rg-skill-list li { gap: 1.8mm; font-size: 7.05pt; line-height: 1.32; }
+    html.rs-open .rg-page-2 .rg-skill-list { gap: 2.8mm; }
+    html.rs-open .rg-page-2 .rg-skill-list li { font-size: 7.6pt; line-height: 1.4; }
+    html.rs-open .rg-other-label { font-size: 7.2pt; }
+    html.rs-open .rg-other-val { font-size: 7.3pt; }
+    html.rs-open .rg-qr-card { padding: 6.8mm 5mm; border-radius: 4.8mm; gap: 3.2mm; margin-top: 2mm; }
+    html.rs-open .rg-qr-box { width: 32mm; height: 32mm; padding: 2mm; border-radius: 3mm; box-shadow: none; }
+    html.rs-open .rg-qr-lead { font-size: 7.4pt; }
+    html.rs-open .rg-qr-url { font-size: 6.3pt; }
+    html.rs-open .rg-foot { gap: 3.6mm; min-height: 14mm; margin-top: -0.5mm; }
+    html.rs-open .rg-contact-tab { min-width: 46mm; height: 14mm; padding: 0 6.5mm 0 5mm; margin-top: -5.5mm; border-radius: 0 5.5mm 0 5.5mm; font-size: 12.2pt; box-shadow: none; }
+    html.rs-open .rg-mail-badge { top: -3.6mm; right: -1.8mm; width: 7.6mm; height: 7.6mm; border-radius: 2.2mm; border-width: 0.45mm; box-shadow: none; }
+    html.rs-open .rg-mail-badge svg { width: 4mm; height: 4mm; }
+    html.rs-open .rg-foot-info { gap: 0.8mm 3.4mm; font-size: 7.05pt; flex-wrap: nowrap; }
+    html.rs-open .rg-foot-ico { width: 4.8mm; height: 4.8mm; border-radius: 1.3mm; }
+    html.rs-open .rg-foot-ico svg { width: 2.6mm; height: 2.6mm; }
+    html.rs-open .rg-pg-badge { font-size: 5.9pt; padding: 1.2mm 2.5mm; }
   }
 
   /* contact: the last section. A dark sheet that carries on from Experience and ends the page; the details are big tappable lines, with a button that opens the Hire me form. */
@@ -1794,7 +2116,7 @@
     </div>
     <div class="w3d-dock">
       <div class="w3d-now" id="w3dNow">
-        <p class="w3d-count"><span id="w3dN">01</span> / <span id="w3dT">17</span></p>
+        <p class="w3d-count"><span id="w3dN">01</span> / <span id="w3dT">18</span></p>
         <h3 class="w3d-name" id="w3dName">Ashra Filter</h3>
         <p class="w3d-cat" id="w3dCat">UI/UX Design · Corporate Website</p>
         <p class="w3d-desc" id="w3dDesc">Corporate website for an industrial filtration manufacturer, built around clear product discovery and 40+ years of engineering credibility.</p>
@@ -2676,6 +2998,112 @@
   </div>
 </section>
 
+<!-- Persistent Systems – Annual Report 2026: curated 10-page original PDF editorial showcase -->
+<section class="page" id="persistentproj" aria-label="Persistent Systems – Annual Report 2026" aria-hidden="true">
+  <div class="page-in">
+    <div class="pj-lid" aria-hidden="true"></div>
+    <div class="p-panel ar-panel">
+      <div class="pj-lid-row">
+        <button type="button" class="pj-back" data-pj-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to work</button>
+        <div class="pj-step" aria-label="Switch project">
+          <button type="button" data-project="fresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Prev</span></button>
+          <button type="button" data-project="deck"><span>Next</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+      </div>
+
+      <header class="ar-head">
+        <div>
+          <p class="ar-kicker">Corporate Publication · Selected Editorial Spreads</p>
+          <h2 class="ar-title">Persistent Systems – Annual Report 2026</h2>
+          <p class="ar-meta">Corporate Publication / Annual Report &nbsp;·&nbsp; <b>10 Selected Original PDF Pages</b></p>
+        </div>
+        <div>
+          <p class="ar-lede">A curated editorial book showcase drawn directly from the official Persistent Systems Annual Report 2026 PDF — featuring the hardcover front cover, standalone opening page, and eight selected two-page spreads highlighting photography, data visualization, architecture diagrams, and financial tables.</p>
+          <div class="ar-actions">
+            <a class="bk-ext" href="https://www.persistent.com/investors/financial-results-and-reports/annual-reports/annual-report-2026/#flipbook-df_154306/7/" target="_blank" rel="noopener noreferrer">Open Official Annual Report 2026<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a>
+            <a class="bk-ext-sub" href="https://www.persistent.com/investors/financial-results-and-reports/annual-reports/annual-report-2026/" target="_blank" rel="noopener noreferrer">Report overview<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a>
+          </div>
+        </div>
+      </header>
+
+      <div class="bk-shell" id="arBookShell" aria-label="Curated Persistent Systems Annual Report 2026 editorial viewer">
+        <div class="bk-bar">
+          <div class="bk-stat">
+            <p class="bk-count" id="bkCount">Cover <span>· PDF p. 1</span></p>
+          </div>
+          <div class="bk-ctl">
+            <button type="button" class="bk-btn" id="bkPrev" aria-label="Previous page or spread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Prev</span></button>
+            <span class="ar-pos-badge" id="arPosBadge">1 / 10</span>
+            <button type="button" class="bk-btn" id="bkNext" aria-label="Next page or spread"><span>Next</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+          </div>
+          <div class="bk-ctl">
+            <div class="bk-ctl bk-zoom-ctl">
+              <button type="button" class="bk-btn" id="bkZoomOut" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+              <button type="button" class="bk-btn bk-zoom-lbl" id="bkZoomReset" aria-label="Reset zoom to 100%">100%</button>
+              <button type="button" class="bk-btn" id="bkZoomIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            </div>
+            <span class="bk-sep" aria-hidden="true"></span>
+            <button type="button" class="bk-btn" id="bkFsBtn" aria-label="Toggle fullscreen"><svg class="bk-fs-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><svg class="bk-fs-off" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg></button>
+          </div>
+        </div>
+
+        <div class="ar-stage-wrap">
+          <button type="button" class="ar-edge-btn is-prev" id="arEdgePrev" aria-label="Previous page or spread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <div class="bk-stage" id="bkStage">
+            <div class="ar-canvas">
+              <div class="ar-frame ar-frame--cover" id="arFrame" style="--ar-z:1;">
+                <div class="ar-mock-cover" id="arMock">
+                  <img id="arMainImg" src="ar2026/p01.webp" alt="Persistent Systems Annual Report 2026 — Front Cover (PDF page 1)" width="1200" height="1553" fetchpriority="high" decoding="async">
+                </div>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="ar-edge-btn is-next" id="arEdgeNext" aria-label="Next page or spread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+        </div>
+
+        <div class="ar-cap-bar" aria-live="polite">
+          <p class="ar-cap-main" id="arCapMain"><strong>Front Cover</strong> Re(AI)magining™ the Enterprise — hardcover presentation of the original cover art.</p>
+          <p class="ar-cap-ref" id="arCapRef">PDF p. 1</p>
+        </div>
+
+        <div class="ar-strip-wrap" aria-label="Selected PDF pages">
+          <div class="ar-strip" id="arStrip" role="tablist" aria-label="Jump to selected report page or spread"></div>
+        </div>
+
+        <div class="bk-hint-bar">
+          <span><strong>Source:</strong> 10 original pages extracted directly from the official Persistent Systems Annual Report 2026 PDF — typography, imagery, and page proportions preserved.</span>
+          <a href="https://www.persistent.com/investors/financial-results-and-reports/annual-reports/annual-report-2026/#flipbook-df_154306/7/" target="_blank" rel="noopener noreferrer">View full official report ↗</a>
+        </div>
+      </div>
+
+      <section class="ar-info" aria-label="Services and publication details">
+        <div>
+          <h3 class="ar-info-h">Services</h3>
+          <ul class="ar-services">
+            <li>Annual Report Design</li>
+            <li>Corporate Editorial Design</li>
+            <li>Publication Layout</li>
+            <li>Typography</li>
+            <li>Data Visualization</li>
+            <li>Infographics</li>
+            <li>Print &amp; Digital Design</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="ar-info-h">Publication Details</h3>
+          <dl class="ar-details">
+            <div><dt>Project Title</dt><dd>Persistent Systems – Annual Report 2026</dd></div>
+            <div><dt>Category</dt><dd>Corporate Publication / Annual Report</dd></div>
+            <div><dt>Selected Pages</dt><dd>PDF pp. 1, 2, 3, 4, 5, 9, 19, 32, 40 &amp; 71</dd></div>
+            <div><dt>Official Source</dt><dd>Persistent Systems Annual Report 2026 PDF</dd></div>
+          </dl>
+          <p class="ar-fallback">Use the arrows, keyboard left/right keys, swipe gestures, or thumbnails above to inspect each original spread, and zoom in up to 200% to examine charts and financial tables. To browse the complete published edition, <a href="https://www.persistent.com/investors/financial-results-and-reports/annual-reports/annual-report-2026/#flipbook-df_154306/7/" target="_blank" rel="noopener noreferrer">open the official annual report in a new tab</a>.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
 <!-- the page viewer, shared by the deck, Trendcast, Tarri Baj and Fresh Farm -->
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Page viewer" aria-hidden="true">
   <button type="button" class="lb-x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -2750,177 +3178,272 @@
         <button type="button" id="rs-v-ats" aria-pressed="false">ATS Text</button>
       </div>
       <button class="btn line rs-copy" type="button" id="rs-copy" hidden>Copy ATS Text</button>
-      <a class="btn line rs-dl" id="rs-dl" href="Pratik_Hajgude_Resume.pdf" download="Pratik_Hajgude_Resume.pdf" title="Download the resume as a PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4.5 20h15"/></svg><span>Download PDF</span></a>
+      <a class="btn line rs-dl" id="rs-dl" href="/Pratik_Hajgude_Resume.pdf" download="Pratik_Hajgude_Resume.pdf" title="Download the resume as a PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4.5 20h15"/></svg><span>Download PDF</span></a>
       <button class="btn solid rs-print" type="button" id="rs-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3.5h10V9"/><path d="M7 17.5H4.5A1.5 1.5 0 0 1 3 16v-5.5A1.5 1.5 0 0 1 4.5 9h15a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 1-1.5 1.5H17"/><rect x="7" y="14" width="10" height="6.5" rx="1"/></svg><span>Print</span></button>
       <button class="rs-x" type="button" aria-label="Close resume" data-rs-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <p class="rs-note" id="rs-note" role="status"></p>
     <div class="rs-scroll" tabindex="0" aria-label="Resume, scrollable">
       <article class="rs-sheet" id="rs-sheet">
-        <div class="rs-board">
-          <!-- LEFT ZONE (~28%): Portrait in light grey border with right leg extending outside border -->
-          <figure class="rs-photo">
-            <div class="rs-photo-card">
-              <div class="rs-photo-clip">
-                <img class="rs-photo-img" src="/assets/aistudio/Firefly_gpt-image_expand_the_attached_image_to_both_side_and_replace_texture_paper_background_to_white_414881_877802a5.png" alt="Portrait of Pratik Hajgude, Multidisciplinary Creative Designer" width="1024" height="1535">
+        <!-- ==================== PAGE 1 ==================== -->
+        <section class="rg-page rg-page-1" aria-label="Resume page 1">
+          <header class="rg-hero">
+            <div class="rg-portrait-wrap">
+              <div class="rg-portrait-back" aria-hidden="true">
+                <span class="rg-portrait-corner">PRARTS</span>
+                <span class="rg-portrait-wm">DESIGN</span>
               </div>
-              <div class="rs-photo-border" aria-hidden="true"></div>
-              <div class="rs-photo-pop" aria-hidden="true">
-                <img class="rs-photo-img rs-photo-leg" src="/assets/aistudio/Firefly_gpt-image_expand_the_attached_image_to_both_side_and_replace_texture_paper_background_to_white_414881_877802a5.png" alt="" width="1024" height="1535">
+              <div class="rg-portrait-clip">
+                <img class="rg-portrait-img" src="/assets/aistudio/Firefly_gpt-image_expand_the_attached_image_to_both_side_and_replace_texture_paper_background_to_white_414881_877802a5.png" alt="Portrait of Pratik Hajgude, Creative Designer" width="1024" height="1535">
               </div>
             </div>
-          </figure>
 
-          <!-- CENTER ZONE (~42%): Hello!, Introduction, & Education -->
-          <div class="rs-col-mid">
-            <section class="rs-intro" aria-labelledby="rs-h">
-              <h2 class="rs-hello" id="rs-h">Hello!</h2>
-              <p class="rs-byline"><span class="rs-name">Pratik Hajgude</span><span class="rs-role">Multidisciplinary Creative Designer</span><span class="rs-tenure">8+ Years Experience</span></p>
-              <p class="rs-bio">I am a multidisciplinary creative designer with approximately 8 years of professional experience turning complex research, business narratives, and brand goals into clear, memorable visual communication across corporate, digital, and print media.</p>
-              <p class="rs-bio">Across 1,000+ creative projects and 50+ clients, I have progressed from Graphics Designer to Senior Graphics Designer, Graphics Team Lead, and Creative Designer—combining strong typography, visual storytelling, structured systems, and AI-assisted design workflows to uphold quality under fast-paced delivery schedules.</p>
-              <p class="rs-disciplines"><strong>Expertise:</strong> Graphic Design &middot; Creative Design &middot; UI/UX Design &middot; Brand Identity &middot; Visual Communication &middot; Presentation &amp; PowerPoint Design &middot; Packaging &middot; Social Media Design &middot; Print Design &middot; Infographics</p>
-              <div class="rs-disciplines rs-ai-skills">
-                <p class="rs-ai-skills-h">AI-Powered Creative Design &amp; Productivity</p>
-                <ul class="rs-ai-list">
-                  <li>Generative AI for Creative Design</li>
-                  <li>AI-Assisted Image Generation &amp; Editing</li>
-                  <li>AI-Powered Visual Concept Development</li>
-                  <li>AI-Assisted Graphic Design &amp; Ideation</li>
-                  <li>AI Image Enhancement &amp; Background Generation</li>
-                  <li>AI-Driven Creative Research &amp; Brainstorming</li>
-                  <li>Prompt Engineering for Visual Content</li>
-                  <li>AI-Assisted Content Creation</li>
-                  <li>AI-Powered Design Workflow Optimization</li>
-                </ul>
+            <div class="rg-intro">
+              <span class="rg-hello">Hello I&rsquo;m</span>
+              <h2 class="rg-name" id="rs-h">Pratik Hajgude</h2>
+              <div class="rg-role-row">
+                <span class="rg-role-pill">Creative Designer</span>
+                <svg class="rg-cursor" viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M5 3l18 9.5-7.6 2.1L12.7 23 5 3Z" fill="#180B07" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/></svg>
               </div>
-            </section>
+              <p class="rg-bio">Multidisciplinary creative professional with <strong>8+ years of experience</strong> turning complex research, business narratives, and brand goals into impactful visual communication. Across <strong>1,000+ projects and 50+ clients</strong>, proficient in <strong>Adobe Creative Suite, Figma</strong>, and <strong>AI-assisted workflows</strong> to deliver high-quality graphics, presentations, and UI/UX.</p>
+              <nav class="rg-hero-links" aria-label="Portfolio and social links">
+                <a class="rg-link-chip" href="https://www.behance.net/pratik08" target="_blank" rel="noopener noreferrer"><span class="rg-link-ico be" aria-hidden="true">B&#275;</span><span class="rg-link-txt">Behance</span><span class="rg-link-ext" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9L9 3M4.5 3H9v4.5"/></svg></span></a>
+                <a class="rg-link-chip" href="https://www.linkedin.com/in/pratik-hajgude-447226114/" target="_blank" rel="noopener noreferrer"><span class="rg-link-ico li" aria-hidden="true">in</span><span class="rg-link-txt">LinkedIn</span><span class="rg-link-ext" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9L9 3M4.5 3H9v4.5"/></svg></span></a>
+                <a class="rg-link-chip" href="https://prarts-design-07.ai.studio/" target="_blank" rel="noopener noreferrer"><span class="rg-link-ico web" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><span class="rg-link-txt">Portfolio</span><span class="rg-link-ext" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9L9 3M4.5 3H9v4.5"/></svg></span></a>
+              </nav>
+            </div>
+          </header>
 
-            <section class="rs-edu" aria-label="Education and training">
-              <h3 class="rs-sec-h">Education</h3>
-              <ul class="rs-edu-grid">
-                <li class="rs-edu-item">
-                  <span class="rs-edu-yr">Jan 2025 &ndash; Mar 2025</span>
-                  <p class="rs-edu-deg">User Experience Design (UX Design)</p>
-                  <p class="rs-edu-org">LearnVern Pvt Ltd</p>
-                </li>
-                <li class="rs-edu-item">
-                  <span class="rs-edu-yr">2016</span>
-                  <p class="rs-edu-deg">B.A. 3rd Year (Appeared)</p>
-                  <p class="rs-edu-org">Tilak University, Pune</p>
-                </li>
-                <li class="rs-edu-item">
-                  <span class="rs-edu-yr">2014 &ndash; 2015</span>
-                  <p class="rs-edu-deg">Graphics &amp; Web Design</p>
-                  <p class="rs-edu-org">Arena Multimedia, Pune</p>
-                </li>
-                <li class="rs-edu-item">
-                  <span class="rs-edu-yr">2011 &ndash; 2012</span>
-                  <p class="rs-edu-deg">H.S.C. (Higher Secondary)</p>
-                  <p class="rs-edu-org">Pune Board</p>
-                </li>
-                <li class="rs-edu-item">
-                  <span class="rs-edu-yr">2009 &ndash; 2010</span>
-                  <p class="rs-edu-deg">S.S.C. (Secondary School)</p>
-                  <p class="rs-edu-org">Pune Board</p>
-                </li>
-                <li class="rs-edu-item">
-                  <span class="rs-edu-yr">2009</span>
-                  <p class="rs-edu-deg">Drawing Exam (B Grade)</p>
-                  <p class="rs-edu-org">Maharashtra State Board</p>
-                </li>
-              </ul>
-            </section>
+          <div class="rg-shell">
+            <div class="rg-blue-card">
+              <!-- LEFT COLUMN: Work Experience (Roles 1–3) -->
+              <div class="rg-col">
+                <div class="rg-sec">
+                  <span class="rg-sec-pill">Work Experience</span>
+                  <div class="rg-exp-list">
+                    <div class="rg-exp-item">
+                      <p class="rg-exp-head"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Creative Designer | 2025 &ndash; Present</span></p>
+                      <p class="rg-exp-co">Chittlesoft Solutions</p>
+                      <ul class="rg-exp-bullets">
+                        <li>Design high-impact executive presentations, corporate reports, analytical documents and business communication materials.</li>
+                        <li>Develop intuitive UI/UX interfaces, wireframes and visual layouts for digital products.</li>
+                        <li>Create engaging infographics, data visualizations and marketing creatives.</li>
+                        <li>Leverage AI-assisted design workflows to improve creative productivity and streamline production.</li>
+                        <li>Collaborate with cross-functional teams to translate business requirements into effective visual solutions.</li>
+                      </ul>
+                    </div>
+
+                    <div class="rg-exp-item">
+                      <p class="rg-exp-head"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Graphics Team Lead | 2024 &ndash; 2025</span></p>
+                      <p class="rg-exp-co">SkyQuest</p>
+                      <ul class="rg-exp-bullets">
+                        <li>Led graphic design activities while maintaining visual quality and brand consistency across projects.</li>
+                        <li>Designed syndicated research publications, corporate presentations and marketing collateral.</li>
+                        <li>Supervised design execution, reviewed creative deliverables and coordinated project priorities.</li>
+                        <li>Developed digital UI layouts and visual communication assets.</li>
+                        <li>Ensured timely delivery of multiple design projects while maintaining quality standards.</li>
+                      </ul>
+                    </div>
+
+                    <div class="rg-exp-item">
+                      <p class="rg-exp-head"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Graphics Team Lead | 2021 &ndash; 2024</span></p>
+                      <p class="rg-exp-co">Quince Market Insights</p>
+                      <ul class="rg-exp-bullets">
+                        <li>Led the development of professional research reports, corporate presentations and marketing communication materials.</li>
+                        <li>Standardized report templates, presentation layouts and brand identity assets.</li>
+                        <li>Created data-driven infographics, analytical charts and visual storytelling elements.</li>
+                        <li>Managed design workflows and ensured consistency across print and digital deliverables.</li>
+                        <li>Collaborated with research, sales and marketing teams to meet project requirements.</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- RIGHT COLUMN: Academics, Softwares, Key Skills, Other Info. -->
+              <div class="rg-col">
+                <div class="rg-sec">
+                  <span class="rg-sec-pill">Academics</span>
+                  <ul class="rg-acad-list">
+                    <li class="rg-acad-item"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><div class="rg-acad-txt"><p class="rg-acad-deg">User Experience Design (UX Design)</p><p class="rg-acad-org">2025 &middot; LearnVern Pvt Ltd</p></div></li>
+                    <li class="rg-acad-item"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><div class="rg-acad-txt"><p class="rg-acad-deg">B.A. 3rd Year (Appeared)</p><p class="rg-acad-org">2016 &middot; Tilak University, Pune</p></div></li>
+                    <li class="rg-acad-item"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><div class="rg-acad-txt"><p class="rg-acad-deg">Graphics &amp; Web Design</p><p class="rg-acad-org">2015 &middot; Arena Multimedia, Pune</p></div></li>
+                    <li class="rg-acad-item"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><div class="rg-acad-txt"><p class="rg-acad-deg">H.S.C. (Higher Secondary)</p><p class="rg-acad-org">2012 &middot; Pune Board</p></div></li>
+                    <li class="rg-acad-item"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><div class="rg-acad-txt"><p class="rg-acad-deg">S.S.C. (Secondary School)</p><p class="rg-acad-org">2010 &middot; Pune Board</p></div></li>
+                    <li class="rg-acad-item"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><div class="rg-acad-txt"><p class="rg-acad-deg">Drawing Exam (B Grade)</p><p class="rg-acad-org">2009 &middot; Maharashtra State Board</p></div></li>
+                  </ul>
+                </div>
+
+                <div class="rg-sec">
+                  <span class="rg-sec-pill">Softwares</span>
+                  <div class="rg-soft-grid">
+                    <div class="rg-app"><span class="rg-app-ico rg-app-ps" aria-hidden="true">Ps</span><span class="rg-app-lbl">Photoshop</span></div>
+                    <div class="rg-app"><span class="rg-app-ico rg-app-ai" aria-hidden="true">Ai</span><span class="rg-app-lbl">Illustrator</span></div>
+                    <div class="rg-app"><span class="rg-app-ico rg-app-id" aria-hidden="true">Id</span><span class="rg-app-lbl">InDesign</span></div>
+                    <div class="rg-app"><span class="rg-app-ico rg-app-pr" aria-hidden="true">Pr</span><span class="rg-app-lbl">Premiere</span></div>
+                    <div class="rg-app"><span class="rg-app-ico rg-app-fg" aria-hidden="true"><svg viewBox="0 0 38 57" aria-hidden="true"><path d="M19 28.5A9.5 9.5 0 1 1 28.5 19a9.5 9.5 0 0 1-9.5 9.5z" fill="#1ABCFE"/><path d="M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0z" fill="#0ACF83"/><path d="M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19z" fill="#FF7262"/><path d="M0 9.5A9.5 9.5 0 0 0 9.5 19H19V0H9.5A9.5 9.5 0 0 0 0 9.5z" fill="#F24E1E"/><path d="M0 28.5A9.5 9.5 0 0 0 9.5 38H19V19H9.5A9.5 9.5 0 0 0 0 28.5z" fill="#A259FF"/></svg></span><span class="rg-app-lbl">Figma</span></div>
+                    <div class="rg-app"><span class="rg-app-ico rg-app-xd" aria-hidden="true">Xd</span><span class="rg-app-lbl">Adobe XD</span></div>
+                    <div class="rg-app"><span class="rg-app-ico rg-app-pp" aria-hidden="true">P</span><span class="rg-app-lbl">PowerPoint</span></div>
+                    <div class="rg-app"><span class="rg-app-ico rg-app-wd" aria-hidden="true">W</span><span class="rg-app-lbl">MS Word</span></div>
+                    <div class="rg-app"><span class="rg-app-ico rg-app-xl" aria-hidden="true">X</span><span class="rg-app-lbl">MS Excel</span></div>
+                  </div>
+                </div>
+
+                <div class="rg-sec">
+                  <span class="rg-sec-pill">Key Skills</span>
+                  <ul class="rg-skill-list">
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Graphic &amp; Creative Design</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>UI/UX &amp; Wireframing</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Brand Identity &amp; Collateral</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Presentations &amp; Pitch Decks</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Infographics &amp; Data Visuals</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Packaging, Print &amp; Social Media</span></li>
+                  </ul>
+                </div>
+
+                <div class="rg-sec">
+                  <span class="rg-sec-pill">Other Info.</span>
+                  <div>
+                    <p class="rg-other-label">Languages</p>
+                    <p class="rg-other-val">English, Marathi, Hindi</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <footer class="rg-foot">
+              <div class="rg-contact-tab">
+                Contact Me
+                <span class="rg-mail-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
+              </div>
+              <div class="rg-foot-info">
+                <a class="rg-foot-item" href="tel:+919561843630"><span class="rg-foot-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="rg-foot-txt">+91 956 184 3630 &middot; +91 960 786 0818</span></a>
+                <a class="rg-foot-item" href="mailto:pratikhajgude912@gmail.com"><span class="rg-foot-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span class="rg-foot-txt">pratikhajgude912@gmail.com</span></a>
+              </div>
+              <span class="rg-pg-badge">Page 1 of 2 &rarr;</span>
+            </footer>
           </div>
+        </section>
 
-          <!-- RIGHT ZONE (~30%): Software Skills icon tiles & Concise Experience -->
-          <div class="rs-col-right">
-            <section class="rs-skills-sec" aria-label="Software skills">
-              <h3 class="rs-sec-h">Skills</h3>
-              <div class="rs-skill-grid">
-                <div class="rs-tile"><span class="rs-ico rs-ico-ps" aria-hidden="true">Ps</span><span class="rs-tile-lbl">Photoshop</span></div>
-                <div class="rs-tile"><span class="rs-ico rs-ico-ai" aria-hidden="true">Ai</span><span class="rs-tile-lbl">Illustrator</span></div>
-                <div class="rs-tile"><span class="rs-ico rs-ico-id" aria-hidden="true">Id</span><span class="rs-tile-lbl">InDesign</span></div>
-                <div class="rs-tile"><span class="rs-ico rs-ico-pr" aria-hidden="true">Pr</span><span class="rs-tile-lbl">Premiere Pro</span></div>
-                <div class="rs-tile"><span class="rs-ico rs-ico-fig" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M8.5 3h3.5v6H8.5a3 3 0 1 1 0-6Z" fill="#F24E1E"/><path d="M12 3h3.5a3 3 0 1 1 0 6H12V3Z" fill="#FF7262"/><path d="M12 12a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z" fill="#1ABCFE"/><path d="M8.5 9H12v6H8.5a3 3 0 1 1 0-6Z" fill="#A259FF"/><path d="M8.5 15H12v3a3 3 0 1 1-3.5-3Z" fill="#0ACF83"/></svg></span><span class="rs-tile-lbl">Figma</span></div>
-                <div class="rs-tile"><span class="rs-ico rs-ico-xd" aria-hidden="true">Xd</span><span class="rs-tile-lbl">Adobe XD</span></div>
-                <div class="rs-tile"><span class="rs-ico rs-ico-ppt" aria-hidden="true">P</span><span class="rs-tile-lbl">PowerPoint</span></div>
-                <div class="rs-tile"><span class="rs-ico rs-ico-doc" aria-hidden="true">W</span><span class="rs-tile-lbl">MS Word</span></div>
+        <!-- ==================== PAGE 2 ==================== -->
+        <section class="rg-page rg-page-2" aria-label="Resume page 2">
+          <header class="rg-p2-head">
+            <div class="rg-p2-brand">
+              <div class="rg-p2-avatar" aria-hidden="true"><img src="/assets/aistudio/Firefly_gpt-image_expand_the_attached_image_to_both_side_and_replace_texture_paper_background_to_white_414881_877802a5.png" alt=""></div>
+              <div class="rg-p2-title-col">
+                <span class="rg-p2-name">Pratik Hajgude</span>
+                <span class="rg-p2-role">Creative Designer &middot; 8+ Yrs</span>
               </div>
-            </section>
+            </div>
+            <nav class="rg-p2-links" aria-label="Portfolio and contact links">
+              <a class="rg-link-chip" href="https://www.behance.net/pratik08" target="_blank" rel="noopener noreferrer"><span class="rg-link-ico be" aria-hidden="true">B&#275;</span><span class="rg-link-txt">Behance</span><span class="rg-link-ext" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9L9 3M4.5 3H9v4.5"/></svg></span></a>
+              <a class="rg-link-chip" href="https://www.linkedin.com/in/pratik-hajgude-447226114/" target="_blank" rel="noopener noreferrer"><span class="rg-link-ico li" aria-hidden="true">in</span><span class="rg-link-txt">LinkedIn</span><span class="rg-link-ext" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9L9 3M4.5 3H9v4.5"/></svg></span></a>
+              <a class="rg-link-chip" href="mailto:pratikhajgude912@gmail.com"><span class="rg-link-ico mail" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span class="rg-link-txt">pratikhajgude912@gmail.com</span></a>
+            </nav>
+          </header>
 
-            <section class="rs-exp" aria-label="Professional experience">
-              <h3 class="rs-sec-h">Experience</h3>
-              <div class="rs-exp-list">
-                <div class="rs-exp-item">
-                  <p class="rs-exp-date">Mar 2025 &ndash; Present</p>
-                  <p class="rs-exp-head">Chittlesoft Solutions <span class="rs-exp-role">&middot; Creative Designer</span></p>
-                  <p class="rs-exp-desc">Executive presentations, analytical reports, product UI/UX interfaces, and AI-assisted production workflows.</p>
-                </div>
-                <div class="rs-exp-item">
-                  <p class="rs-exp-date">Aug 2024 &ndash; Feb 2025</p>
-                  <p class="rs-exp-head">SkyQuest <span class="rs-exp-role">&middot; Graphics Team Lead</span></p>
-                  <p class="rs-exp-desc">Managed visual quality and brand consistency across syndicated publications, client decks, and digital UI.</p>
-                </div>
-                <div class="rs-exp-item">
-                  <p class="rs-exp-date">Aug 2021 &ndash; Jul 2024</p>
-                  <p class="rs-exp-head">Quince Market Insights <span class="rs-exp-role">&middot; Graphics Team Lead</span></p>
-                  <p class="rs-exp-desc">Standardized report templates, executive slide systems, brand assets, and multi-format marketing visuals.</p>
-                </div>
-                <div class="rs-exp-item">
-                  <p class="rs-exp-date">Feb 2021 &ndash; Jul 2021</p>
-                  <p class="rs-exp-head">Market Research Future <span class="rs-exp-role">&middot; Senior Graphics Designer</span></p>
-                  <p class="rs-exp-desc">Partnered with research and marketing teams on rapid-turnaround data charts, sales decks, and PDF reports.</p>
-                </div>
-                <div class="rs-exp-item">
-                  <p class="rs-exp-date">Jan 2020 &ndash; Dec 2020</p>
-                  <p class="rs-exp-head">Contrive Datum Insights <span class="rs-exp-role">&middot; Senior Graphics Designer</span></p>
-                  <p class="rs-exp-desc">Created modular B2B PowerPoint templates and executive infographics engineered for clear insight scanning.</p>
-                </div>
-                <div class="rs-exp-item">
-                  <p class="rs-exp-date">Mar 2018 &ndash; Dec 2019</p>
-                  <p class="rs-exp-head">Databridge Market Research <span class="rs-exp-role">&middot; Senior Graphics Designer</span></p>
-                  <p class="rs-exp-desc">Designed custom editorial illustrations alongside cohesive print collateral and digital campaign visuals.</p>
-                </div>
-                <div class="rs-exp-item">
-                  <p class="rs-exp-date">Oct 2016 &ndash; Feb 2018</p>
-                  <p class="rs-exp-head">Allied Analytics LLP <span class="rs-exp-role">&middot; Graphics Designer</span></p>
-                  <p class="rs-exp-desc">Built analytical data charts, formatted long-form reports, and assembled client presentation slides.</p>
+          <div class="rg-shell">
+            <div class="rg-blue-card">
+              <!-- LEFT COLUMN: Work Experience Cont. (Roles 4–7) -->
+              <div class="rg-col">
+                <div class="rg-sec">
+                  <span class="rg-sec-pill">Work Experience &middot; Cont.</span>
+                  <div class="rg-exp-list">
+                    <div class="rg-exp-item">
+                      <p class="rg-exp-head"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Senior Graphics Designer | Feb &ndash; Jul 2021</span></p>
+                      <p class="rg-exp-co">Market Research Future</p>
+                      <ul class="rg-exp-bullets">
+                        <li>Designed data-driven charts, analytical infographics and professional research publications.</li>
+                        <li>Developed corporate presentations, sales decks and business reports.</li>
+                        <li>Collaborated with research and marketing teams to transform complex information into clear visual communication.</li>
+                        <li>Managed multiple projects with tight deadlines and ensured high-quality deliverables.</li>
+                      </ul>
+                    </div>
+
+                    <div class="rg-exp-item">
+                      <p class="rg-exp-head"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Senior Graphics Designer | 2020</span></p>
+                      <p class="rg-exp-co">Contrive Datum Insights</p>
+                      <ul class="rg-exp-bullets">
+                        <li>Created professional B2B PowerPoint presentations, executive summaries and corporate infographics.</li>
+                        <li>Designed modular presentation templates to improve consistency and readability.</li>
+                        <li>Transformed complex research data into visually engaging charts and information graphics.</li>
+                        <li>Developed marketing and corporate communication materials for business audiences.</li>
+                      </ul>
+                    </div>
+
+                    <div class="rg-exp-item">
+                      <p class="rg-exp-head"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Senior Graphics Designer | 2018 &ndash; 2019</span></p>
+                      <p class="rg-exp-co">Databridge Market Research</p>
+                      <ul class="rg-exp-bullets">
+                        <li>Designed editorial illustrations, research reports and professional print publications.</li>
+                        <li>Developed cohesive visual assets for digital marketing campaigns and corporate communication.</li>
+                        <li>Created infographics, data charts and presentation materials.</li>
+                        <li>Maintained brand consistency across multiple design formats and deliverables.</li>
+                      </ul>
+                    </div>
+
+                    <div class="rg-exp-item">
+                      <p class="rg-exp-head"><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Graphics Designer | 2016 &ndash; 2018</span></p>
+                      <p class="rg-exp-co">Allied Analytics LLP</p>
+                      <ul class="rg-exp-bullets">
+                        <li>Designed analytical data charts, infographics and research-based visual content.</li>
+                        <li>Formatted and designed long-form market research reports and publications.</li>
+                        <li>Created professional client presentations and PowerPoint slides.</li>
+                        <li>Developed print and digital marketing materials while maintaining visual consistency.</li>
+                      </ul>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </section>
+
+              <!-- RIGHT COLUMN: AI-Powered Creative Design & Productivity + Scannable Portfolio QR -->
+              <div class="rg-col">
+                <div class="rg-sec">
+                  <span class="rg-sec-pill">AI-Powered Creative Design &amp; Productivity</span>
+                  <ul class="rg-skill-list">
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Generative AI for Creative Design</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>AI-Assisted Image Generation &amp; Editing</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>AI-Powered Visual Concept Development</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>AI-Assisted Graphic Design &amp; Ideation</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>AI Image Enhancement &amp; Background Generation</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>AI-Driven Creative Research &amp; Brainstorming</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>Prompt Engineering for Visual Content</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>AI-Assisted Content Creation</span></li>
+                    <li><span class="rg-ast" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1.2v9.6M1.8 3.6l8.4 4.8M10.2 3.6l-8.4 4.8"/></svg></span><span>AI-Powered Design Workflow Optimization</span></li>
+                  </ul>
+                </div>
+
+                <div class="rg-sec">
+                  <span class="rg-sec-pill">Portfolio &amp; Case Studies</span>
+                  <a class="rg-qr-card" href="https://prarts-design-07.ai.studio/" target="_blank" rel="noopener noreferrer" aria-label="Scan QR code to view portfolio">
+                    <div class="rg-qr-box"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 31 31" shape-rendering="crispEdges" aria-hidden="true"><path fill="#FFFFFF" d="M0 0h31v31H0z"/><path stroke="#111111" d="M1 1.5h7m2 0h1m1 0h2m2 0h2m2 0h1m2 0h7M1 2.5h1m5 0h1m5 0h1m5 0h1m1 0h1m1 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h5m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m6 0h3m2 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h3m3 0h1m2 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h3m2 0h5m4 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h3m1 0h2m2 0h1m2 0h2M1 9.5h1m1 0h5m4 0h1m2 0h1m2 0h3m2 0h5M2 10.5h4m2 0h4m6 0h4m1 0h3m3 0h1M2 11.5h1m1 0h1m2 0h1m1 0h1m6 0h3m2 0h1M1 12.5h3m1 0h2m1 0h2m3 0h1m1 0h1m1 0h1m1 0h4m2 0h2m1 0h1M3 13.5h1m1 0h3m1 0h1m1 0h1m6 0h1m5 0h1m1 0h2M6 14.5h1m4 0h1m1 0h3m1 0h1m1 0h3m1 0h3m3 0h1M2 15.5h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h5m1 0h1m1 0h2m1 0h4M1 16.5h1m1 0h1m1 0h2m3 0h1m1 0h1m1 0h1m1 0h1m6 0h1m1 0h1m2 0h1M2 17.5h1m1 0h2m1 0h2m1 0h1m1 0h1m2 0h1m2 0h1m1 0h1m1 0h1m3 0h2M1 18.5h1m1 0h1m1 0h2m3 0h2m5 0h9m1 0h1m1 0h1M1 19.5h1m3 0h3m4 0h1m3 0h1m2 0h1m1 0h1m1 0h1m3 0h1M1 20.5h1m1 0h2m4 0h1m5 0h3m2 0h1m4 0h1m2 0h1M1 21.5h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m3 0h1m1 0h2m1 0h5m1 0h3M9 22.5h3m2 0h2m1 0h5m3 0h5M1 23.5h7m2 0h3m1 0h5m1 0h2m1 0h1m1 0h3M1 24.5h1m5 0h1m1 0h1m1 0h2m1 0h1m1 0h2m1 0h3m3 0h1m3 0h1M1 25.5h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h4m2 0h5m1 0h2M1 26.5h1m1 0h3m1 0h1m1 0h4m4 0h1m2 0h1m3 0h1m1 0h4M1 27.5h1m1 0h3m1 0h1m1 0h2m2 0h1m2 0h1m1 0h3m1 0h7M1 28.5h1m5 0h1m3 0h1m3 0h3m3 0h1m3 0h2m1 0h1M1 29.5h7m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m1 0h1m2 0h3"/></svg></div>
+                    <p class="rg-qr-lead">Scan or click to explore design projects, case studies, and direct enquiry links.</p>
+                    <span class="rg-qr-url">prarts-design-07.ai.studio<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9L9 3M4.5 3H9v4.5"/></svg></span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <footer class="rg-foot">
+              <div class="rg-contact-tab">
+                Contact Me
+                <span class="rg-mail-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
+              </div>
+              <div class="rg-foot-info">
+                <a class="rg-foot-item" href="tel:+919561843630"><span class="rg-foot-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="rg-foot-txt">+91 956 184 3630 &middot; +91 960 786 0818</span></a>
+                <a class="rg-foot-item" href="mailto:pratikhajgude912@gmail.com"><span class="rg-foot-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span class="rg-foot-txt">pratikhajgude912@gmail.com</span></a>
+              </div>
+              <span class="rg-pg-badge">Page 2 of 2</span>
+            </footer>
           </div>
-        </div>
-
-        <!-- BOTTOM ZONE: Single horizontal contact row -->
-        <footer class="rs-contact" aria-label="Contact information">
-          <span class="rs-citem">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 11.2 18.8a19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7A2 2 0 0 1 22 16.9Z"/></svg>
-            <span><a href="tel:+919561843630">+91 956 184 3630</a> / <a href="tel:+919607860818">+91 960 786 0818</a></span>
-          </span>
-          <span class="rs-citem">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
-            <a href="mailto:pratikhajgude912@gmail.com">pratikhajgude912@gmail.com</a>
-          </span>
-          <span class="rs-citem">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>
-            <span>Solapur, Maharashtra, India</span>
-          </span>
-          <span class="rs-citem">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-            <a href="https://prarts-design-07.ai.studio/" target="_blank" rel="noopener noreferrer">prarts-design-07.ai.studio</a>
-          </span>
-          <span class="rs-citem">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v6M8 8v.01M12 17v-6M12 13a2.5 2.5 0 0 1 5 0v4"/></svg>
-            <a href="https://www.linkedin.com/in/pratik-hajgude-447226114/" target="_blank" rel="noopener noreferrer">linkedin.com/in/pratik-hajgude-447226114</a>
-          </span>
-        </footer>
+        </section>
       </article>
 
       <article class="rs-ats" id="rs-ats" hidden aria-label="ATS-friendly plain text resume">
         <p class="rs-ats-note">Single-column plain-text ATS version with clean linear structure and standard section headings for direct portal pasting or Word formatting.</p>
         <pre class="rs-ats-pre" id="rs-ats-pre">PRATIK HAJGUDE
 Multidisciplinary Creative Designer | Visual Communication, UI/UX & Presentation Design
-Solapur, Maharashtra, India
+Solapur, Maharashtra
 Phone: +91 956 184 3630 | +91 960 786 0818
 Email: pratikhajgude912@gmail.com
 Portfolio: https://prarts-design-07.ai.studio/
@@ -2966,35 +3489,50 @@ AI-Powered Creative Design & Productivity:
 
 PROFESSIONAL EXPERIENCE
 
-Creative Designer | Chittlesoft Solutions, Pune | Mar 2025 - Present
-- Deliver corporate slide decks, analytical reports, marketing graphics, and brand-aligned UI/UX touchpoints for client and internal teams.
-- Structure complex business and technical content into clear infographics, executive charts, and clean digital layouts.
-- Integrate AI-powered tools into daily production workflows to speed ideation and asset creation while upholding visual quality.
+Creative Designer | Chittlesoft Solutions | 2025 - Present
+- Design high-impact executive presentations, corporate reports, analytical documents and business communication materials.
+- Develop intuitive UI/UX interfaces, wireframes and visual layouts for digital products.
+- Create engaging infographics, data visualizations and marketing creatives.
+- Leverage AI-assisted design workflows to improve creative productivity and streamline production.
+- Collaborate with cross-functional teams to translate business requirements into effective visual solutions.
 
-Graphics Team Lead | SkyQuest, Ahmedabad | Aug 2024 - Feb 2025
-- Oversaw visual quality and brand compliance across syndicated market research publications, client decks, and digital product UI.
-- Translated dense quantitative research into accessible infographics and consistent multi-page report formatting.
+Graphics Team Lead | SkyQuest | 2024 - 2025
+- Led graphic design activities while maintaining visual quality and brand consistency across projects.
+- Designed syndicated research publications, corporate presentations and marketing collateral.
+- Supervised design execution, reviewed creative deliverables and coordinated project priorities.
+- Developed digital UI layouts and visual communication assets.
+- Ensured timely delivery of multiple design projects while maintaining quality standards.
 
-Graphics Team Lead | Quince Market Insights, Pune | Aug 2021 - Jul 2024
-- Led multi-format graphic production spanning executive slide systems, custom illustrations, print collateral, and industry research reports.
-- Standardized report and presentation templates across a three-year leadership tenure to strengthen readability and brand cohesion.
-- Designed user-centered digital interfaces and client visual systems aligned with corporate brand guidelines.
+Graphics Team Lead | Quince Market Insights | 2021 - 2024
+- Led the development of professional research reports, corporate presentations and marketing communication materials.
+- Standardized report templates, presentation layouts and brand identity assets.
+- Created data-driven infographics, analytical charts and visual storytelling elements.
+- Managed design workflows and ensured consistency across print and digital deliverables.
+- Collaborated with research, sales and marketing teams to meet project requirements.
 
-Senior Graphics Designer | Market Research Future, Pune | Feb 2021 - Jul 2021
-- Partnered directly with analysts and marketing specialists to turn project briefs into publication-ready reports and sales decks.
-- Produced clear data charts and summary infographics engineered for fast executive and stakeholder scanning.
+Senior Graphics Designer | Market Research Future | Feb - Jul 2021
+- Designed data-driven charts, analytical infographics and professional research publications.
+- Developed corporate presentations, sales decks and business reports.
+- Collaborated with research and marketing teams to transform complex information into clear visual communication.
+- Managed multiple projects with tight deadlines and ensured high-quality deliverables.
 
-Senior Graphics Designer | Contrive Datum Insights, Pune | Jan 2020 - Dec 2020
-- Built modular PowerPoint templates, B2B infographics, and cohesive report layouts emphasizing at-a-glance data clarity.
-- Standardized typographic hierarchy and grid structure across recurring research deliverables.
+Senior Graphics Designer | Contrive Datum Insights | 2020
+- Created professional B2B PowerPoint presentations, executive summaries and corporate infographics.
+- Designed modular presentation templates to improve consistency and readability.
+- Transformed complex research data into visually engaging charts and information graphics.
+- Developed marketing and corporate communication materials for business audiences.
 
-Senior Graphics Designer | Databridge Market Research, Pune | Mar 2018 - Dec 2019
-- Created bespoke editorial illustrations, marketing graphics, and print-and-digital collateral matching corporate brand guidelines.
-- Collaborated with researchers and marketing teams to convert technical insights into cohesive client presentations.
+Senior Graphics Designer | Databridge Market Research | 2018 - 2019
+- Designed editorial illustrations, research reports and professional print publications.
+- Developed cohesive visual assets for digital marketing campaigns and corporate communication.
+- Created infographics, data charts and presentation materials.
+- Maintained brand consistency across multiple design formats and deliverables.
 
-Graphics Designer | Allied Analytics LLP, Pune | Oct 2016 - Feb 2018
-- Produced analytical charts, formatted research reports, and presentation slide decks supporting consulting and marketing teams.
-- Maintained layout alignment, chart accuracy, and graphic consistency across print and digital deliverables.
+Graphics Designer | Allied Analytics LLP | 2016 - 2018
+- Designed analytical data charts, infographics and research-based visual content.
+- Formatted and designed long-form market research reports and publications.
+- Created professional client presentations and PowerPoint slides.
+- Developed print and digital marketing materials while maintaining visual consistency.
 
 EDUCATION & TRAINING
 - User Experience Design (UX Design) | LearnVern Pvt Ltd | Jan 2025 - Mar 2025
@@ -3440,6 +3978,241 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       lbEl.addEventListener("touchend", function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) lbShow(lbI + (dx < 0 ? 1 : -1)); }, { passive: true });
     })();
 
+    /* ---- Persistent Systems Annual Report 2026: authentic 10-page PDF editorial book viewer ---- */
+    (function () {
+      var shell = document.getElementById("arBookShell");
+      var proj = document.getElementById("persistentproj");
+      var stage = document.getElementById("bkStage");
+      var frame = document.getElementById("arFrame");
+      var mock = document.getElementById("arMock");
+      var mainImg = document.getElementById("arMainImg");
+      var countEl = document.getElementById("bkCount");
+      var posBadge = document.getElementById("arPosBadge");
+      var capMain = document.getElementById("arCapMain");
+      var capRef = document.getElementById("arCapRef");
+      var strip = document.getElementById("arStrip");
+      var prevBtn = document.getElementById("bkPrev");
+      var nextBtn = document.getElementById("bkNext");
+      var edgePrev = document.getElementById("arEdgePrev");
+      var edgeNext = document.getElementById("arEdgeNext");
+      var zOut = document.getElementById("bkZoomOut");
+      var zIn = document.getElementById("bkZoomIn");
+      var zReset = document.getElementById("bkZoomReset");
+      var fsBtn = document.getElementById("bkFsBtn");
+      if (!shell || !proj || !stage || !frame || !mock || !mainImg || !strip) return;
+
+      // Exact 10 original pages extracted directly from the attached Annual Report 2026 PDF
+      var SLIDES = [
+        { src: "ar2026/p01.webp", kind: "cover",  w: 1200, h: 1553, badge: "p.1",  label: "Cover",         ref: "PDF p. 1",                     title: "Front Cover",                                 note: "Re(AI)magining™ the Enterprise — hardcover presentation of the original cover art." },
+        { src: "ar2026/p02.webp", kind: "single", w: 1200, h: 1553, badge: "p.2",  label: "Opening Page",  ref: "PDF p. 2",                     title: "36th Annual General Meeting",                 note: "Standalone full-page opening visual with meeting details, dividend note, and QR access." },
+        { src: "ar2026/p03.webp", kind: "spread", w: 2200, h: 1424, badge: "p.3",  label: "Spread 1",      ref: "PDF p. 3 · Contents",          title: "Table of Contents",                           note: "Multi-column editorial index hierarchy organizing narrative, ESG, AI, and financial sections." },
+        { src: "ar2026/p04.webp", kind: "spread", w: 2200, h: 1424, badge: "p.4",  label: "Spread 2",      ref: "PDF p. 4 · Report pp. 6–7",    title: "Re(AI)magining™ the Enterprise",              note: "Full-bleed orange-to-indigo wave art opening paired with two-column editorial narrative." },
+        { src: "ar2026/p05.webp", kind: "spread", w: 2200, h: 1424, badge: "p.5",  label: "Spread 3",      ref: "PDF p. 5 · Report pp. 8–9",    title: "Message from the Chairman",                   note: "Executive portrait of Dr. Anand Deshpande, highlighted pull quote, and shareholder letter." },
+        { src: "ar2026/p09.webp", kind: "spread", w: 2200, h: 1424, badge: "p.9",  label: "Spread 4",      ref: "PDF p. 9 · Report pp. 16–17",  title: "FY26 Performance Highlights",                 note: "Headline KPIs, IPO-to-FY26 revenue trajectory, EBIT/PAT charts, dividend, and stock performance." },
+        { src: "ar2026/p19.webp", kind: "spread", w: 2200, h: 1424, badge: "p.19", label: "Spread 5",      ref: "PDF p. 19 · Report pp. 36–37", title: "Environmental Stewardship",                   note: "Full-bleed solar and wind photography paired with structured ESG metrics and Net-Zero commitment." },
+        { src: "ar2026/p32.webp", kind: "spread", w: 2200, h: 1424, badge: "p.32", label: "Spread 6",      ref: "PDF p. 32 · Report pp. 62–63", title: "The AI-Orchestrated Enterprise",              note: "The 3C Framework architecture infographic detailing Core, Context, and Coordination layers." },
+        { src: "ar2026/p40.webp", kind: "spread", w: 2200, h: 1424, badge: "p.40", label: "Spread 7",      ref: "PDF p. 40 · Report pp. 78–79", title: "Navigating the Failure Trap — AI Value Compass", note: "IIM Ahmedabad × Persistent halftone compass illustration with research callouts." },
+        { src: "ar2026/p71.webp", kind: "spread", w: 2200, h: 1424, badge: "p.71", label: "Spread 8",      ref: "PDF p. 71 · Report pp. 140–141", title: "Financial Highlights & Performance",        note: "Six multi-year bar charts alongside consolidated Profit & Loss statement and ratio tables." }
+      ];
+
+      var idx = 0;
+      var zoom = 1;
+      var preloaded = false;
+      var swapTimer = null;
+      var reducedMQ = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      // Build real preview thumbnail strip
+      var thumbs = SLIDES.map(function (s, i) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "ar-thumb";
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", i === 0 ? "true" : "false");
+        b.setAttribute("aria-current", i === 0 ? "true" : "false");
+        b.setAttribute("aria-label", s.label + " — " + s.title + " (" + s.ref + ")");
+        var box = document.createElement("span");
+        box.className = "ar-thumb-box " + (s.kind === "spread" ? "is-spread" : "is-port");
+        var im = document.createElement("img");
+        im.src = s.src;
+        im.alt = "";
+        im.loading = "lazy";
+        im.decoding = "async";
+        box.appendChild(im);
+        var lbl = document.createElement("span");
+        lbl.className = "ar-thumb-lbl";
+        lbl.textContent = s.badge;
+        b.appendChild(box);
+        b.appendChild(lbl);
+        b.addEventListener("click", function () { show(i); });
+        strip.appendChild(b);
+        return b;
+      });
+
+      function ensureEdges(showEdges) {
+        var existing = mock.querySelectorAll(".ar-spread-edge, .ar-gutter");
+        if (showEdges && existing.length === 0) {
+          var l = document.createElement("span"); l.className = "ar-spread-edge is-l"; l.setAttribute("aria-hidden", "true");
+          var r = document.createElement("span"); r.className = "ar-spread-edge is-r"; r.setAttribute("aria-hidden", "true");
+          var g = document.createElement("span"); g.className = "ar-gutter"; g.setAttribute("aria-hidden", "true");
+          mock.appendChild(l);
+          mock.appendChild(r);
+          mock.appendChild(g);
+        } else if (!showEdges && existing.length > 0) {
+          Array.prototype.forEach.call(existing, function (el) { el.remove(); });
+        }
+      }
+
+      function applySlide(i) {
+        var s = SLIDES[i];
+        frame.className = "ar-frame ar-frame--" + s.kind;
+        mock.className = s.kind === "cover" ? "ar-mock-cover" : s.kind === "single" ? "ar-mock-single" : "ar-mock-spread";
+        ensureEdges(s.kind === "spread");
+        mainImg.src = s.src;
+        mainImg.width = s.w;
+        mainImg.height = s.h;
+        mainImg.alt = "Persistent Systems Annual Report 2026 — " + s.title + " (" + s.ref + ")";
+        countEl.innerHTML = s.label + " <span>· " + s.ref + "</span>";
+        posBadge.textContent = (i + 1) + " / " + SLIDES.length;
+        capMain.innerHTML = "";
+        var st = document.createElement("strong");
+        st.textContent = s.title;
+        capMain.appendChild(st);
+        capMain.appendChild(document.createTextNode(s.note));
+        capRef.textContent = s.ref;
+        prevBtn.disabled = i <= 0;
+        nextBtn.disabled = i >= SLIDES.length - 1;
+        edgePrev.disabled = i <= 0;
+        edgeNext.disabled = i >= SLIDES.length - 1;
+        thumbs.forEach(function (t, j) {
+          var active = j === i;
+          t.setAttribute("aria-current", active ? "true" : "false");
+          t.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        // Keep active thumbnail smoothly visible inside the horizontal strip
+        var act = thumbs[i];
+        if (act && strip.scrollWidth > strip.clientWidth) {
+          var targetLeft = act.offsetLeft - (strip.clientWidth - act.offsetWidth) / 2;
+          strip.scrollTo({ left: Math.max(0, targetLeft), behavior: (reducedMQ && reducedMQ.matches) ? "auto" : "smooth" });
+        }
+        stage.scrollTop = 0;
+        stage.scrollLeft = 0;
+      }
+
+      function show(n, instant) {
+        var next = Math.max(0, Math.min(SLIDES.length - 1, n));
+        if (next === idx && mainImg.getAttribute("src") === SLIDES[next].src && !instant) return;
+        idx = next;
+        clearTimeout(swapTimer);
+        if (instant || (reducedMQ && reducedMQ.matches)) {
+          frame.classList.remove("is-swapping");
+          applySlide(idx);
+          return;
+        }
+        frame.classList.add("is-swapping");
+        swapTimer = setTimeout(function () {
+          applySlide(idx);
+          requestAnimationFrame(function () { frame.classList.remove("is-swapping"); });
+        }, 120);
+      }
+
+      function step(dir) { show(idx + dir); }
+
+      function setZoom(z) {
+        zoom = Math.max(1, Math.min(2, Math.round(z * 100) / 100));
+        frame.style.setProperty("--ar-z", String(zoom));
+        zReset.textContent = Math.round(zoom * 100) + "%";
+        zOut.disabled = zoom <= 1;
+        zIn.disabled = zoom >= 2;
+      }
+
+      function preloadAll() {
+        if (preloaded) return;
+        preloaded = true;
+        SLIDES.forEach(function (s, i) {
+          if (i === 0) return;
+          var im = new Image();
+          im.decoding = "async";
+          im.src = s.src;
+        });
+      }
+
+      function syncFsIcon() {
+        var active = document.fullscreenElement === shell || shell.classList.contains("bk-fs");
+        var onI = fsBtn.querySelector(".bk-fs-on"), offI = fsBtn.querySelector(".bk-fs-off");
+        if (onI && offI) { onI.style.display = active ? "none" : ""; offI.style.display = active ? "" : "none"; }
+        fsBtn.setAttribute("aria-label", active ? "Exit fullscreen" : "Toggle fullscreen");
+      }
+
+      function toggleFs() {
+        if (document.fullscreenElement === shell) {
+          document.exitFullscreen().catch(function () {});
+        } else if (shell.classList.contains("bk-fs")) {
+          shell.classList.remove("bk-fs");
+          syncFsIcon();
+        } else if (shell.requestFullscreen) {
+          shell.requestFullscreen().catch(function () {
+            shell.classList.add("bk-fs");
+            syncFsIcon();
+          });
+        } else {
+          shell.classList.add("bk-fs");
+          syncFsIcon();
+        }
+      }
+
+      prevBtn.addEventListener("click", function () { step(-1); });
+      nextBtn.addEventListener("click", function () { step(1); });
+      edgePrev.addEventListener("click", function () { step(-1); });
+      edgeNext.addEventListener("click", function () { step(1); });
+      zOut.addEventListener("click", function () { setZoom(zoom - 0.25); });
+      zIn.addEventListener("click", function () { setZoom(zoom + 0.25); });
+      zReset.addEventListener("click", function () { setZoom(1); });
+      fsBtn.addEventListener("click", toggleFs);
+      document.addEventListener("fullscreenchange", syncFsIcon);
+
+      // Keyboard navigation when Persistent project view is open
+      document.addEventListener("keydown", function (e) {
+        if (!proj.classList.contains("open") || lbEl.classList.contains("on")) return;
+        if (e.key === "Escape" && (document.fullscreenElement === shell || shell.classList.contains("bk-fs"))) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          if (document.fullscreenElement === shell) document.exitFullscreen().catch(function () {});
+          shell.classList.remove("bk-fs");
+          syncFsIcon();
+          return;
+        }
+        if (e.key === "ArrowRight") step(1);
+        else if (e.key === "ArrowLeft") step(-1);
+      });
+
+      // Touch swipe navigation on stage (disabled while zoomed so user can pan freely)
+      var sx = null, sy = 0;
+      stage.addEventListener("touchstart", function (e) {
+        if (zoom === 1 && e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null;
+      }, { passive: true });
+      stage.addEventListener("touchend", function (e) {
+        if (sx === null || zoom > 1) return;
+        var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+        sx = null;
+        if (Math.abs(dx) > 46 && Math.abs(dx) > 1.4 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
+      }, { passive: true });
+
+      // Preload all 9 remaining spreads and reset zoom cleanly when opened
+      if ("MutationObserver" in window) {
+        var wasOpen = proj.classList.contains("open");
+        if (wasOpen) preloadAll();
+        new MutationObserver(function () {
+          var isOpen = proj.classList.contains("open");
+          if (isOpen && !wasOpen) { preloadAll(); setZoom(1); show(idx, true); }
+          if (!isOpen && wasOpen && shell.classList.contains("bk-fs")) { shell.classList.remove("bk-fs"); syncFsIcon(); }
+          wasOpen = isOpen;
+        }).observe(proj, { attributes: true, attributeFilter: ["class"] });
+      }
+
+      setZoom(1);
+      show(0, true);
+    })();
+
     function openWork(filterKey) {
       var targetFilter = filterKey || "all";
       function applyFilter() {
@@ -3597,6 +4370,7 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
        The scene follows your brief: a 1350px perspective; a continuous progress that slowly turns the stack (it rests on each card, then moves to the next); cards pushed aside with smoothstep curves and sent past the screen edge with perspective maths; a tilt that follows the cursor and lags a little behind it; five stacked slices per card for a real edge. The front of a card is the project's cover, the back is the same cover blurred, with a magnetic stripe and the details in JetBrains Mono. */
     var W3 = [
       {"t": "Ashra Filter", "c": "UI/UX Design · Corporate Website", "d": "Corporate website for an industrial filtration manufacturer, built around clear product discovery and 40+ years of engineering credibility.", "f": "uiux", "href": "https://ashra-filter.com/", "img": "ashra-home.webp", "pos": "50% 0%", "bg": "#0b0908"},
+      {"t": "Persistent Systems – Annual Report 2026", "c": "Corporate Publication · Annual Report", "d": "Curated 10-page editorial book showcase drawn directly from the official Annual Report 2026 PDF — hardcover cover, opening visual, and eight selected two-page spreads.", "f": "print", "pj": "persistent", "img": "ar2026/cover-thumb.webp", "bg": "#f3f1ec"},
       {"t": "Trendcast", "c": "UI/UX Design · Market Research Platform", "d": "9-page market intelligence web platform connecting vertical sector catalogs directly with structured report licensing and checkout.", "f": "uiux", "pj": "trend", "img": "trendcast.webp", "bg": "#ffffff"},
       {"t": "TrioXeon Logistics", "c": "UI/UX Design · Web & Mobile App", "d": "18 responsive desktop and mobile screens unifying global freight services, 3-step quotes, and live shipment tracking timelines.", "f": "uiux", "pj": "trio", "img": "trio-cover.webp", "bg": "#181820"},
       {"t": "Tarri Baj", "c": "Brand Identity & Packaging · Hospitality", "d": "Bilingual Marathi-Latin identity, chilli-T monogram, storefront signage, and delivery packaging system for a regional misal house.", "f": "brand", "pj": "tarribaj", "img": "tarribaj-01.webp", "fit": "contain", "bg": "#211a18"},
@@ -4186,18 +4960,56 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
     rsPrint.addEventListener("click", function () {
       rsPrinted = false; rsNote.textContent = ""; clearTimeout(rsTimer);
       try { window.print(); } catch (e) {}
-      rsTimer = setTimeout(function () { if (!rsPrinted) rsNote.textContent = rsSaver ? "Printing is blocked in this preview. Use Download to save the PDF, then print it from there." : "If no print window opened, your browser blocked printing here. Open the website in its own browser tab and press Print again."; }, 500);
+      rsTimer = setTimeout(function () { if (!rsPrinted) rsNote.textContent = "If no print window opened, your browser blocked printing here. Use Download PDF, or open the website in its own browser tab and press Print again."; }, 500);
     });
-    /* Download: on a normal website the link downloads the PDF by itself. Inside the Claude preview plain downloads are blocked, so there the page asks Claude's "downloads" ability to save the same file (the viewer confirms). */
-    var rsDl = document.getElementById("rs-dl"), rsSaver = null;
-    try { if (window.claude && window.claude.use) window.claude.use("downloads").then(function (d) { rsSaver = d || null; }, function () {}); } catch (e) {}
-    rsDl.addEventListener("click", function (e) {
-      if (!rsSaver) return; /* a normal website: the browser follows the link and saves the PDF */
-      e.preventDefault(); rsNote.textContent = "";
-      fetch(rsDl.getAttribute("href")).then(function (r) { if (!r.ok) throw new Error("missing"); return r.blob(); })
-        .then(function (blob) { return rsSaver.save({ filename: "Pratik_Hajgude_Resume.pdf", data: blob }); })
-        .catch(function (err) { if (err && err.code === "declined") return; rsNote.textContent = "The PDF could not be saved from here. Open the website in its own browser tab and press Download again."; });
-    });
+    /* Download: verify the response is a complete binary PDF (%PDF- ... %%EOF) before triggering a browser save so an error page or truncated response is never saved as a broken .pdf file. */
+    var rsDl = document.getElementById("rs-dl"), rsDlBusy = false;
+    function isValidPdfBytes(buf) {
+      if (!buf || buf.byteLength < 64) return false;
+      var bytes = new Uint8Array(buf);
+      if (bytes[0] !== 0x25 || bytes[1] !== 0x50 || bytes[2] !== 0x44 || bytes[3] !== 0x46 || bytes[4] !== 0x2D) return false;
+      var tailStart = Math.max(0, bytes.length - 1024);
+      var tail = "";
+      for (var i = tailStart; i < bytes.length; i++) tail += String.fromCharCode(bytes[i]);
+      return tail.indexOf("%%EOF") !== -1;
+    }
+    if (rsDl) {
+      rsDl.addEventListener("click", function (e) {
+        if (!window.fetch || !window.URL || !window.URL.createObjectURL) return;
+        e.preventDefault();
+        if (rsDlBusy) return;
+        rsDlBusy = true;
+        rsNote.textContent = "";
+        var href = rsDl.getAttribute("href") || "/Pratik_Hajgude_Resume.pdf";
+        fetch(href, { method: "GET", cache: "no-store", headers: { Accept: "application/pdf" } })
+          .then(function (r) {
+            if (!r.ok) throw new Error("http_" + r.status);
+            var ct = (r.headers.get("content-type") || "").toLowerCase();
+            if (ct.indexOf("application/pdf") === -1) throw new Error("bad_type");
+            return r.arrayBuffer();
+          })
+          .then(function (buf) {
+            if (!isValidPdfBytes(buf)) throw new Error("invalid_pdf");
+            var blob = new Blob([buf], { type: "application/pdf" });
+            var blobUrl = URL.createObjectURL(blob);
+            var tmp = document.createElement("a");
+            tmp.href = blobUrl;
+            tmp.download = rsDl.getAttribute("download") || "Pratik_Hajgude_Resume.pdf";
+            tmp.style.display = "none";
+            document.body.appendChild(tmp);
+            tmp.click();
+            document.body.removeChild(tmp);
+            setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 10000);
+          })
+          .catch(function (err) {
+            var code = err && err.message ? err.message : "";
+            rsNote.textContent = code === "http_429"
+              ? "Too many download requests right now. Please wait a moment and try again."
+              : "Could not download a valid PDF right now. Please refresh and try again, or use Print → Save as PDF.";
+          })
+          .finally(function () { rsDlBusy = false; });
+      });
+    }
     window.addEventListener("keydown", function (e) { /* capture phase: while the resume is open, Escape only closes it and Tab stays inside it */
       if (!rs.classList.contains("open")) return;
       if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); rsClose(); return; }

@@ -52,6 +52,7 @@ const ALLOWED_PAGE_LABELS: Record<string, string> = {
   'case-study:tarribaj': 'Tarri Baj Branding',
   'case-study:aakar': 'Aakar Logo & Brand Identity',
   'case-study:fresh': 'Fresh Farm UI/UX',
+  'case-study:persistent': 'Persistent Systems – Annual Report 2026',
 };
 
 const SENSITIVE_QUERY_KEYS = new Set([

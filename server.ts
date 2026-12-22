@@ -5,6 +5,40 @@ import type { NextFunction, Request, Response } from 'express';
 import { createAnalyticsRouter, createTelemetryMiddleware } from './server/analytics.ts';
 import { createJobAssistantRouter } from './server/routes.ts';
 import { pageRateLimiter } from './server/rate-limit.ts';
+import { closePool } from './src/db/index.ts';
+
+function isValidPdfFile(filePath: string): { valid: boolean; size: number } {
+  let fd: number | undefined;
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size < 64) {
+      return { valid: false, size: 0 };
+    }
+    fd = fs.openSync(filePath, 'r');
+    const header = Buffer.alloc(5);
+    fs.readSync(fd, header, 0, 5, 0);
+    if (header.toString('ascii') !== '%PDF-') {
+      return { valid: false, size: stat.size };
+    }
+    const tailLen = Math.min(1024, stat.size);
+    const tail = Buffer.alloc(tailLen);
+    fs.readSync(fd, tail, 0, tailLen, stat.size - tailLen);
+    if (!tail.includes(Buffer.from('%%EOF', 'ascii'))) {
+      return { valid: false, size: stat.size };
+    }
+    return { valid: true, size: stat.size };
+  } catch {
+    return { valid: false, size: 0 };
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore close error
+      }
+    }
+  }
+}
 
 const PORT = Number(process.env['PORT'] || 3000);
 const IS_PROD = process.env['NODE_ENV'] === 'production';
@@ -28,6 +62,49 @@ async function startServer() {
   // Catch-all 404 for unknown API endpoints so API failures are cleanly logged & never return HTML
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // Explicit resume PDF download route for consistent MIME, attachment, and cache-free delivery
+  app.get('/Pratik_Hajgude_Resume.pdf', pageRateLimiter, (_req, res) => {
+    const candidates = IS_PROD
+      ? [
+          path.join(DIST_DIR, 'Pratik_Hajgude_Resume.pdf'),
+          path.join(ROOT_DIR, 'public', 'Pratik_Hajgude_Resume.pdf'),
+          path.join(ROOT_DIR, 'Pratik_Hajgude_Resume.pdf'),
+        ]
+      : [
+          path.join(ROOT_DIR, 'public', 'Pratik_Hajgude_Resume.pdf'),
+          path.join(ROOT_DIR, 'Pratik_Hajgude_Resume.pdf'),
+          path.join(DIST_DIR, 'Pratik_Hajgude_Resume.pdf'),
+        ];
+    const pdfPath = candidates.find((p) => fs.existsSync(p));
+    if (!pdfPath) {
+      res.status(404).type('text/plain').send('Resume PDF not found.');
+      return;
+    }
+    const check = isValidPdfFile(pdfPath);
+    if (!check.valid) {
+      console.error('Resume PDF integrity check failed for:', path.basename(pdfPath), 'size:', check.size);
+      res.status(500).type('text/plain').send('Resume PDF is currently unavailable or incomplete.');
+      return;
+    }
+    res.sendFile(
+      pdfPath,
+      {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="Pratik_Hajgude_Resume.pdf"',
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+          'Pragma': 'no-cache',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      },
+      (err) => {
+        if (err && !res.headersSent) {
+          res.status(500).type('text/plain').send('Failed to send resume PDF.');
+        }
+      },
+    );
   });
 
   if (!IS_PROD) {
@@ -102,9 +179,28 @@ async function startServer() {
     res.status(status).type('text/plain').send(status === 404 ? '404 Not Found' : 'Something went wrong.');
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`PRARTS server listening on http://0.0.0.0:${PORT}`);
   });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}; shutting down gracefully...`);
+    const forceTimer = setTimeout(() => {
+      process.exit(1);
+    }, 10000);
+    forceTimer.unref();
+    server.close(() => {
+      void closePool().finally(() => {
+        clearTimeout(forceTimer);
+        process.exit(0);
+      });
+    });
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {
