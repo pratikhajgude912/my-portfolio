@@ -51,6 +51,44 @@ export async function apiRequest<T>(
   return data as T;
 }
 
+export async function analyticsApiRequest<T>(
+  path: string,
+  options: {
+    method?: string;
+    token?: string | null;
+    onUnauthorized?: () => void;
+  } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  const freshToken = (await getCurrentIdToken()) || options.token || null;
+  if (freshToken) {
+    headers.Authorization = `Bearer ${freshToken}`;
+  }
+
+  const resp = await fetch(`/api/analytics${path}`, {
+    method: options.method || 'GET',
+    headers,
+  });
+
+  const text = await resp.text();
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    data = { error: text || `HTTP ${resp.status}` };
+  }
+
+  if (resp.status === 401 && options.onUnauthorized) {
+    options.onUnauthorized();
+  }
+
+  if (!resp.ok) {
+    throw new ApiError(resp.status, String(data['error'] || `Request failed (${resp.status})`));
+  }
+
+  return data as T;
+}
+
 export function safeExternalUrl(rawUrl: string | undefined | null): string {
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) return '#';

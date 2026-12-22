@@ -23,6 +23,7 @@ export type JobStatus =
 
 export type DashboardSection =
   | 'overview'
+  | 'analytics'
   | 'matched'
   | 'approvals'
   | 'applications'

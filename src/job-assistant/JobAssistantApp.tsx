@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   X,
+  BarChart3,
 } from 'lucide-react';
 import { logOut, subscribeAuthState } from '../lib/firebase.ts';
 import { apiRequest } from './api.ts';
@@ -25,9 +26,11 @@ import { OverviewView } from './views/OverviewView.tsx';
 import { JobsView } from './views/JobsView.tsx';
 import { ApplicationsView } from './views/ApplicationsView.tsx';
 import { SettingsView } from './views/SettingsView.tsx';
+import { AnalyticsView } from './views/AnalyticsView.tsx';
 
 const NAV_ITEMS: Array<{ id: DashboardSection; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'analytics', label: 'Site Analytics', icon: BarChart3 },
   { id: 'matched', label: 'Matched Jobs', icon: Briefcase },
   { id: 'approvals', label: 'Pending Approvals', icon: Clock },
   { id: 'applications', label: 'Applications', icon: FileCheck2 },
@@ -35,7 +38,7 @@ const NAV_ITEMS: Array<{ id: DashboardSection; label: string; icon: React.Compon
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
-const VALID_SECTIONS: DashboardSection[] = ['overview', 'matched', 'approvals', 'applications', 'saved', 'settings'];
+const VALID_SECTIONS: DashboardSection[] = ['overview', 'analytics', 'matched', 'approvals', 'applications', 'saved', 'settings'];
 
 function getInitialQueryState(): { section: DashboardSection; jobId: number | null } {
   if (typeof window === 'undefined') return { section: 'overview', jobId: null };
@@ -341,6 +344,14 @@ export function JobAssistantApp() {
               onRunDiscovery={handleRunDiscovery}
               onOpenAddModal={() => setShowAddModal(true)}
               onNavigate={setSection}
+            />
+          )}
+
+          {section === 'analytics' && (
+            <AnalyticsView
+              token={token}
+              onUnauthorized={handleUnauthorized}
+              onNotify={notify}
             />
           )}
 

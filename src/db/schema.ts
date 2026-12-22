@@ -1,6 +1,7 @@
 import { relations } from 'drizzle-orm';
 import {
   doublePrecision,
+  index,
   integer,
   pgTable,
   serial,
@@ -175,6 +176,78 @@ export const integrationSettings = pgTable('integration_settings', {
   nextScheduledRunAt: text('next_scheduled_run_at').notNull().default(''),
   updatedAt: text('updated_at').notNull(),
 });
+
+export const analyticsSessions = pgTable(
+  'analytics_sessions',
+  {
+    id: serial('id').primaryKey(),
+    sessionKey: text('session_key').notNull().unique(),
+    visitorHash: text('visitor_hash').notNull(),
+    isReturning: integer('is_returning').notNull().default(0),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    durationSeconds: integer('duration_seconds').notNull().default(0),
+    pageViews: integer('page_views').notNull().default(1),
+    entryPage: text('entry_page').notNull().default('home'),
+    referrerSource: text('referrer_source').notNull().default('Direct'),
+    referrerUrl: text('referrer_url').notNull().default(''),
+    referrerHost: text('referrer_host').notNull().default(''),
+    countryCode: text('country_code').notNull().default(''),
+    countryName: text('country_name').notNull().default(''),
+    regionName: text('region_name').notNull().default(''),
+    cityName: text('city_name').notNull().default(''),
+    geoSource: text('geo_source').notNull().default('unavailable'),
+    deviceType: text('device_type').notNull().default('Unknown'),
+    browserName: text('browser_name').notNull().default('Other'),
+    isBot: integer('is_bot').notNull().default(0),
+  },
+  (table) => [
+    index('idx_analytics_sessions_started_at').on(table.startedAt),
+    index('idx_analytics_sessions_last_seen_at').on(table.lastSeenAt),
+    index('idx_analytics_sessions_visitor_hash').on(table.visitorHash),
+  ],
+);
+
+export const analyticsEvents = pgTable(
+  'analytics_events',
+  {
+    id: serial('id').primaryKey(),
+    eventKey: text('event_key').notNull().unique(),
+    sessionKey: text('session_key').notNull(),
+    visitorHash: text('visitor_hash').notNull(),
+    eventType: text('event_type').notNull(),
+    pageKey: text('page_key').notNull(),
+    pageLabel: text('page_label').notNull().default(''),
+    target: text('target').notNull().default(''),
+    metaJson: text('meta_json').notNull().default('{}'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_analytics_events_created_at').on(table.createdAt),
+    index('idx_analytics_events_type_created').on(table.eventType, table.createdAt),
+    index('idx_analytics_events_session_key').on(table.sessionKey),
+    index('idx_analytics_events_page_key').on(table.pageKey),
+  ],
+);
+
+export const httpTelemetryLogs = pgTable(
+  'http_telemetry_logs',
+  {
+    id: serial('id').primaryKey(),
+    method: text('method').notNull(),
+    path: text('path').notNull(),
+    statusCode: integer('status_code').notNull(),
+    durationMs: integer('duration_ms').notNull().default(0),
+    category: text('category').notNull().default('page'),
+    errorKind: text('error_kind').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_http_telemetry_created_at').on(table.createdAt),
+    index('idx_http_telemetry_status_created').on(table.statusCode, table.createdAt),
+    index('idx_http_telemetry_path').on(table.path),
+  ],
+);
 
 export const discoverySourcesRelations = relations(discoverySources, ({ many }) => ({
   jobs: many(jobs),

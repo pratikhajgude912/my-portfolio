@@ -35,3 +35,11 @@ export function createWebhookRateLimiter(limit = 30, windowMs = 15 * 60 * 1000) 
 }
 
 export const webhookRateLimiter = createWebhookRateLimiter();
+
+export const analyticsIngestRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many analytics events.' },
+});

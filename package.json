@@ -16,11 +16,14 @@
   "dependencies": {
     "@google/genai": "^3.8.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/d3-geo": "^3.1.1",
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^6.3.1",
+    "d3-geo": "^3.1.2",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
@@ -33,9 +36,12 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
     "tailwindcss": "^4.3.5",
+    "topojson-client": "^3.1.0",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "world-atlas": "^2.0.2"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {
