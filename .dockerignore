@@ -1,0 +1,8 @@
+.aistudio
+source-assets
+node_modules
+.git
+firebase-debug.log
+_tmp_*.png
+server/*.test.ts
+*.log

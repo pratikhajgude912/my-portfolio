@@ -1181,7 +1181,7 @@
   }
   @media (max-width: 599px) { .ff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ff-slide .pj-open { border-radius: 20px; } .ff-slide .pj-open img { border-radius: 15px; } .ff-sec { margin-top: 48px; } }
   @media (prefers-reduced-motion: reduce) { #freshproj.open .pj-slide { animation: none; } }
-  /* Persistent Systems – Annual Report 2026: gallery-white authentic PDF editorial showcase */
+  /* Persistent Systems – Annual Report 2026: gallery-white interactive StPageFlip digital book */
   #persistentproj .p-panel.ar-panel { background: #ffffff; color: #171513; border-radius: 26px; padding: clamp(22px, 3.4vw, 46px); border: 1px solid rgba(23, 21, 19, 0.08); box-shadow: 0 36px 90px rgba(0, 0, 0, 0.44); }
   #persistentproj .pj-lid { background: rgba(13, 6, 4, 0.96); }
   #persistentproj .pj-lid-row { margin: 0 0 max(20px, calc(26 * var(--s))); }
@@ -1203,7 +1203,7 @@
   .bk-ext-sub { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; font: 500 13px/1 var(--font); color: #3D3833; text-decoration: none; border-bottom: 1px solid rgba(23, 21, 19, 0.28); white-space: nowrap; transition: color 0.2s, border-color 0.2s; }
   .bk-ext-sub:hover { color: #C23C12; border-color: #C23C12; }
   .bk-ext-sub svg { width: 13px; height: 13px; }
-  /* Editorial book viewer shell */
+  /* Interactive flipbook viewer shell */
   .bk-shell { margin-top: max(24px, calc(34 * var(--s))); scroll-margin-top: 98px; border: 1px solid rgba(23, 21, 19, 0.1); border-radius: 18px; background: linear-gradient(180deg, #F8F7F4 0%, #EFECE6 100%); overflow: hidden; display: flex; flex-direction: column; }
   .bk-shell.bk-fs { position: fixed; inset: 0; z-index: 1200; margin: 0; border: 0; border-radius: 0; background: #F4F2ED; }
   .bk-shell:fullscreen { background: #F4F2ED; border: 0; border-radius: 0; width: 100%; height: 100%; }
@@ -1219,52 +1219,45 @@
   .bk-btn svg { width: 15px; height: 15px; flex: none; }
   .bk-zoom-lbl { min-width: 56px; padding: 0 8px; }
   .bk-sep { width: 1px; height: 22px; background: rgba(23, 21, 19, 0.12); margin: 0 2px; }
-  .ar-pos-badge { font-size: 12.5px; font-weight: 500; color: #5C5650; font-variant-numeric: tabular-nums; min-width: 48px; text-align: center; white-space: nowrap; }
-  /* Stage with scrollable zoomed viewport */
-  .ar-stage-wrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .bk-stage { position: relative; flex: 1; overflow: auto; display: flex; padding: clamp(26px, 3.8vw, 48px) clamp(18px, 4.5vw, 68px); min-height: clamp(390px, 50vw, 630px); background: radial-gradient(ellipse 80% 70% at 50% 42%, #FCFBFA 0%, #F1EFE9 72%, #E8E4DC 100%); touch-action: pan-x pan-y; scrollbar-width: thin; scrollbar-color: rgba(23, 21, 19, 0.24) transparent; }
-  .bk-shell.bk-fs .bk-stage, .bk-shell:fullscreen .bk-stage { min-height: 0; padding: 18px clamp(20px, 4vw, 64px); }
-  .ar-canvas { margin: auto; display: flex; align-items: center; justify-content: center; flex: none; }
+  .ar-pos-badge { font-size: 12.5px; font-weight: 500; color: #5C5650; font-variant-numeric: tabular-nums; min-width: 52px; text-align: center; white-space: nowrap; }
+  /* Photographed gallery stage for StPageFlip */
+  .ar-stage-wrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: radial-gradient(ellipse 82% 72% at 50% 42%, #FDFCF9 0%, #F1EFE9 72%, #E5E0D7 100%); }
+  .bk-stage { position: relative; flex: 1; overflow: auto; display: flex; padding: clamp(24px, 3.2vw, 42px) clamp(16px, 4.4vw, 68px); min-height: clamp(460px, 50vw, 690px); scrollbar-width: thin; scrollbar-color: rgba(23, 21, 19, 0.24) transparent; }
+  .bk-shell.bk-fs .bk-stage, .bk-shell:fullscreen .bk-stage { min-height: 0; padding: 20px clamp(20px, 4vw, 68px); }
+  .ar-flip-sizer { position: relative; margin: auto; flex: none; display: block; }
+  .ar-flip-zoom { position: relative; width: 100%; height: 100%; transform-origin: center center; transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
+  .ar-flip-zoom.is-zoomed { pointer-events: none; }
+  /* StPageFlip book container, fix upstream .sft__wrapper typo & photographic shadows */
+  .ar-flip-book { position: relative; margin: 0 auto; filter: drop-shadow(0 26px 38px rgba(23, 21, 19, 0.19)) drop-shadow(0 6px 12px rgba(23, 21, 19, 0.1)); transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1); }
+  .ar-flip-book.is-cover-front { transform: translateX(-25%); }
+  .ar-flip-book.is-cover-back { transform: translateX(25%); }
+  .ar-flip-book .stf__wrapper { position: relative; width: 100%; height: 100%; box-sizing: border-box; margin: 0 auto; }
+  .ar-flip-book .stf__outerShadow, .ar-flip-book .stf__innerShadow, .ar-flip-book .stf__hardShadow, .ar-flip-book .stf__hardInnerShadow { pointer-events: none; }
+  .ar-page { position: relative; background: #ffffff; overflow: hidden; box-sizing: border-box; }
+  .ar-page img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  /* Hardcover boards (front & back) */
+  .ar-page--cover { background: #1e1c1a; box-shadow: inset 0 0 0 1px rgba(23, 21, 19, 0.14); }
+  .ar-page--cover::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 18px; pointer-events: none; background: linear-gradient(90deg, rgba(23, 21, 19, 0.22) 0%, rgba(23, 21, 19, 0.06) 28%, rgba(255, 255, 255, 0.42) 58%, rgba(23, 21, 19, 0.14) 70%, rgba(255, 255, 255, 0.12) 82%, rgba(23, 21, 19, 0) 100%); }
+  .ar-page--backboard { background: linear-gradient(155deg, #252220 0%, #171513 100%); color: rgba(255, 255, 255, 0.72); display: flex; flex-direction: column; justify-content: flex-end; padding: 36px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+  .ar-page--backboard::before { content: ""; position: absolute; inset: 0 0 0 auto; width: 18px; pointer-events: none; background: linear-gradient(270deg, rgba(0, 0, 0, 0.34) 0%, rgba(255, 255, 255, 0.08) 58%, rgba(0, 0, 0, 0) 100%); }
+  .ar-back-mark { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(255, 255, 255, 0.56); padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+  /* Clean matte inside-front flyleaf so PDF p. 2 stands separately as right page */
+  .ar-page--endpaper { background: linear-gradient(90deg, #F3F0EA 0%, #F9F7F3 84%, #EDEAE2 100%); box-shadow: inset -12px 0 28px rgba(23, 21, 19, 0.07); }
+  .ar-page--endpaper::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 32px; pointer-events: none; background: linear-gradient(270deg, rgba(23, 21, 19, 0.14) 0%, rgba(23, 21, 19, 0.04) 40%, rgba(23, 21, 19, 0) 100%); }
+  /* Natural paper gutter & slight page curvature on open side-by-side spreads */
+  .ar-page--soft.stf__item.--left::after, .ar-page--left::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 36px; pointer-events: none; background: linear-gradient(270deg, rgba(23, 21, 19, 0.17) 0%, rgba(23, 21, 19, 0.06) 34%, rgba(23, 21, 19, 0.015) 68%, rgba(23, 21, 19, 0) 100%); }
+  .ar-page--soft.stf__item.--right::after, .ar-page--right::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 36px; pointer-events: none; background: linear-gradient(90deg, rgba(23, 21, 19, 0.17) 0%, rgba(23, 21, 19, 0.06) 34%, rgba(23, 21, 19, 0.015) 68%, rgba(23, 21, 19, 0) 100%); }
+  /* Outer subtle rim highlight so pages read like crisp heavy matte art stock */
+  .ar-page--soft { box-shadow: inset 0 0 0 1px rgba(23, 21, 19, 0.05); }
   /* Side edge navigation buttons */
-  .ar-edge-btn { position: absolute; top: 50%; transform: translateY(-50%); z-index: 6; width: 42px; height: 42px; border-radius: 999px; border: 1px solid rgba(23, 21, 19, 0.14); background: rgba(255, 255, 255, 0.9); color: #171513; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 24px rgba(23, 21, 19, 0.12); backdrop-filter: blur(6px); transition: background 0.18s, color 0.18s, border-color 0.18s, opacity 0.18s, transform 0.18s; }
+  .ar-edge-btn { position: absolute; top: 50%; transform: translateY(-50%); z-index: 12; width: 42px; height: 42px; border-radius: 999px; border: 1px solid rgba(23, 21, 19, 0.14); background: rgba(255, 255, 255, 0.92); color: #171513; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 24px rgba(23, 21, 19, 0.12); backdrop-filter: blur(6px); transition: background 0.18s, color 0.18s, border-color 0.18s, opacity 0.18s, transform 0.18s; }
   .ar-edge-btn:hover:not(:disabled) { background: #171513; color: #ffffff; border-color: #171513; transform: translateY(-50%) scale(1.04); }
   .ar-edge-btn:disabled { opacity: 0.22; cursor: not-allowed; }
   .ar-edge-btn.is-prev { left: 14px; }
   .ar-edge-btn.is-next { right: 14px; }
   .ar-edge-btn svg { width: 18px; height: 18px; }
-  /* Realistic book mockups (cover, standalone page 2, and open two-page spreads) */
-  .ar-frame { position: relative; transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); will-change: opacity, transform; }
-  .ar-frame.is-swapping { opacity: 0; transform: translateY(6px) scale(0.985); }
-  .ar-frame img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
-  /* 1) Hardcover Front Cover (PDF p. 1) */
-  .ar-frame--cover { width: calc(min(430px, 78vw) * var(--ar-z, 1)); aspect-ratio: 1530 / 1980; }
-  .bk-shell.bk-fs .ar-frame--cover, .bk-shell:fullscreen .ar-frame--cover { width: calc(min(500px, calc((100vh - 285px) * 0.7727)) * var(--ar-z, 1)); }
-  .ar-mock-cover { position: relative; width: 100%; height: 100%; border-radius: 2px 5px 5px 2px; background: #ffffff; box-shadow: 0 2px 6px rgba(23, 21, 19, 0.08), 10px 18px 36px rgba(23, 21, 19, 0.16), 24px 36px 70px rgba(23, 21, 19, 0.14); border: 1px solid rgba(23, 21, 19, 0.08); }
-  /* Right-side layered paper-block thickness + dark rear cover lip */
-  .ar-mock-cover::before { content: ""; position: absolute; top: 4px; bottom: 4px; right: -9px; width: 9px; border-radius: 0 2px 2px 0; background: repeating-linear-gradient(90deg, #E2DDD4 0 1px, #F4F1EB 1px 2.5px, #D4CEC2 2.5px 3.5px); box-shadow: inset 1px 0 2px rgba(23, 21, 19, 0.18), 4px 0 0 #37332F, 6px 8px 18px rgba(23, 21, 19, 0.16); z-index: -1; }
-  /* French-groove spine highlight & crease */
-  .ar-mock-cover::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 22px; border-radius: 2px 0 0 2px; pointer-events: none; background: linear-gradient(90deg, rgba(23, 21, 19, 0.18) 0%, rgba(23, 21, 19, 0.06) 24%, rgba(255, 255, 255, 0.44) 56%, rgba(23, 21, 19, 0.13) 68%, rgba(255, 255, 255, 0.16) 78%, rgba(23, 21, 19, 0) 100%); }
-  .ar-mock-cover img { border-radius: 2px 5px 5px 2px; }
-  /* 2) Separate Opening Visual (PDF p. 2) */
-  .ar-frame--single { width: calc(min(440px, 80vw) * var(--ar-z, 1)); aspect-ratio: 1530 / 1980; }
-  .bk-shell.bk-fs .ar-frame--single, .bk-shell:fullscreen .ar-frame--single { width: calc(min(505px, calc((100vh - 285px) * 0.7727)) * var(--ar-z, 1)); }
-  .ar-mock-single { position: relative; width: 100%; height: 100%; border-radius: 3px; background: #ffffff; border: 1px solid rgba(23, 21, 19, 0.09); box-shadow: 0 1px 4px rgba(23, 21, 19, 0.06), 0 16px 34px rgba(23, 21, 19, 0.12), 0 32px 68px rgba(23, 21, 19, 0.09); }
-  .ar-mock-single::after { content: ""; position: absolute; inset: 0; border-radius: 3px; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
-  .ar-mock-single img { border-radius: 2px; }
-  /* 3) Open Two-Page Spread Mockup (8 curated landscape sheets) */
-  .ar-frame--spread { width: calc(min(940px, calc(100vw - 220px)) * var(--ar-z, 1)); aspect-ratio: 3060 / 1980; }
-  .bk-shell.bk-fs .ar-frame--spread, .bk-shell:fullscreen .ar-frame--spread { width: calc(min(1180px, calc((100vh - 285px) * 1.5455)) * var(--ar-z, 1)); }
-  .ar-mock-spread { position: relative; width: 100%; height: 100%; border-radius: 3px; background: #ffffff; box-shadow: 0 2px 6px rgba(23, 21, 19, 0.08), 0 22px 44px rgba(23, 21, 19, 0.16), 0 40px 84px rgba(23, 21, 19, 0.13); border: 1px solid rgba(23, 21, 19, 0.1); }
-  /* Subtle hardcover board casing peeking behind the open book */
-  .ar-mock-spread::before { content: ""; position: absolute; inset: -5px -10px -6px -10px; border-radius: 5px; background: #2B2825; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 36px rgba(23, 21, 19, 0.18); z-index: -2; }
-  /* Paper-stack side edges on both left and right */
-  .ar-spread-edge { position: absolute; top: 1px; bottom: 1px; width: 6px; pointer-events: none; z-index: -1; }
-  .ar-spread-edge.is-l { left: -6px; border-radius: 2px 0 0 2px; background: repeating-linear-gradient(90deg, #D5CFC4 0 1px, #F4F1EB 1px 2.4px); box-shadow: inset -1px 0 2px rgba(23, 21, 19, 0.22); }
-  .ar-spread-edge.is-r { right: -6px; border-radius: 0 2px 2px 0; background: repeating-linear-gradient(90deg, #F4F1EB 0 1.4px, #D5CFC4 1.4px 2.4px); box-shadow: inset 1px 0 2px rgba(23, 21, 19, 0.22); }
-  .ar-mock-spread img { border-radius: 2px; }
-  /* Natural centre binding gutter & subtle dual-page curvature sheen */
-  .ar-gutter { position: absolute; inset: 0; border-radius: 2px; pointer-events: none; background: linear-gradient(90deg, rgba(23, 21, 19, 0.04) 0%, rgba(255, 255, 255, 0.06) 8%, rgba(255, 255, 255, 0.10) 24%, rgba(23, 21, 19, 0) 41%, rgba(23, 21, 19, 0.05) 46.8%, rgba(23, 21, 19, 0.22) 49.7%, rgba(23, 21, 19, 0.28) 50%, rgba(23, 21, 19, 0.21) 50.3%, rgba(23, 21, 19, 0.05) 53.2%, rgba(23, 21, 19, 0) 59%, rgba(255, 255, 255, 0.10) 76%, rgba(255, 255, 255, 0.05) 92%, rgba(23, 21, 19, 0.04) 100%); }
-  .ar-gutter::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(23, 21, 19, 0.18); transform: translateX(-0.5px); }
+  /* Subtle interactive hint anchored neatly beneath the stage so curls never cross it */
+  .ar-gesture-hint { position: relative; z-index: 2; margin: 0; padding: 0 18px 13px; text-align: center; font-size: 11.5px; color: #6E6760; letter-spacing: 0.02em; }
   /* Caption & editorial metadata row */
   .ar-cap-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 10px 24px; padding: 13px 18px; background: #ffffff; border-top: 1px solid rgba(23, 21, 19, 0.08); flex-wrap: wrap; }
   .ar-cap-main { margin: 0; font-size: 13.5px; line-height: 1.45; color: #3D3833; }
@@ -1277,8 +1270,8 @@
   .ar-thumb:hover { background: rgba(23, 21, 19, 0.04); transform: translateY(-1px); }
   .ar-thumb[aria-current="true"] { border-color: #C23C12; background: #ffffff; box-shadow: 0 4px 12px rgba(23, 21, 19, 0.08); }
   .ar-thumb-box { display: block; height: 48px; border-radius: 3px; overflow: hidden; background: #ffffff; border: 1px solid rgba(23, 21, 19, 0.12); box-shadow: 0 2px 6px rgba(23, 21, 19, 0.08); }
-  .ar-thumb-box.is-port { aspect-ratio: 1530 / 1980; }
-  .ar-thumb-box.is-spread { aspect-ratio: 3060 / 1980; }
+  .ar-thumb-box.is-port { aspect-ratio: 1200 / 1553; }
+  .ar-thumb-box.is-spread { aspect-ratio: 2200 / 1424; }
   .ar-thumb-box img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .ar-thumb-lbl { font-size: 10.5px; font-weight: 500; color: #6E6760; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
   .ar-thumb[aria-current="true"] .ar-thumb-lbl { color: #C23C12; font-weight: 600; }
@@ -1301,7 +1294,6 @@
   }
   @media (max-width: 900px) {
     .ar-head, .ar-info { grid-template-columns: minmax(0, 1fr); }
-    .ar-frame--spread { width: calc(min(740px, calc(100vw - 110px)) * var(--ar-z, 1)); }
   }
   @media (max-width: 820px) {
     #persistentproj .p-panel.ar-panel { padding: 16px; border-radius: 20px; }
@@ -1311,19 +1303,15 @@
     .bk-count { font-size: 12.5px; }
     .bk-btn { min-width: 44px; height: 44px; padding: 0; }
     #bkPrev span, #bkNext span { display: none; }
-    .ar-pos-badge { min-width: 38px; font-size: 12px; }
-    .bk-stage { padding: 22px 14px; min-height: 260px; }
-    .ar-canvas { width: 100%; }
-    .ar-frame--cover, .ar-frame--single { width: min(260px, 100%); }
-    .ar-frame--spread { width: calc(100% - 12px); max-width: calc(100% - 12px); }
-    .ar-mock-spread::before { inset: -3px -6px -4px -6px; }
+    .ar-pos-badge { min-width: 40px; font-size: 12px; }
+    .bk-stage { padding: 18px 12px; min-height: 360px; }
     .ar-cap-bar { padding: 12px 14px; gap: 6px 12px; }
     .ar-cap-main { font-size: 12.5px; }
     .ar-thumb-box { height: 40px; }
     .ar-services, .ar-details { grid-template-columns: minmax(0, 1fr); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ar-frame, .ar-edge-btn, .ar-thumb, .bk-ext, .bk-btn { transition: none !important; animation: none !important; }
+    .ar-flip-zoom, .ar-edge-btn, .ar-thumb, .bk-ext, .bk-btn { transition: none !important; animation: none !important; }
   }
   /* the page viewer, for a long page: the page scrolls inside it, top to bottom */
   .lb.tall { align-items: stretch; }
@@ -2998,7 +2986,7 @@
   </div>
 </section>
 
-<!-- Persistent Systems – Annual Report 2026: curated 10-page original PDF editorial showcase -->
+<!-- Persistent Systems – Annual Report 2026: interactive StPageFlip digital book -->
 <section class="page" id="persistentproj" aria-label="Persistent Systems – Annual Report 2026" aria-hidden="true">
   <div class="page-in">
     <div class="pj-lid" aria-hidden="true"></div>
@@ -3013,12 +3001,12 @@
 
       <header class="ar-head">
         <div>
-          <p class="ar-kicker">Corporate Publication · Selected Editorial Spreads</p>
+          <p class="ar-kicker">Interactive Digital Flipbook · Corporate Publication</p>
           <h2 class="ar-title">Persistent Systems – Annual Report 2026</h2>
           <p class="ar-meta">Corporate Publication / Annual Report &nbsp;·&nbsp; <b>10 Selected Original PDF Pages</b></p>
         </div>
         <div>
-          <p class="ar-lede">A curated editorial book showcase drawn directly from the official Persistent Systems Annual Report 2026 PDF — featuring the hardcover front cover, standalone opening page, and eight selected two-page spreads highlighting photography, data visualization, architecture diagrams, and financial tables.</p>
+          <p class="ar-lede">An interactive digital flipbook built directly from the official Persistent Systems Annual Report 2026 PDF — featuring the hardcover front cover, standalone opening page, and eight side-by-side editorial spreads. Click or drag any page corner to turn pages with realistic 3D curl and shadows.</p>
           <div class="ar-actions">
             <a class="bk-ext" href="https://www.persistent.com/investors/financial-results-and-reports/annual-reports/annual-report-2026/#flipbook-df_154306/7/" target="_blank" rel="noopener noreferrer">Open Official Annual Report 2026<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a>
             <a class="bk-ext-sub" href="https://www.persistent.com/investors/financial-results-and-reports/annual-reports/annual-report-2026/" target="_blank" rel="noopener noreferrer">Report overview<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a>
@@ -3026,15 +3014,15 @@
         </div>
       </header>
 
-      <div class="bk-shell" id="arBookShell" aria-label="Curated Persistent Systems Annual Report 2026 editorial viewer">
+      <div class="bk-shell" id="arBookShell" aria-label="Interactive Persistent Systems Annual Report 2026 digital flipbook">
         <div class="bk-bar">
           <div class="bk-stat">
             <p class="bk-count" id="bkCount">Cover <span>· PDF p. 1</span></p>
           </div>
           <div class="bk-ctl">
-            <button type="button" class="bk-btn" id="bkPrev" aria-label="Previous page or spread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Prev</span></button>
-            <span class="ar-pos-badge" id="arPosBadge">1 / 10</span>
-            <button type="button" class="bk-btn" id="bkNext" aria-label="Next page or spread"><span>Next</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+            <button type="button" class="bk-btn" id="bkPrev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Prev</span></button>
+            <span class="ar-pos-badge" id="arPosBadge">1 / 11</span>
+            <button type="button" class="bk-btn" id="bkNext" aria-label="Next page"><span>Next</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
           </div>
           <div class="bk-ctl">
             <div class="bk-ctl bk-zoom-ctl">
@@ -3048,17 +3036,37 @@
         </div>
 
         <div class="ar-stage-wrap">
-          <button type="button" class="ar-edge-btn is-prev" id="arEdgePrev" aria-label="Previous page or spread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <button type="button" class="ar-edge-btn is-prev" id="arEdgePrev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
           <div class="bk-stage" id="bkStage">
-            <div class="ar-canvas">
-              <div class="ar-frame ar-frame--cover" id="arFrame" style="--ar-z:1;">
-                <div class="ar-mock-cover" id="arMock">
-                  <img id="arMainImg" src="ar2026/p01.webp" alt="Persistent Systems Annual Report 2026 — Front Cover (PDF page 1)" width="1200" height="1553" fetchpriority="high" decoding="async">
+            <div class="ar-flip-sizer" id="arFlipSizer">
+              <div class="ar-flip-zoom" id="arFlipZoom">
+                <div class="ar-flip-book" id="arFlipBook" aria-label="Interactive page-flip book">
+                  <div class="ar-page ar-page--cover" data-density="hard"><img data-ar-src="p01.webp" alt="Persistent Systems Annual Report 2026 — Front Cover (PDF p. 1)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--endpaper" data-density="hard" aria-label="Inside front cover"></div>
+                  <div class="ar-page ar-page--soft ar-page--right" data-density="soft"><img data-ar-src="p02.webp" alt="36th Annual General Meeting — Opening Page (PDF p. 2)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--left" data-density="soft"><img data-ar-src="p03-l.webp" alt="Contents left page (PDF p. 3)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--right" data-density="soft"><img data-ar-src="p03-r.webp" alt="Contents right page (PDF p. 3)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--left" data-density="soft"><img data-ar-src="p04-l.webp" alt="Re(AI)magining the Enterprise — Report p. 6 (PDF p. 4)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--right" data-density="soft"><img data-ar-src="p04-r.webp" alt="Re(AI)magining the Enterprise — Report p. 7 (PDF p. 4)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--left" data-density="soft"><img data-ar-src="p05-l.webp" alt="Message from the Chairman — Report p. 8 (PDF p. 5)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--right" data-density="soft"><img data-ar-src="p05-r.webp" alt="Message from the Chairman — Report p. 9 (PDF p. 5)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--left" data-density="soft"><img data-ar-src="p09-l.webp" alt="FY26 Performance Highlights — Report p. 16 (PDF p. 9)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--right" data-density="soft"><img data-ar-src="p09-r.webp" alt="FY26 Performance Highlights — Report p. 17 (PDF p. 9)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--left" data-density="soft"><img data-ar-src="p19-l.webp" alt="Environmental Stewardship — Report p. 36 (PDF p. 19)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--right" data-density="soft"><img data-ar-src="p19-r.webp" alt="Environmental Stewardship — Report p. 37 (PDF p. 19)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--left" data-density="soft"><img data-ar-src="p32-l.webp" alt="The AI-Orchestrated Enterprise — Report p. 62 (PDF p. 32)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--right" data-density="soft"><img data-ar-src="p32-r.webp" alt="The AI-Orchestrated Enterprise — Report p. 63 (PDF p. 32)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--left" data-density="soft"><img data-ar-src="p40-l.webp" alt="AI Value Compass — Report p. 78 (PDF p. 40)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--right" data-density="soft"><img data-ar-src="p40-r.webp" alt="AI Value Compass — Report p. 79 (PDF p. 40)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--left" data-density="soft"><img data-ar-src="p71-l.webp" alt="Financial Highlights — Report p. 140 (PDF p. 71)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--soft ar-page--right" data-density="soft"><img data-ar-src="p71-r.webp" alt="Financial Performance — Report p. 141 (PDF p. 71)" width="1200" height="1553" decoding="async"></div>
+                  <div class="ar-page ar-page--backboard" data-density="hard" aria-label="Back cover"><span class="ar-back-mark">Persistent Systems · Annual Report 2026</span></div>
                 </div>
               </div>
             </div>
           </div>
-          <button type="button" class="ar-edge-btn is-next" id="arEdgeNext" aria-label="Next page or spread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+          <p class="ar-gesture-hint" id="arGestureHint">Click or drag any page corner to turn pages · Swipe on touch screens</p>
+          <button type="button" class="ar-edge-btn is-next" id="arEdgeNext" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
         </div>
 
         <div class="ar-cap-bar" aria-live="polite">
@@ -3066,7 +3074,7 @@
           <p class="ar-cap-ref" id="arCapRef">PDF p. 1</p>
         </div>
 
-        <div class="ar-strip-wrap" aria-label="Selected PDF pages">
+        <div class="ar-strip-wrap" aria-label="Jump to selected PDF page">
           <div class="ar-strip" id="arStrip" role="tablist" aria-label="Jump to selected report page or spread"></div>
         </div>
 
@@ -3095,9 +3103,9 @@
             <div><dt>Project Title</dt><dd>Persistent Systems – Annual Report 2026</dd></div>
             <div><dt>Category</dt><dd>Corporate Publication / Annual Report</dd></div>
             <div><dt>Selected Pages</dt><dd>PDF pp. 1, 2, 3, 4, 5, 9, 19, 32, 40 &amp; 71</dd></div>
-            <div><dt>Official Source</dt><dd>Persistent Systems Annual Report 2026 PDF</dd></div>
+            <div><dt>Viewer</dt><dd>Interactive 3D Flipbook (StPageFlip)</dd></div>
           </dl>
-          <p class="ar-fallback">Use the arrows, keyboard left/right keys, swipe gestures, or thumbnails above to inspect each original spread, and zoom in up to 200% to examine charts and financial tables. To browse the complete published edition, <a href="https://www.persistent.com/investors/financial-results-and-reports/annual-reports/annual-report-2026/#flipbook-df_154306/7/" target="_blank" rel="noopener noreferrer">open the official annual report in a new tab</a>.</p>
+          <p class="ar-fallback">Drag or click any page corner to turn pages naturally, use the keyboard left/right keys, swipe on mobile, or jump via the thumbnail strip above. Zoom up to 200% to inspect charts and financial tables closely, or <a href="https://www.persistent.com/investors/financial-results-and-reports/annual-reports/annual-report-2026/#flipbook-df_154306/7/" target="_blank" rel="noopener noreferrer">open the official annual report in a new tab</a>.</p>
         </div>
       </section>
     </div>
@@ -3194,7 +3202,7 @@
                 <span class="rg-portrait-wm">DESIGN</span>
               </div>
               <div class="rg-portrait-clip">
-                <img class="rg-portrait-img" src="/assets/aistudio/Firefly_gpt-image_expand_the_attached_image_to_both_side_and_replace_texture_paper_background_to_white_414881_877802a5.png" alt="Portrait of Pratik Hajgude, Creative Designer" width="1024" height="1535">
+                <img class="rg-portrait-img" src="/portrait-pratik.webp" alt="Portrait of Pratik Hajgude, Creative Designer" width="1024" height="1535" loading="lazy" decoding="async">
               </div>
             </div>
 
@@ -3329,7 +3337,7 @@
         <section class="rg-page rg-page-2" aria-label="Resume page 2">
           <header class="rg-p2-head">
             <div class="rg-p2-brand">
-              <div class="rg-p2-avatar" aria-hidden="true"><img src="/assets/aistudio/Firefly_gpt-image_expand_the_attached_image_to_both_side_and_replace_texture_paper_background_to_white_414881_877802a5.png" alt=""></div>
+              <div class="rg-p2-avatar" aria-hidden="true"><img src="/portrait-pratik.webp" alt="" loading="lazy" decoding="async"></div>
               <div class="rg-p2-title-col">
                 <span class="rg-p2-name">Pratik Hajgude</span>
                 <span class="rg-p2-role">Creative Designer &middot; 8+ Yrs</span>
@@ -3549,6 +3557,7 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
   </div>
 </div>
 
+<script src="vendor/page-flip.browser.js"></script>
 <script>
   (function () {
     /* header: highlight the section in view, add a shadow once pinned */
@@ -3978,14 +3987,15 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       lbEl.addEventListener("touchend", function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) lbShow(lbI + (dx < 0 ? 1 : -1)); }, { passive: true });
     })();
 
-    /* ---- Persistent Systems Annual Report 2026: authentic 10-page PDF editorial book viewer ---- */
+    /* ---- Persistent Systems Annual Report 2026: genuine StPageFlip 3D interactive flipbook ---- */
     (function () {
       var shell = document.getElementById("arBookShell");
       var proj = document.getElementById("persistentproj");
       var stage = document.getElementById("bkStage");
-      var frame = document.getElementById("arFrame");
-      var mock = document.getElementById("arMock");
-      var mainImg = document.getElementById("arMainImg");
+      var sizer = document.getElementById("arFlipSizer");
+      var zoomEl = document.getElementById("arFlipZoom");
+      var bookEl = document.getElementById("arFlipBook");
+      var hintEl = document.getElementById("arGestureHint");
       var countEl = document.getElementById("bkCount");
       var posBadge = document.getElementById("arPosBadge");
       var capMain = document.getElementById("arCapMain");
@@ -3999,141 +4009,300 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       var zIn = document.getElementById("bkZoomIn");
       var zReset = document.getElementById("bkZoomReset");
       var fsBtn = document.getElementById("bkFsBtn");
-      if (!shell || !proj || !stage || !frame || !mock || !mainImg || !strip) return;
+      if (!shell || !proj || !stage || !sizer || !zoomEl || !bookEl || !strip) return;
 
-      // Exact 10 original pages extracted directly from the attached Annual Report 2026 PDF
-      var SLIDES = [
-        { src: "ar2026/p01.webp", kind: "cover",  w: 1200, h: 1553, badge: "p.1",  label: "Cover",         ref: "PDF p. 1",                     title: "Front Cover",                                 note: "Re(AI)magining™ the Enterprise — hardcover presentation of the original cover art." },
-        { src: "ar2026/p02.webp", kind: "single", w: 1200, h: 1553, badge: "p.2",  label: "Opening Page",  ref: "PDF p. 2",                     title: "36th Annual General Meeting",                 note: "Standalone full-page opening visual with meeting details, dividend note, and QR access." },
-        { src: "ar2026/p03.webp", kind: "spread", w: 2200, h: 1424, badge: "p.3",  label: "Spread 1",      ref: "PDF p. 3 · Contents",          title: "Table of Contents",                           note: "Multi-column editorial index hierarchy organizing narrative, ESG, AI, and financial sections." },
-        { src: "ar2026/p04.webp", kind: "spread", w: 2200, h: 1424, badge: "p.4",  label: "Spread 2",      ref: "PDF p. 4 · Report pp. 6–7",    title: "Re(AI)magining™ the Enterprise",              note: "Full-bleed orange-to-indigo wave art opening paired with two-column editorial narrative." },
-        { src: "ar2026/p05.webp", kind: "spread", w: 2200, h: 1424, badge: "p.5",  label: "Spread 3",      ref: "PDF p. 5 · Report pp. 8–9",    title: "Message from the Chairman",                   note: "Executive portrait of Dr. Anand Deshpande, highlighted pull quote, and shareholder letter." },
-        { src: "ar2026/p09.webp", kind: "spread", w: 2200, h: 1424, badge: "p.9",  label: "Spread 4",      ref: "PDF p. 9 · Report pp. 16–17",  title: "FY26 Performance Highlights",                 note: "Headline KPIs, IPO-to-FY26 revenue trajectory, EBIT/PAT charts, dividend, and stock performance." },
-        { src: "ar2026/p19.webp", kind: "spread", w: 2200, h: 1424, badge: "p.19", label: "Spread 5",      ref: "PDF p. 19 · Report pp. 36–37", title: "Environmental Stewardship",                   note: "Full-bleed solar and wind photography paired with structured ESG metrics and Net-Zero commitment." },
-        { src: "ar2026/p32.webp", kind: "spread", w: 2200, h: 1424, badge: "p.32", label: "Spread 6",      ref: "PDF p. 32 · Report pp. 62–63", title: "The AI-Orchestrated Enterprise",              note: "The 3C Framework architecture infographic detailing Core, Context, and Coordination layers." },
-        { src: "ar2026/p40.webp", kind: "spread", w: 2200, h: 1424, badge: "p.40", label: "Spread 7",      ref: "PDF p. 40 · Report pp. 78–79", title: "Navigating the Failure Trap — AI Value Compass", note: "IIM Ahmedabad × Persistent halftone compass illustration with research callouts." },
-        { src: "ar2026/p71.webp", kind: "spread", w: 2200, h: 1424, badge: "p.71", label: "Spread 8",      ref: "PDF p. 71 · Report pp. 140–141", title: "Financial Highlights & Performance",        note: "Six multi-year bar charts alongside consolidated Profit & Loss statement and ratio tables." }
+      // Exact 10 curated original PDF views mapped to StPageFlip physical leaf indices (0..19)
+      var VIEWS = [
+        { page: 0,  thumb: "ar2026/p01.webp", kind: "port",   badge: "p.1",  label: "Cover",        ref: "PDF p. 1",                      title: "Front Cover",                                   note: "Re(AI)magining™ the Enterprise — hardcover front cover from the original PDF." },
+        { page: 2,  thumb: "ar2026/p02.webp", kind: "port",   badge: "p.2",  label: "Opening Page", ref: "PDF p. 2",                      title: "36th Annual General Meeting",                   note: "Standalone opening page facing the inside front cover, preserving original layout and QR code." },
+        { page: 3,  thumb: "ar2026/p03.webp", kind: "spread", badge: "p.3",  label: "Spread 1",     ref: "PDF p. 3 · Contents",           title: "Table of Contents",                             note: "Multi-column editorial index hierarchy organizing narrative, ESG, AI, and financial sections." },
+        { page: 5,  thumb: "ar2026/p04.webp", kind: "spread", badge: "p.4",  label: "Spread 2",     ref: "PDF p. 4 · Report pp. 6–7",     title: "Re(AI)magining™ the Enterprise",                note: "Full-bleed orange-to-indigo wave art opening paired with two-column editorial narrative." },
+        { page: 7,  thumb: "ar2026/p05.webp", kind: "spread", badge: "p.5",  label: "Spread 3",     ref: "PDF p. 5 · Report pp. 8–9",     title: "Message from the Chairman",                     note: "Executive portrait of Dr. Anand Deshpande, highlighted pull quote, and shareholder letter." },
+        { page: 9,  thumb: "ar2026/p09.webp", kind: "spread", badge: "p.9",  label: "Spread 4",     ref: "PDF p. 9 · Report pp. 16–17",   title: "FY26 Performance Highlights",                   note: "Headline KPIs, IPO-to-FY26 revenue trajectory, EBIT/PAT charts, dividend, and stock performance." },
+        { page: 11, thumb: "ar2026/p19.webp", kind: "spread", badge: "p.19", label: "Spread 5",     ref: "PDF p. 19 · Report pp. 36–37",  title: "Environmental Stewardship",                     note: "Full-bleed solar and wind photography paired with structured ESG metrics and Net-Zero commitment." },
+        { page: 13, thumb: "ar2026/p32.webp", kind: "spread", badge: "p.32", label: "Spread 6",     ref: "PDF p. 32 · Report pp. 62–63",  title: "The AI-Orchestrated Enterprise",                note: "The 3C Framework architecture infographic detailing Core, Context, and Coordination layers." },
+        { page: 15, thumb: "ar2026/p40.webp", kind: "spread", badge: "p.40", label: "Spread 7",     ref: "PDF p. 40 · Report pp. 78–79",  title: "Navigating the Failure Trap — AI Value Compass", note: "IIM Ahmedabad × Persistent halftone compass illustration with research callouts." },
+        { page: 17, thumb: "ar2026/p71.webp", kind: "spread", badge: "p.71", label: "Spread 8",     ref: "PDF p. 71 · Report pp. 140–141", title: "Financial Highlights & Performance",           note: "Six multi-year bar charts alongside consolidated Profit & Loss statement and ratio tables." }
       ];
+      var BACK_VIEW = { page: 19, label: "Back Cover", ref: "End of Selection", title: "Persistent Systems – Annual Report 2026", note: "End of the 10-page curated showcase — click Prev or a thumbnail to flip back into the report." };
+      var TOTAL_PAGES = 20;
 
-      var idx = 0;
+      // Configurable external asset base URL (set window.AR_FLIPBOOK_BASE_URL for Firebase Storage / GCS CDN)
+      var AR_BASE = (window.AR_FLIPBOOK_BASE_URL || "ar2026/").replace(/\/?$/, "/");
+      function arUrl(file) {
+        if (!file) return "";
+        if (/^https?:\/\//i.test(file)) return file;
+        if (window.AR_FLIPBOOK_FIREBASE_FOLDER) {
+          return window.AR_FLIPBOOK_FIREBASE_FOLDER + encodeURIComponent(file) + "?alt=media";
+        }
+        return AR_BASE + file.replace(/^ar2026\//, "");
+      }
+
+      var pagesMarkup = bookEl.innerHTML;
+      var pageFlip = null;
+      var currentPage = 0;
+      var currentIsMob = false;
+      var isFlipping = false;
+      var thumbsHydrated = false;
+      var loadedLeaves = Object.create(null);
       var zoom = 1;
-      var preloaded = false;
-      var swapTimer = null;
+      var baseW = 0;
+      var baseH = 0;
+      var resizeTimer = null;
       var reducedMQ = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
 
-      // Build real preview thumbnail strip
-      var thumbs = SLIDES.map(function (s, i) {
+      // Build 10-thumbnail navigation strip (deferred: images only load once project opens)
+      var thumbs = VIEWS.map(function (v, i) {
         var b = document.createElement("button");
         b.type = "button";
         b.className = "ar-thumb";
         b.setAttribute("role", "tab");
         b.setAttribute("aria-selected", i === 0 ? "true" : "false");
         b.setAttribute("aria-current", i === 0 ? "true" : "false");
-        b.setAttribute("aria-label", s.label + " — " + s.title + " (" + s.ref + ")");
+        b.setAttribute("aria-label", v.label + " — " + v.title + " (" + v.ref + ")");
         var box = document.createElement("span");
-        box.className = "ar-thumb-box " + (s.kind === "spread" ? "is-spread" : "is-port");
+        box.className = "ar-thumb-box " + (v.kind === "spread" ? "is-spread" : "is-port");
         var im = document.createElement("img");
-        im.src = s.src;
+        im.setAttribute("data-ar-src", v.thumb);
         im.alt = "";
         im.loading = "lazy";
         im.decoding = "async";
         box.appendChild(im);
         var lbl = document.createElement("span");
         lbl.className = "ar-thumb-lbl";
-        lbl.textContent = s.badge;
+        lbl.textContent = v.badge;
         b.appendChild(box);
         b.appendChild(lbl);
-        b.addEventListener("click", function () { show(i); });
+        b.addEventListener("click", function () { flipToPage(v.page); });
         strip.appendChild(b);
         return b;
       });
 
-      function ensureEdges(showEdges) {
-        var existing = mock.querySelectorAll(".ar-spread-edge, .ar-gutter");
-        if (showEdges && existing.length === 0) {
-          var l = document.createElement("span"); l.className = "ar-spread-edge is-l"; l.setAttribute("aria-hidden", "true");
-          var r = document.createElement("span"); r.className = "ar-spread-edge is-r"; r.setAttribute("aria-hidden", "true");
-          var g = document.createElement("span"); g.className = "ar-gutter"; g.setAttribute("aria-hidden", "true");
-          mock.appendChild(l);
-          mock.appendChild(r);
-          mock.appendChild(g);
-        } else if (!showEdges && existing.length > 0) {
-          Array.prototype.forEach.call(existing, function (el) { el.remove(); });
+      function hydrateThumbs() {
+        if (thumbsHydrated) return;
+        thumbsHydrated = true;
+        strip.querySelectorAll("img[data-ar-src]").forEach(function (im) {
+          im.src = arUrl(im.getAttribute("data-ar-src"));
+          im.removeAttribute("data-ar-src");
+        });
+      }
+
+      // Proximity lazy loader: load only the current leaf and nearby spreads (plus previously viewed leaves)
+      function hydrateNearbyLeaves(centerPage) {
+        var host = document.getElementById("arFlipBook");
+        if (!host) return;
+        var leaves = host.querySelectorAll(".ar-page");
+        var lo = Math.max(0, centerPage - 2);
+        var hi = Math.min(leaves.length - 1, centerPage + 3);
+        for (var i = 0; i < leaves.length; i++) {
+          var im = leaves[i].querySelector("img[data-ar-src]");
+          if (!im) continue;
+          if ((i >= lo && i <= hi) || loadedLeaves[i]) {
+            im.src = arUrl(im.getAttribute("data-ar-src"));
+            im.removeAttribute("data-ar-src");
+            loadedLeaves[i] = true;
+          }
         }
       }
 
-      function applySlide(i) {
-        var s = SLIDES[i];
-        frame.className = "ar-frame ar-frame--" + s.kind;
-        mock.className = s.kind === "cover" ? "ar-mock-cover" : s.kind === "single" ? "ar-mock-single" : "ar-mock-spread";
-        ensureEdges(s.kind === "spread");
-        mainImg.src = s.src;
-        mainImg.width = s.w;
-        mainImg.height = s.h;
-        mainImg.alt = "Persistent Systems Annual Report 2026 — " + s.title + " (" + s.ref + ")";
-        countEl.innerHTML = s.label + " <span>· " + s.ref + "</span>";
-        posBadge.textContent = (i + 1) + " / " + SLIDES.length;
+      function activeViewForPage(p) {
+        if (p >= 19) return { view: BACK_VIEW, thumbIdx: -1, spreadPos: 11 };
+        if (p === 0) return { view: VIEWS[0], thumbIdx: 0, spreadPos: 1 };
+        if (p <= 2) return { view: VIEWS[1], thumbIdx: 1, spreadPos: 2 };
+        var idx = Math.min(VIEWS.length - 1, Math.floor((p - 1) / 2) + 1);
+        return { view: VIEWS[idx], thumbIdx: idx, spreadPos: idx + 1 };
+      }
+
+      function syncCoverCenter(p) {
+        var el = document.getElementById("arFlipBook");
+        if (!el) return;
+        if (currentIsMob || isFlipping) {
+          el.classList.remove("is-cover-front", "is-cover-back");
+          return;
+        }
+        el.classList.toggle("is-cover-front", p === 0);
+        el.classList.toggle("is-cover-back", p >= TOTAL_PAGES - 1);
+      }
+
+      function syncUI(p) {
+        currentPage = p;
+        syncCoverCenter(p);
+        if (pageFlip) hydrateNearbyLeaves(p);
+        var info = activeViewForPage(p);
+        var v = info.view;
+        countEl.innerHTML = v.label + " <span>· " + v.ref + "</span>";
+        posBadge.textContent = info.spreadPos + " / 11";
         capMain.innerHTML = "";
         var st = document.createElement("strong");
-        st.textContent = s.title;
+        st.textContent = v.title;
         capMain.appendChild(st);
-        capMain.appendChild(document.createTextNode(s.note));
-        capRef.textContent = s.ref;
-        prevBtn.disabled = i <= 0;
-        nextBtn.disabled = i >= SLIDES.length - 1;
-        edgePrev.disabled = i <= 0;
-        edgeNext.disabled = i >= SLIDES.length - 1;
+        capMain.appendChild(document.createTextNode(v.note));
+        capRef.textContent = v.ref;
+        var atStart = p <= 0;
+        var atEnd = p >= TOTAL_PAGES - 1;
+        prevBtn.disabled = atStart;
+        nextBtn.disabled = atEnd;
+        edgePrev.disabled = atStart;
+        edgeNext.disabled = atEnd;
         thumbs.forEach(function (t, j) {
-          var active = j === i;
+          var active = j === info.thumbIdx;
           t.setAttribute("aria-current", active ? "true" : "false");
           t.setAttribute("aria-selected", active ? "true" : "false");
         });
-        // Keep active thumbnail smoothly visible inside the horizontal strip
-        var act = thumbs[i];
-        if (act && strip.scrollWidth > strip.clientWidth) {
-          var targetLeft = act.offsetLeft - (strip.clientWidth - act.offsetWidth) / 2;
-          strip.scrollTo({ left: Math.max(0, targetLeft), behavior: (reducedMQ && reducedMQ.matches) ? "auto" : "smooth" });
+        if (info.thumbIdx >= 0) {
+          var act = thumbs[info.thumbIdx];
+          if (act && strip.scrollWidth > strip.clientWidth) {
+            var targetLeft = act.offsetLeft - (strip.clientWidth - act.offsetWidth) / 2;
+            strip.scrollTo({ left: Math.max(0, targetLeft), behavior: (reducedMQ && reducedMQ.matches) ? "auto" : "smooth" });
+          }
         }
-        stage.scrollTop = 0;
-        stage.scrollLeft = 0;
       }
 
-      function show(n, instant) {
-        var next = Math.max(0, Math.min(SLIDES.length - 1, n));
-        if (next === idx && mainImg.getAttribute("src") === SLIDES[next].src && !instant) return;
-        idx = next;
-        clearTimeout(swapTimer);
-        if (instant || (reducedMQ && reducedMQ.matches)) {
-          frame.classList.remove("is-swapping");
-          applySlide(idx);
+      function applyZoomBox() {
+        if (!baseW || !baseH) return;
+        if (zoom <= 1) {
+          sizer.style.width = baseW + "px";
+          sizer.style.height = baseH + "px";
+          zoomEl.style.transform = "";
+          zoomEl.classList.remove("is-zoomed");
+          if (hintEl) hintEl.textContent = "Click or drag any page corner to turn pages · Swipe on touch screens";
           return;
         }
-        frame.classList.add("is-swapping");
-        swapTimer = setTimeout(function () {
-          applySlide(idx);
-          requestAnimationFrame(function () { frame.classList.remove("is-swapping"); });
-        }, 120);
+        sizer.style.width = Math.round(baseW * zoom) + "px";
+        sizer.style.height = Math.round(baseH * zoom) + "px";
+        zoomEl.style.transform = "scale(" + zoom + ")";
+        zoomEl.classList.add("is-zoomed");
+        if (hintEl) hintEl.textContent = "Scroll to inspect zoomed details · Click 100% to drag page corners again";
       }
 
-      function step(dir) { show(idx + dir); }
-
       function setZoom(z) {
-        zoom = Math.max(1, Math.min(2, Math.round(z * 100) / 100));
-        frame.style.setProperty("--ar-z", String(zoom));
+        var next = Math.max(1, Math.min(2, Math.round(z * 100) / 100));
+        zoom = next;
         zReset.textContent = Math.round(zoom * 100) + "%";
         zOut.disabled = zoom <= 1;
         zIn.disabled = zoom >= 2;
+        applyZoomBox();
+        if (zoom === 1) {
+          stage.scrollTop = 0;
+          stage.scrollLeft = 0;
+        }
       }
 
-      function preloadAll() {
-        if (preloaded) return;
-        preloaded = true;
-        SLIDES.forEach(function (s, i) {
-          if (i === 0) return;
-          var im = new Image();
-          im.decoding = "async";
-          im.src = s.src;
+      function getTargetPageSize() {
+        var isMob = window.innerWidth <= 820;
+        var fsActive = document.fullscreenElement === shell || shell.classList.contains("bk-fs");
+        var stageW = stage.clientWidth || Math.min(window.innerWidth - 64, 1200);
+        var stW = Math.max(260, stageW - (isMob ? 28 : 148));
+        var stH = fsActive
+          ? Math.max(340, window.innerHeight - 305)
+          : (isMob ? Math.min(540, Math.round(window.innerHeight * 0.6)) : Math.min(620, Math.max(460, Math.round(window.innerHeight * 0.66))));
+        var ratio = 1200 / 1553;
+        if (isMob) {
+          var mw = Math.floor(Math.min(stW, stH * ratio, 420));
+          return { isMob: true, w: Math.max(240, mw), h: Math.round(Math.max(240, mw) / ratio) };
+        }
+        // Desktop two-page side-by-side spread fits gracefully inside stage width & height
+        var pw = Math.floor(Math.min(stW / 2, stH * ratio, 510));
+        pw = Math.max(300, pw);
+        return { isMob: false, w: pw, h: Math.round(pw / ratio) };
+      }
+
+      function mountFlip(startPage) {
+        if (!window.St || !window.St.PageFlip) return;
+        var sz = getTargetPageSize();
+        currentIsMob = sz.isMob;
+        baseW = sz.isMob ? sz.w : sz.w * 2;
+        baseH = sz.h;
+        isFlipping = false;
+
+        // Fresh book node ensures StPageFlip binds cleanly on initial load, resize, and fullscreen toggle
+        var fresh = document.createElement("div");
+        fresh.className = "ar-flip-book";
+        fresh.id = "arFlipBook";
+        fresh.setAttribute("aria-label", "Interactive page-flip book");
+        fresh.style.width = baseW + "px";
+        fresh.style.height = baseH + "px";
+        fresh.innerHTML = pagesMarkup;
+        zoomEl.innerHTML = "";
+        zoomEl.appendChild(fresh);
+        bookEl = fresh;
+
+        sizer.style.width = baseW + "px";
+        sizer.style.height = baseH + "px";
+        applyZoomBox();
+
+        var pages = bookEl.querySelectorAll(".ar-page");
+        pageFlip = new window.St.PageFlip(bookEl, {
+          width: sz.w,
+          height: sz.h,
+          size: "fixed",
+          minWidth: sz.w,
+          maxWidth: sz.w,
+          minHeight: sz.h,
+          maxHeight: sz.h,
+          startPage: Math.max(0, Math.min(TOTAL_PAGES - 1, startPage || 0)),
+          showCover: true,
+          usePortrait: sz.isMob,
+          drawShadow: true,
+          maxShadowOpacity: 0.34,
+          flippingTime: (reducedMQ && reducedMQ.matches) ? 120 : 760,
+          showPageCorners: true,
+          autoSize: true,
+          mobileScrollSupport: true,
+          swipeDistance: 28,
+          useMouseEvents: true,
+          clickEventForward: true
         });
+        pageFlip.loadFromHTML(pages);
+        pageFlip.on("changeState", function (e) {
+          isFlipping = e.data === "flipping" || e.data === "user_fold" || e.data === "fold_corner";
+          syncCoverCenter(pageFlip ? pageFlip.getCurrentPageIndex() : currentPage);
+        });
+        pageFlip.on("flip", function (e) {
+          isFlipping = false;
+          syncUI(e.data);
+        });
+        syncUI(pageFlip.getCurrentPageIndex());
+      }
+
+      function initFlip() {
+        hydrateThumbs();
+        if (pageFlip) { hydrateNearbyLeaves(currentPage || 0); return; }
+        mountFlip(currentPage || 0);
+      }
+
+      function rebuildSize() {
+        if (!pageFlip) return;
+        var sz = getTargetPageSize();
+        var nextBaseW = sz.isMob ? sz.w : sz.w * 2;
+        var nextBaseH = sz.h;
+        if (sz.isMob === currentIsMob && Math.abs(nextBaseW - baseW) < 16 && Math.abs(nextBaseH - baseH) < 16) return;
+        if (zoom > 1) setZoom(1);
+        var savedPage = pageFlip.getCurrentPageIndex();
+        try { pageFlip.destroy(); } catch (err) {}
+        pageFlip = null;
+        mountFlip(savedPage);
+      }
+
+      function flipToPage(p) {
+        if (!pageFlip) { initFlip(); if (!pageFlip) return; }
+        var target = Math.max(0, Math.min(TOTAL_PAGES - 1, p));
+        hydrateNearbyLeaves(target);
+        if (target === pageFlip.getCurrentPageIndex()) return;
+        // On portrait mobile single-page mode, flip straight to the exact leaf
+        var isMob = pageFlip.getOrientation && pageFlip.getOrientation() === "portrait";
+        if (isMob) {
+          pageFlip.flip(target, "top");
+        } else {
+          // On two-page spreads, snap gracefully so both pages of the target spread land side by side
+          pageFlip.flip(target);
+        }
+      }
+
+      function step(dir) {
+        if (!pageFlip) { initFlip(); if (!pageFlip) return; }
+        if (dir > 0) pageFlip.flipNext("bottom");
+        else pageFlip.flipPrev("bottom");
       }
 
       function syncFsIcon() {
@@ -4141,6 +4310,8 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
         var onI = fsBtn.querySelector(".bk-fs-on"), offI = fsBtn.querySelector(".bk-fs-off");
         if (onI && offI) { onI.style.display = active ? "none" : ""; offI.style.display = active ? "" : "none"; }
         fsBtn.setAttribute("aria-label", active ? "Exit fullscreen" : "Toggle fullscreen");
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(rebuildSize, 120);
       }
 
       function toggleFs() {
@@ -4170,6 +4341,12 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
       fsBtn.addEventListener("click", toggleFs);
       document.addEventListener("fullscreenchange", syncFsIcon);
 
+      window.addEventListener("resize", function () {
+        if (!proj.classList.contains("open") || !pageFlip) return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(rebuildSize, 180);
+      });
+
       // Keyboard navigation when Persistent project view is open
       document.addEventListener("keydown", function (e) {
         if (!proj.classList.contains("open") || lbEl.classList.contains("on")) return;
@@ -4185,32 +4362,30 @@ Marathi (Proficient) | Hindi (Proficient) | English (Working Proficiency)</pre>
         else if (e.key === "ArrowLeft") step(-1);
       });
 
-      // Touch swipe navigation on stage (disabled while zoomed so user can pan freely)
-      var sx = null, sy = 0;
-      stage.addEventListener("touchstart", function (e) {
-        if (zoom === 1 && e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null;
-      }, { passive: true });
-      stage.addEventListener("touchend", function (e) {
-        if (sx === null || zoom > 1) return;
-        var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-        sx = null;
-        if (Math.abs(dx) > 46 && Math.abs(dx) > 1.4 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
-      }, { passive: true });
-
-      // Preload all 9 remaining spreads and reset zoom cleanly when opened
+      // Lazily initialize StPageFlip the first time the project view becomes visible so dimensions are exact
       if ("MutationObserver" in window) {
         var wasOpen = proj.classList.contains("open");
-        if (wasOpen) preloadAll();
+        if (wasOpen) requestAnimationFrame(initFlip);
         new MutationObserver(function () {
           var isOpen = proj.classList.contains("open");
-          if (isOpen && !wasOpen) { preloadAll(); setZoom(1); show(idx, true); }
-          if (!isOpen && wasOpen && shell.classList.contains("bk-fs")) { shell.classList.remove("bk-fs"); syncFsIcon(); }
+          if (isOpen && !wasOpen) {
+            requestAnimationFrame(function () {
+              if (!pageFlip) initFlip();
+              else rebuildSize();
+            });
+          }
+          if (!isOpen && wasOpen && shell.classList.contains("bk-fs")) {
+            shell.classList.remove("bk-fs");
+            syncFsIcon();
+          }
           wasOpen = isOpen;
         }).observe(proj, { attributes: true, attributeFilter: ["class"] });
+      } else {
+        setTimeout(initFlip, 200);
       }
 
       setZoom(1);
-      show(0, true);
+      syncUI(0);
     })();
 
     function openWork(filterKey) {
